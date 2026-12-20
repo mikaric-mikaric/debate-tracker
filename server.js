@@ -3,16 +3,18 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const { fork, spawn } = require('node:child_process');
 const { pipeline } = require('node:stream/promises');
-const { DATA_DIR, EMAIL, get, all, run, tx, hashPassword, checkPassword, tempPassword } = require('./db');
+const { DATA_DIR, EMAIL, log, get, all, run, tx, hashPassword, checkPassword, tempPassword } = require('./db');
 const mail = require('./mail');
 const reminders = require('./reminders');
+const backup = require('./backup');
 const Lang = require('./public/lang.js');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
-const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const TRUST_PROXY = Number(process.env.TRUST_PROXY) || 0; // how many web servers are in front of this one
 const SESSION_DAYS = 30;
 const GOOGLE = { id: process.env.GOOGLE_CLIENT_ID || '', secret: process.env.GOOGLE_CLIENT_SECRET || '', base: (process.env.BASE_URL || '').replace(/\/+$/, ''),
   token: process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token' }; // the token address changes only in tests
@@ -80,7 +82,8 @@ function startSession(req, res, userId) {
   run('INSERT INTO sessions VALUES (?, ?, ?)', sha(t), userId, Date.now() + SESSION_DAYS * 864e5);
   setCookie(req, res, t, SESSION_DAYS * 86400);
 }
-const ipOf = req => (TRUST_PROXY && (req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress;
+// Each web server adds the address it saw to the end of the list. Anything before that can be made up by the visitor.
+const ipOf = req => (TRUST_PROXY > 0 && (req.headers['x-forwarded-for'] || '').split(',').at(-TRUST_PROXY)?.trim()) || req.socket.remoteAddress;
 
 // At most 10 wrong passwords per address and email in 15 minutes
 const tries = new Map(), WINDOW = 15 * 60e3;
@@ -89,8 +92,8 @@ const addAttempt = k => tries.set(k, { n: attempts(k) + 1, until: Date.now() + W
 setInterval(() => {
   for (const m of [tries, pending]) for (const [k, e] of m) if (e.until < Date.now()) m.delete(k);
   run('DELETE FROM sessions WHERE expires < ?', Date.now()); run('DELETE FROM email_links WHERE expires < ?', Date.now());
+  dropStale();
 }, WINDOW).unref();
-const dummy = hashPassword('unused'); // keeps timing equal for unknown emails
 
 /* ---------- links sent by email ---------- */
 // The database keeps only a hash of each link. The link has the token after #, so it does not end up in server logs.
@@ -106,7 +109,7 @@ function linkUser(b, kind) {
   if (!u) throw new Fail(410, 'This link has expired or was already used. Ask for a new one.');
   return u;
 }
-const post = (u, subject, body, ...args) => mail.send(u.username, Lang.text(u.lang || 'en', subject), Lang.text(u.lang || 'en', body, args)).catch(e => console.error('An email was not sent:', e.message)); // nobody waits for it
+const post = (u, subject, body, ...args) => mail.send(u.username, Lang.text(u.lang || 'en', subject), Lang.text(u.lang || 'en', body, args)).catch(e => log('An email was not sent:', e.message)); // nobody waits for it
 function sendConfirm(u) {
   if (!mail.on || u.verified || !EMAIL.test(u.username)) return;
   post(u, 'Confirm your email for Debate tracker', 'Hi {0},\n\nOpen this link to confirm that this is your email address:\n\n{1}\n\nIt works for 3 days. If you did not create an account on Debate tracker, ignore this email and do not open the link.\n', u.name, emailLink(u, 'confirm', 72));
@@ -137,7 +140,7 @@ async function googleCallback(req, res) {
     // The token comes straight from Google over HTTPS, so its content can be read after these checks
     c = JSON.parse(Buffer.from(j.id_token.split('.')[1], 'base64url').toString());
     if (!['https://accounts.google.com', 'accounts.google.com'].includes(c.iss) || c.aud !== GOOGLE.id || !(c.exp * 1000 > Date.now()) || c.nonce !== nonce || typeof c.sub !== 'string' || !c.sub) throw new Error('Google sent a token that did not pass the checks.');
-  } catch (e) { console.error('Google sign-in failed:', e.message); return redirect(res, '/#google-failed'); }
+  } catch (e) { log('Google sign-in failed:', e.message); return redirect(res, '/#google-failed'); }
   const u = get('SELECT * FROM users WHERE google_sub = ?', c.sub);
   if (u) { startSession(req, res, u.id); return redirect(res, '/'); }
   const address = String(c.email || '').toLowerCase();
@@ -186,9 +189,19 @@ const MAX_UPLOAD = 200 * 1024 * 1024, WAITING = 5; // per file, and per speaker
 const LANGUAGES = ['', 'en', 'hr', 'bs', 'sr', 'sl', 'mk', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'cs', 'sk', 'hu', 'ro', 'bg', 'el', 'tr', 'ru', 'uk', 'ar', 'he', 'hi', 'id', 'ja', 'ko', 'zh'];
 const PYTHON = process.env.TRANSCRIBE_PYTHON || [path.join(__dirname, 'venv', 'bin', 'python'), path.join(__dirname, 'venv', 'Scripts', 'python.exe')].find(f => fs.existsSync(f)) || 'python3';
 const receiving = new Set(); // uploads in progress
-let speechOn = false, speechJob = null; // speechJob: { id, progress, child }
+const UPLOAD_WAIT = Number(process.env.UPLOAD_WAIT_MS) || 10 * 60e3, expected = new Map(); // speeches whose recording has not started to arrive, and since when
+let speechOn = false, speechJob = null, stopping = false; // speechJob: { id, progress, child }
 const transcriber = (args, stdio) => spawn(PYTHON, [path.join(__dirname, 'transcribe.py'), ...args], { env: { ...process.env, DATA_DIR }, stdio });
 const dropAudio = id => fs.rmSync(audioOf(id), { force: true });
+function dropStale() { // the page was closed before it sent the recording
+  for (const [id, since] of expected) if (since < Date.now() - UPLOAD_WAIT) { expected.delete(id); run("DELETE FROM speeches WHERE id = ? AND status = 'uploading'", id); }
+}
+// For speeches whose row is already deleted: stop the work and remove the recording. An upload in progress ends by itself.
+function stopSpeeches(ids) {
+  for (const id of ids) { expected.delete(id); if (speechJob?.id === id) speechJob.child.kill('SIGKILL'); else if (!receiving.has(id)) dropAudio(id); }
+}
+const unfinished = (column, id) => all(`SELECT id, user_id FROM speeches WHERE ${column} = ? AND status IN ('uploading','queued','running')`, id); // column is team_id or user_id
+function deleteTeam(id) { const s = unfinished('team_id', id); run('DELETE FROM teams WHERE id = ?', id); stopSpeeches(s.map(x => x.id)); return {}; }
 function startSpeech() {
   if (process.env.TRANSCRIBE === 'off') return;
   fs.mkdirSync(AUDIO, { recursive: true });
@@ -211,12 +224,15 @@ function nextSpeech() { // one at a time, because each uses all processor cores
   });
   const limit = setTimeout(() => child.kill('SIGKILL'), 3 * 3600e3);
   const finish = () => {
-    if (closed) return; closed = true; clearTimeout(limit); dropAudio(s.id);
+    if (stopping) return; // the recording stays, and the transcription starts again after the restart
+    dropAudio(s.id);
     if (result.text) run("UPDATE speeches SET status = 'done', transcript = ?, seconds = ?, language = ? WHERE id = ?", result.text, result.seconds, result.language || s.language, s.id);
     else run("UPDATE speeches SET status = 'failed', error = ? WHERE id = ?", result.error || 'The transcription stopped unexpectedly. Upload the recording again, or ask an admin to check the server log.', s.id);
     speechJob = null; nextSpeech();
   };
-  child.on('close', finish).on('error', finish);
+  // When the whole app is stopped, this child can end a moment before the stop signal reaches us. So without a result, wait for that first.
+  const ended = () => { if (closed) return; closed = true; clearTimeout(limit); if (result.text || result.error) finish(); else setTimeout(finish, 500); };
+  child.on('close', ended).on('error', ended);
 }
 const words = t => (t.match(/[\p{L}\p{N}]+(?:['\u2019-][\p{L}\p{N}]+)*/gu) || []).length;
 const speechView = s => ({ id: s.id, user: s.user_id, date: s.date, motion: s.motion, position: s.position, language: s.language, status: s.status, error: s.error, seconds: s.seconds, words: words(s.transcript),
@@ -289,13 +305,16 @@ function saveTeam(id, b) {
   if (!['coach', 'admin'].includes(get('SELECT role FROM users WHERE id = ?', coach)?.role)) throw bad('The coach must have the coach or admin role.');
   for (const x of s) if (get('SELECT role FROM users WHERE id = ?', x)?.role !== 'speaker') throw bad('Both speakers must have the speaker role.');
   if (get('SELECT 1 x FROM teams WHERE name = ? COLLATE NOCASE AND coach_id = ? AND id <> ?', name, coach, id || 0)) throw bad('This coach already has a team with that name.');
-  return tx(() => {
+  const gone = id ? unfinished('team_id', id).filter(x => !s.includes(x.user_id)).map(x => x.id) : []; // replaced speakers' waiting recordings: nobody could see them
+  const saved = tx(() => {
     if (id) run('UPDATE teams SET name = ?, coach_id = ? WHERE id = ?', name, coach, id);
     else id = Number(run('INSERT INTO teams (name, coach_id) VALUES (?, ?)', name, coach).lastInsertRowid);
     run('DELETE FROM team_speakers WHERE team_id = ?', id);
     s.forEach((x, i) => run('INSERT INTO team_speakers VALUES (?, ?, ?)', id, i + 1, x));
+    gone.forEach(x => run('DELETE FROM speeches WHERE id = ?', x));
     return { id };
   });
+  stopSpeeches(gone); return saved;
 }
 // Coaches name their pupils by exact email, so they cannot browse everyone's accounts
 function coachTeam(user, b, team) {
@@ -364,13 +383,16 @@ const routes = [
   }],
   ['POST', /^\/api\/reset$/, 'public', async ({ req, res, b }) => {
     linkUser(b, 'reset'); const hash = await hashPassword(password(b.password)), u = linkUser(b, 'reset'); // checked again, because hashing takes a moment
-    run('UPDATE users SET password = ?, must_change = 0, verified = 1 WHERE id = ?', hash, u.id); // opening the link also proves the address
-    run('DELETE FROM sessions WHERE user_id = ?', u.id); run('DELETE FROM email_links WHERE user_id = ?', u.id);
-    startSession(req, res, u.id); return {};
+    tx(() => {
+      run('UPDATE users SET password = ?, must_change = 0, verified = 1 WHERE id = ?', hash, u.id); // opening the link also proves the address
+      run('DELETE FROM sessions WHERE user_id = ?', u.id); run('DELETE FROM email_links WHERE user_id = ?', u.id);
+      startSession(req, res, u.id);
+    });
+    return {};
   }],
   ['POST', /^\/api\/confirm$/, 'public', ({ b }) => {
     const u = linkUser(b, 'confirm');
-    run('UPDATE users SET verified = 1 WHERE id = ?', u.id); run("DELETE FROM email_links WHERE user_id = ? AND kind = 'confirm'", u.id); return { email: u.username };
+    tx(() => { run('UPDATE users SET verified = 1 WHERE id = ?', u.id); run("DELETE FROM email_links WHERE user_id = ? AND kind = 'confirm'", u.id); }); return { email: u.username };
   }],
   ['POST', /^\/api\/me\/confirm$/, 'user', ({ user }) => {
     const key = 'confirm|' + user.id;
@@ -386,7 +408,7 @@ const routes = [
     if (attempts(key) >= 10 || attempts(ip) >= 100) throw new Fail(429, 'Too many wrong passwords. Try again in 15 minutes.');
     addAttempt(key); addAttempt(ip); // counted before the slow check, so parallel guesses do not slip through
     const u = get('SELECT * FROM users WHERE username = ?', name);
-    const ok = await checkPassword(typeof b.password === 'string' ? b.password.slice(0, 200) : '', u ? u.password : await dummy);
+    const ok = await checkPassword(typeof b.password === 'string' ? b.password.slice(0, 200) : '', u?.password);
     if (!u || !ok) throw new Fail(401, 'Wrong email or password.');
     tries.delete(key); const e = tries.get(ip); if (e) e.n--;
     startSession(req, res, u.id);
@@ -404,9 +426,12 @@ const routes = [
     if (!await checkPassword(typeof b.current === 'string' ? b.current.slice(0, 200) : '', user.password)) throw bad('The current password is wrong.');
     tries.delete(key);
     if (password(b.next) === b.current) throw bad('Choose a password different from the current one.');
-    run('UPDATE users SET password = ?, must_change = 0 WHERE id = ?', await hashPassword(b.next), user.id);
-    run('DELETE FROM sessions WHERE user_id = ?', user.id);
-    startSession(req, res, user.id);
+    const hash = await hashPassword(b.next);
+    tx(() => {
+      run('UPDATE users SET password = ?, must_change = 0 WHERE id = ?', hash, user.id);
+      run('DELETE FROM sessions WHERE user_id = ?', user.id); run("DELETE FROM email_links WHERE user_id = ? AND kind = 'reset'", user.id); // an older reset link must not undo this
+      startSession(req, res, user.id);
+    });
     return {};
   }],
 
@@ -415,7 +440,7 @@ const routes = [
   // Coaches create and run their own teams
   ['POST', /^\/api\/teams$/, 'user', ({ user, b }) => { coachOnly(user); return saveTeam(0, coachTeam(user, b)); }],
   ['PATCH', /^\/api\/teams\/(\d+)$/, 'user', ({ user, m, b }) => { const t = managed(user, m[1]); coachOnly(user); return saveTeam(t.id, coachTeam(user, b, t)); }],
-  ['DELETE', /^\/api\/teams\/(\d+)$/, 'user', ({ user, m }) => { run('DELETE FROM teams WHERE id = ?', managed(user, m[1]).id); return {}; }],
+  ['DELETE', /^\/api\/teams\/(\d+)$/, 'user', ({ user, m }) => deleteTeam(managed(user, m[1]).id)],
 
   // Coaches (own teams) and admins
   ['POST', /^\/api\/skills$/, 'user', ({ user, b }) => {
@@ -486,13 +511,15 @@ const routes = [
     if (!isSpeaker(t.id, who)) throw denied();
     if (!speechOn) throw bad('Transcription is not set up on this server.');
     if (!LANGUAGES.includes(b.language)) throw bad('Choose a language.');
+    dropStale();
     if (get("SELECT count(*) n FROM speeches WHERE user_id = ? AND status IN ('uploading','queued','running')", who).n >= WAITING) throw bad(`There are already ${WAITING} recordings waiting. Try again when one is finished.`);
-    return { id: Number(run("INSERT INTO speeches (team_id, user_id, date, motion, position, language, status) VALUES (?, ?, ?, ?, ?, ?, 'uploading')", t.id, who, date(b.date), ...speechFields(b), b.language).lastInsertRowid) };
+    const id = Number(run("INSERT INTO speeches (team_id, user_id, date, motion, position, language, status) VALUES (?, ?, ?, ?, ?, ?, 'uploading')", t.id, who, date(b.date), ...speechFields(b), b.language).lastInsertRowid);
+    expected.set(id, Date.now()); return { id };
   }],
   ['PUT', /^\/api\/speeches\/(\d+)\/audio$/, 'user', async ({ req, user, m }) => {
     const s = speechOf(user, m[1], true);
     if (s.status !== 'uploading' || receiving.has(s.id)) throw bad('This speech already has a recording.');
-    receiving.add(s.id);
+    receiving.add(s.id); expected.delete(s.id);
     try {
       if (Number(req.headers['content-length']) > MAX_UPLOAD) throw new Fail(413, 'This file is larger than 200 MB. Use an audio file instead of a video.');
       let n = 0;
@@ -507,14 +534,12 @@ const routes = [
   ['PATCH', /^\/api\/speeches\/(\d+)$/, 'user', ({ user, m, b }) => {
     const s = speechOf(user, m[1], true);
     run('UPDATE speeches SET motion = ?, position = ?, date = ? WHERE id = ?', ...speechFields(b), date(b.date), s.id);
-    if (b.transcript !== undefined && s.status === 'done') run('UPDATE speeches SET transcript = ? WHERE id = ?', text(b.transcript, 'Transcript', 60000), s.id);
+    if (b.transcript !== undefined && s.status === 'done') run('UPDATE speeches SET transcript = ? WHERE id = ?', text(b.transcript, 'Transcript', 200000), s.id);
     return {};
-  }],
+  }, 'long'],
   ['DELETE', /^\/api\/speeches\/(\d+)$/, 'user', ({ user, m }) => {
     const s = speechOf(user, m[1], true);
-    run('DELETE FROM speeches WHERE id = ?', s.id);
-    if (speechJob?.id === s.id) speechJob.child.kill('SIGKILL'); else if (!receiving.has(s.id)) dropAudio(s.id);
-    return {};
+    run('DELETE FROM speeches WHERE id = ?', s.id); stopSpeeches([s.id]); return {};
   }],
 
   // Feedback on a speech: anyone in the team writes, and people change their own
@@ -548,8 +573,10 @@ const routes = [
       const coaches = get('SELECT 1 x FROM teams WHERE coach_id = ?', u.id), speaks = get('SELECT 1 x FROM team_speakers WHERE user_id = ?', u.id);
       if ((coaches && r === 'speaker') || (speaks && r !== 'speaker')) throw bad(`Replace this person in their teams first: ${teamsOf(u.id).join(', ')}.`);
     }
-    run('UPDATE users SET username = ?, name = ?, role = ? WHERE id = ?', n, name, r, u.id);
-    if (n !== u.username) { run('UPDATE users SET verified = 0 WHERE id = ?', u.id); run('DELETE FROM email_links WHERE user_id = ?', u.id); }
+    tx(() => {
+      run('UPDATE users SET username = ?, name = ?, role = ? WHERE id = ?', n, name, r, u.id);
+      if (n !== u.username) { run('UPDATE users SET verified = 0 WHERE id = ?', u.id); run('DELETE FROM email_links WHERE user_id = ?', u.id); }
+    });
     if (name !== u.name || r !== u.role) forget(u.id);
     return {};
   }],
@@ -557,12 +584,15 @@ const routes = [
     const u = userRow(m[1]), t = teamsOf(u.id);
     if (u.id === user.id) throw bad('You cannot delete your own account.');
     if (t.length) throw bad(`Replace this person in their teams first: ${t.join(', ')}.`);
-    run('DELETE FROM users WHERE id = ?', u.id); return {};
+    const s = unfinished('user_id', u.id); run('DELETE FROM users WHERE id = ?', u.id); stopSpeeches(s.map(x => x.id)); return {};
   }],
   ['POST', /^\/api\/admin\/users\/(\d+)\/reset$/, 'admin', async ({ m }) => {
-    const u = userRow(m[1]), pw = tempPassword();
-    run('UPDATE users SET password = ?, must_change = 1 WHERE id = ?', await hashPassword(pw), u.id);
-    run('DELETE FROM sessions WHERE user_id = ?', u.id); return { password: pw };
+    const u = userRow(m[1]), pw = tempPassword(), hash = await hashPassword(pw);
+    tx(() => {
+      run('UPDATE users SET password = ?, must_change = 1, google_sub = NULL WHERE id = ?', hash, u.id); // Google is disconnected too, in case someone else controls that account
+      run('DELETE FROM sessions WHERE user_id = ?', u.id); run("DELETE FROM email_links WHERE user_id = ? AND kind = 'reset'", u.id);
+    });
+    return { password: pw };
   }],
   ['POST', /^\/api\/admin\/mail$/, 'admin', async ({ user }) => {
     if (!mail.on) throw bad('Email is not set up. The README explains how.');
@@ -572,25 +602,31 @@ const routes = [
   }],
   ['POST', /^\/api\/admin\/teams$/, 'admin', ({ b }) => saveTeam(0, b)],
   ['PATCH', /^\/api\/admin\/teams\/(\d+)$/, 'admin', ({ user, m, b }) => saveTeam(teamFor(user, m[1]).id, b)],
-  ['DELETE', /^\/api\/admin\/teams\/(\d+)$/, 'admin', ({ user, m }) => { run('DELETE FROM teams WHERE id = ?', teamFor(user, m[1]).id); return {}; }],
+  ['DELETE', /^\/api\/admin\/teams\/(\d+)$/, 'admin', ({ user, m }) => deleteTeam(teamFor(user, m[1]).id)],
 ];
 
 /* ---------- http ---------- */
 const PUB = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 const files = new Map(); // only these exact paths are served
+const small = { // text files are compressed once, when the app starts
+  br: b => zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_SIZE_HINT]: b.length } }),
+  gzip: b => zlib.gzipSync(b, { level: 9 }),
+};
 for (const f of fs.readdirSync(PUB, { recursive: true })) {
   const type = TYPES[path.extname(f)];
-  if (type) files.set('/' + f.split(path.sep).join('/'), { type, body: fs.readFileSync(path.join(PUB, f)) });
+  if (!type) continue;
+  const body = fs.readFileSync(path.join(PUB, f)), text = /^text|svg/.test(type);
+  files.set('/' + f.split(path.sep).join('/'), { type, body, tag: `W/"${sha(body).slice(0, 24)}"`, br: text && small.br(body), gzip: text && small.gzip(body) });
 }
 files.set('/', files.get('/index.html'));
 
-function body(req) {
+function body(req, max) {
   return new Promise((ok, no) => {
     const parts = []; let n = 0;
-    req.on('data', c => { n += c.length; if (n <= 300000) parts.push(c); });
+    req.on('data', c => { n += c.length; if (n <= max) parts.push(c); });
     req.on('end', () => {
-      if (n > 300000) return no(new Fail(413, 'That is too much text.'));
+      if (n > max) return no(new Fail(413, 'That is too much text.'));
       try { const v = JSON.parse(Buffer.concat(parts).toString() || '{}'); if (!v || typeof v !== 'object') throw 0; ok(v); }
       catch { no(bad('The request was not valid.')); }
     });
@@ -611,8 +647,11 @@ async function handle(req, res) {
   if (!url.startsWith('/api/')) {
     const f = files.get(url);
     if (!f || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': url.startsWith('/fonts/') ? 'public, max-age=2592000' : 'no-cache' });
-    return res.end(req.method === 'HEAD' ? undefined : f.body);
+    const headers = { 'Cache-Control': url.startsWith('/fonts/') ? 'public, max-age=2592000' : 'no-cache', ETag: f.tag, Vary: 'Accept-Encoding' };
+    if ((req.headers['if-none-match'] || '').includes(f.tag.slice(3, -1))) { res.writeHead(304, headers); return res.end(); } // the browser already has this version
+    const how = ['br', 'gzip'].find(k => f[k] && new RegExp(`\\b${k}\\b(?!\\s*;\\s*q=0(\\.0*)?\\s*(,|$))`).test(req.headers['accept-encoding'] || '')), sends = how ? f[how] : f.body;
+    res.writeHead(200, { ...headers, 'Content-Type': f.type, 'Content-Length': sends.length, ...(how ? { 'Content-Encoding': how } : {}) });
+    return res.end(req.method === 'HEAD' ? undefined : sends);
   }
   let m; const route = routes.find(r => r[0] === req.method && (m = r[1].exec(url)));
   if (!route) throw new Fail(404, 'Not found.');
@@ -621,7 +660,7 @@ async function handle(req, res) {
     // Other sites cannot send these requests with a person's session
     const site = req.headers['sec-fetch-site'];
     if ((site && site !== 'same-origin') || !(route[4] === 'file' ? /^application\/octet-stream$/ : /^application\/json\b/).test(req.headers['content-type'] || '')) throw denied();
-    if (route[4] !== 'file') b = await body(req);
+    if (route[4] !== 'file') b = await body(req, route[4] === 'long' ? 1500000 : 300000); // a long transcript needs more room
   }
   const user = currentUser(req), access = route[2];
   if (access !== 'public') {
@@ -632,7 +671,7 @@ async function handle(req, res) {
   json(res, 200, await route[3]({ req, res, user, m, b }));
 }
 const server = http.createServer((req, res) => handle(req, res).catch(e => {
-  if (!(e instanceof Fail)) console.error(e);
+  if (!(e instanceof Fail)) log(req.method, req.url.split('?')[0], e);
   if (res.headersSent || res.destroyed) return res.destroy();
   if (!req.complete) res.setHeader('Connection', 'close'); // stop receiving a refused upload
   json(res, e instanceof Fail ? e.status : 500, { error: e instanceof Fail ? e.message : 'Something went wrong on the server.' });
@@ -642,7 +681,7 @@ async function firstAdmin() {
   const address = (process.env.ADMIN_EMAIL || '').trim().toLowerCase(), pw = process.env.ADMIN_PASSWORD || '';
   const none = () => !get("SELECT 1 x FROM users WHERE role = 'admin'");
   if (!address || !none()) return;
-  if (!EMAIL.test(address) || pw.length < 10) return console.error('No admin was created. ADMIN_EMAIL must be an email address and ADMIN_PASSWORD needs at least 10 characters.');
+  if (!EMAIL.test(address) || pw.length < 10 || pw.length > 200) return console.error('No admin was created. ADMIN_EMAIL must be an email address and ADMIN_PASSWORD needs 10 to 200 characters.');
   const hash = await hashPassword(pw);
   if (!none()) return;
   if (get('SELECT 1 x FROM users WHERE username = ?', address)) return console.error('No admin was created, because ADMIN_EMAIL already has an account.');
@@ -655,7 +694,8 @@ server.listen(PORT, HOST, () => {
   startSpeech();
   lookUp(); // only for speakers whose first lookup was interrupted
   reminders.start();
-  firstAdmin().catch(e => console.error(e));
+  backup.start();
+  firstAdmin().catch(e => log(e));
   if (!process.env.ADMIN_EMAIL && !get("SELECT 1 x FROM users WHERE role = 'admin'")) console.log('No admin yet. Run: node create-admin.js <email> "Full name"');
 });
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { speechJob?.child.kill('SIGKILL'); server.close(() => process.exit(0)); server.closeAllConnections(); });
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { stopping = true; speechJob?.child.kill('SIGKILL'); server.close(() => process.exit(0)); server.closeAllConnections(); });

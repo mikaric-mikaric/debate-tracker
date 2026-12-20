@@ -13,16 +13,16 @@ test('Debate Directory records', async () => {
   const data = { built: '2026-01-01', epoch: '2010-01-01', tournaments, players, aliases: { 5: ['nick name'] }, moved: { 4: 5 }, board: players.map(() => [2, 10, 76.4, 1.5, 0, 0, 0, 0, 'Uni', []]), tags: ['Art', 'Economics'] };
   const rest = { n_players: 6, careers: { 0: career(3, 1), 1: career(1, 1), 2: career(1, 1), 5: career(2, 2) }, curves: { 0: [[4000, 0.9, 0.2], [5000, 0.5, 0.2]] } };
 
-  const hits = []; let down = false, tag = '"1"', unchanged = 0;
+  const hits = []; let down = false, restDown = false, tag = '"1"', unchanged = 0;
   const site = http.createServer((q, r) => {
     hits.push(q.url);
-    if (down) { r.statusCode = 500; return r.end(); }
+    if (down || (restDown && q.url.startsWith('/rest'))) { r.statusCode = 500; return r.end(); }
     if (q.headers['if-none-match'] === tag) { unchanged++; r.statusCode = 304; return r.end(); }
     r.setHeader('etag', tag); r.end(JSON.stringify(q.url.startsWith('/data') ? data : rest));
   });
   await new Promise(r => site.listen(0, '127.0.0.1', r));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-d-')), PORT = 5900 + process.pid % 1000;
-  const env = { ...process.env, PORT, HOST: '127.0.0.1', DATA_DIR: dir, TRANSCRIBE: 'off', DIRECTORY: 'on', DIRECTORY_URL: `http://127.0.0.1:${site.address().port}` };
+  const env = { ...process.env, PORT, HOST: '127.0.0.1', DATA_DIR: dir, BACKUP: 'off', TRANSCRIBE: 'off', DIRECTORY: 'on', DIRECTORY_URL: `http://127.0.0.1:${site.address().port}` };
   const server = spawn(process.execPath, ['server.js'], { cwd: __dirname, env, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise(r => server.stdout.once('data', r));
 
@@ -80,5 +80,15 @@ test('Debate Directory records', async () => {
     // A failed update keeps the saved record and says so
     later(); down = true; data.board[0][2] = 60; await update(a); u = await idle(); assert.equal(u.update, 'failed'); assert.equal(u.speaks, 79);
     down = false; tag = '"3"'; await update(a); u = await idle(); assert.equal(u.update, ''); assert.equal(u.speaks, 60);
+
+    // If only one of the two files arrives, or the files look different, our copies stay as they were and still help new people
+    const copy = n => fs.readFileSync(path.join(dir, 'directory', n + '.json'), 'utf8'), old = ['data', 'rest', 'meta'].map(copy);
+    const unchangedCopies = () => { assert.deepEqual([copy('data'), copy('rest')], old.slice(0, 2)); assert.deepEqual(fs.readdirSync(path.join(dir, 'directory')).sort(), ['data.json', 'meta.json', 'rest.json']); };
+    later(); restDown = true; tag = '"4"'; data.board[0][2] = 50; await update(a); u = await idle(); assert.equal(u.update, 'failed'); assert.equal(u.speaks, 60); unchangedCopies();
+    assert.equal((await put(b, { value: 'Nick Name' })).status, 200); assert.equal((await settled())[b.id].id, 5);
+    restDown = false; const swap = rest.careers; rest.careers = Object.fromEntries(Object.entries(swap).map(([k, v]) => [k, v.map(e => ({ tournament: e[0], rounds: e[3] }))]));
+    await update(a); u = await idle(); assert.equal(u.update, 'failed'); assert.equal(u.speaks, 60); unchangedCopies();
+    rest.careers = swap; rest.n_players = 7; await update(a); u = await idle(); assert.equal(u.update, 'failed', 'files that do not belong together'); unchangedCopies();
+    rest.n_players = 6; await update(a); u = await idle(); assert.equal(u.update, ''); assert.equal(u.speaks, 50);
   } finally { server.kill(); site.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

@@ -12,10 +12,11 @@ test('speech history', { skip: process.platform === 'win32' }, async () => {
   fs.writeFileSync(fake, `#!${process.execPath}
 const a = process.argv.slice(3); if (a[0] === '--check') process.exit(0);
 const t = require('fs').readFileSync(a[0], 'utf8'), say = o => console.log(JSON.stringify(o));
+if (t.startsWith('slow')) require('fs').writeFileSync(__dirname + '/pid', String(process.pid));
 if (t === 'crash') process.exit(3); if (t === 'bad') { say({ error: 'This file could not be read as audio or video.' }); process.exit(0); }
-say({ progress: 0.5 }); setTimeout(() => say({ text: t + ' [' + (a[1] || 'auto') + ']', language: a[1] || 'en', seconds: 60 }), t === 'slow' ? 60000 : 50);
+say({ progress: 0.5 }); setTimeout(() => say({ text: t + ' [' + (a[1] || 'auto') + ']', language: a[1] || 'en', seconds: 60 }), t.startsWith('slow') ? 60000 : 50);
 `, { mode: 0o755 });
-  const env = { ...process.env, PORT, HOST: '127.0.0.1', DATA_DIR: dir, DIRECTORY: 'off', TRANSCRIBE: 'on', TRANSCRIBE_PYTHON: fake };
+  const env = { ...process.env, PORT, HOST: '127.0.0.1', DATA_DIR: dir, BACKUP: 'off', DIRECTORY: 'off', TRANSCRIBE: 'on', TRANSCRIBE_PYTHON: fake };
   const start = async () => { const s = spawn(process.execPath, ['server.js'], { cwd: __dirname, env, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise(r => s.stdout.once('data', r)); return s; };
   let server = await start();
   const join = async (name, role) => {
@@ -57,9 +58,34 @@ say({ progress: 0.5 }); setTimeout(() => say({ text: t + ' [' + (a[1] || 'auto')
     assert.equal((await b('DELETE', '/speeches/' + slow)).status, 403);
 
     // After a restart, the unfinished transcription starts again and unfinished uploads are gone
-    const gone = new Promise(r => server.once('exit', r)); server.kill(); await gone; server = await start();
+    const stop = () => new Promise(r => { server.once('exit', r); server.kill(); }), pid = () => Number(fs.readFileSync(path.join(dir, 'pid'), 'utf8'));
+    await stop(); server = await start();
     await wait(async () => (await one(slow)).progress === 0.5); assert.equal((await list(c)).filter(s => s.status === 'uploading').length, 0);
+    // The same when the transcriber is stopped a moment before the app, as Ctrl+C and systemd can do
+    process.kill(pid(), 'SIGTERM'); await new Promise(z => setTimeout(z, 150)); await stop(); server = await start();
+    await wait(async () => (await one(slow)).progress === 0.5);
     assert.equal((await a('DELETE', '/speeches/' + slow)).status, 200); assert.equal((await settled(next)).status, 'done'); assert.equal((await a('GET', '/speeches/' + next)).transcript, 'Second [auto]');
-    await wait(async () => !fs.readdirSync(path.join(dir, 'uploads')).length);
+    const empty2 = () => wait(async () => !fs.readdirSync(path.join(dir, 'uploads')).length), stopped = () => wait(async () => { try { process.kill(pid(), 0); return false; } catch { return true; } });
+    await empty2();
+
+    // Long transcripts can be edited, and their size has a limit
+    const long = { ...change, transcript: 'љ '.repeat(95000).trim() }; assert.equal((await a('PATCH', '/speeches/' + next, long)).status, 200);
+    assert.equal((await a('PATCH', '/speeches/' + next, { ...long, transcript: 'a'.repeat(200001) })).status, 400); assert.equal((await a('PATCH', '/speeches/' + next, { ...long, transcript: 'a'.repeat(1600000) })).status, 413);
+
+    // Replacing a speaker stops only that speaker's unfinished speeches
+    const busy = async w => { const n = await create(w); assert.equal((await send(w, n, 'slow ' + n)).status, 200); return n; };
+    const s1 = await busy(a), s2 = await busy(b); await wait(async () => (await one(s1))?.progress === 0.5);
+    assert.equal((await c('PATCH', '/teams/' + team, { name: 'T', email1: 'x@x.org', email2: 'b@x.org' })).status, 200);
+    await wait(async () => (await one(s2)).progress === 0.5); assert.deepEqual(fs.readdirSync(path.join(dir, 'uploads')), [String(s2)]);
+    assert.equal((await c('PATCH', '/teams/' + team, { name: 'T', email1: 'a@x.org', email2: 'b@x.org' })).status, 200);
+    const back = await list(c); assert.ok(back.some(s => s.id === next), 'finished speeches are kept'); assert.ok(!back.some(s => s.id === s1));
+    // Deleting a team stops the running one and removes the waiting one
+    const s3 = await busy(a); assert.equal((await one(s3)).status, 'queued'); assert.equal((await c('DELETE', '/teams/' + team)).status, 200); await stopped(); await empty2();
+
+    // A speech whose recording never arrives does not take up a place for long
+    await stop(); env.UPLOAD_WAIT_MS = '300'; server = await start(); await wait(async () => (await a('GET', '/me')).status === 200);
+    const url2 = `/teams/${(await c('POST', '/teams', { name: 'U', email1: 'a@x.org', email2: 'b@x.org' })).id}/speeches`; await wait(async () => (await a('GET', url2)).ready);
+    for (let i = 0; i < 5; i++) assert.equal((await a('POST', url2, info)).status, 200); assert.equal((await a('POST', url2, info)).status, 400);
+    await new Promise(z => setTimeout(z, 350)); assert.equal((await a('POST', url2, info)).status, 200);
   } finally { server.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

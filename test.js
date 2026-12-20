@@ -6,7 +6,7 @@ const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-')), PORT = 3900 + process.pid % 1000, base = `http://127.0.0.1:${PORT}/api`;
-const env = { ...process.env, DATA_DIR: dir, PORT, HOST: '127.0.0.1', NODE_NO_WARNINGS: '1', TRANSCRIBE: 'off', DIRECTORY: 'off' };
+const env = { ...process.env, DATA_DIR: dir, PORT, HOST: '127.0.0.1', NODE_NO_WARNINGS: '1', BACKUP: 'off', TRANSCRIBE: 'off', DIRECTORY: 'off' };
 let server;
 test.before(async () => {
   server = spawn(process.execPath, ['server.js'], { cwd: __dirname, env, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -129,8 +129,47 @@ test('Google sign-in', async () => {
     assert.equal((await h('POST', '/api/google', { password: 'wrong', name: 'x', role: 'coach' })).status, 401); assert.equal((await h('GET', '/api/me')).status, 401);
     assert.equal((await h('POST', '/api/google', { password: 'long-password-1' })).status, 200); assert.equal((await h('GET', '/api/me')).user.role, 'speaker');
     assert.equal(await browser().google({ sub: 's2' }), '/');
+    // An admin's reset disconnects Google. The person can connect it again with the new password.
+    const made = execFileSync(process.execPath, ['create-admin.js', 'root@x.org'], { cwd: __dirname, env: { ...env, DATA_DIR: dir2 }, stdio: ['ignore', 'pipe', 'ignore'] }).toString(), temp = /Temporary password: (\S+)/.exec(made)[1];
+    const boss = browser(); await boss('POST', '/api/login', { email: 'root@x.org', password: temp }); await boss('POST', '/api/password', { current: temp, next: 'long-password-9' });
+    const row = async () => (await boss('GET', '/api/admin')).users.find(u => u.email === 'p@gmail.com'), who = await row(); assert.equal(who.google, true);
+    const fresh = (await boss('POST', `/api/admin/users/${who.id}/reset`)).password; assert.equal((await row()).google, false); assert.equal((await h('GET', '/api/me')).status, 401);
+    const k = browser(); assert.equal(await k.google({ sub: 's2', email: 'p@gmail.com' }), '/#google'); assert.equal((await k('GET', '/api/me')).status, 401);
+    assert.equal((await k('POST', '/api/google', { password: 'long-password-1' })).status, 401); assert.equal((await k('POST', '/api/google', { password: fresh })).status, 200); assert.equal((await row()).google, true);
   } finally { s.kill(); google.close(); fs.rmSync(dir2, { recursive: true, force: true }); }
   assert.equal((await client()('GET', '/config')).google, false, 'off unless it is set up');
+});
+
+test('first admin, visitor addresses, page files and create-admin', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-f-')), P = PORT + 1002, root = `http://127.0.0.1:${P}`; let s, said;
+  const start = async more => { said = ''; s = spawn(process.execPath, ['server.js'], { cwd: __dirname, env: { ...env, PORT: P, DATA_DIR: d, ...more }, stdio: ['ignore', 'pipe', 'pipe'] });
+    for (const o of [s.stdout, s.stderr]) o.on('data', x => said += x); await new Promise(r => s.stdout.once('data', r)); };
+  const stop = () => new Promise(r => { s.once('exit', r); s.kill(); }), heard = async re => { for (let i = 0; i < 100 && !re.test(said); i++) await new Promise(r => setTimeout(r, 50)); assert.match(said, re); };
+  const login = (password, headers = {}, email = 'boss@x.org') => fetch(root + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ email, password }) }).then(r => r.status);
+  const command = (...a) => execFileSync(process.execPath, ['create-admin.js', ...a], { cwd: __dirname, env: { ...env, DATA_DIR: d }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  try {
+    for (const v of [{ ADMIN_EMAIL: 'no', ADMIN_PASSWORD: 'long-password-1' }, { ADMIN_EMAIL: 'boss@x.org', ADMIN_PASSWORD: 'short' }, { ADMIN_EMAIL: 'boss@x.org', ADMIN_PASSWORD: 'x'.repeat(201) }]) { await start(v); await heard(/No admin was created/); await stop(); }
+    const pw = 'x'.repeat(200); await start({ ADMIN_EMAIL: 'Boss@x.org', ADMIN_PASSWORD: pw, TRUST_PROXY: '1' }); await heard(/Created admin boss@x\.org/); assert.equal(await login(pw), 200);
+    // The limit on wrong passwords counts the address that the web server saw, not what the visitor claims
+    const from = (...a) => ({ 'X-Forwarded-For': a.join(', ') });
+    for (let i = 0; i < 10; i++) assert.equal(await login('wrong', from('9.9.9.' + i, '1.1.1.1')), 401);
+    assert.equal(await login(pw, from('1.1.1.1')), 429); assert.equal(await login(pw, from('1.1.1.1', '2.2.2.2')), 200);
+    await stop(); await start({ ADMIN_EMAIL: 'other@x.org', ADMIN_PASSWORD: pw, TRUST_PROXY: '2' });
+    for (let i = 0; i < 10; i++) assert.equal(await login('wrong', from('8.8.8.8', '1.1.1.1', '7.7.7.' + i)), 401);
+    assert.equal(await login(pw, from('1.1.1.1', '7.7.7.7')), 429); assert.equal(await login(pw, from('3.3.3.3', '7.7.7.7')), 200); assert.equal(await login(pw, from('7.7.7.7')), 200);
+    assert.equal(await login(pw, {}, 'other@x.org'), 401, 'no second admin');
+
+    // Page files are compressed, and not sent again when unchanged
+    const page = (headers, url = '/app.js') => new Promise((ok, no) => require('node:http').get(root + url, { headers }, r => { const b = []; r.on('data', x => b.push(x)).on('end', () => ok({ status: r.statusCode, h: r.headers, body: Buffer.concat(b) })); }).on('error', no));
+    const zlib = require('node:zlib'), raw = fs.readFileSync(path.join(__dirname, 'public', 'app.js')), plain = await page({}), gz = await page({ 'Accept-Encoding': 'gzip, br;q=0' }), br = await page({ 'Accept-Encoding': 'gzip, deflate, br' });
+    assert.deepEqual(plain.body, raw); assert.equal(plain.h['content-encoding'], undefined); assert.equal(gz.h['content-encoding'], 'gzip'); assert.deepEqual(zlib.gunzipSync(gz.body), raw); assert.equal(br.h['content-encoding'], 'br'); assert.deepEqual(zlib.brotliDecompressSync(br.body), raw); assert.ok(br.body.length < raw.length / 3);
+    const same = await page({ 'If-None-Match': br.h.etag }); assert.equal(same.status, 304); assert.equal(same.body.length, 0); assert.equal((await page({ 'If-None-Match': '"other"' })).status, 200);
+    assert.equal((await page({ 'Accept-Encoding': 'br' }, '/fonts/archivo-latin.woff2')).h['content-encoding'], undefined); assert.equal((await page({}, '/')).h['content-type'], 'text/html; charset=utf-8');
+
+    // create-admin.js says what it did with the name
+    assert.match(command('boss@x.org', 'New Name'), /name was not changed. It is still "Admin"/); assert.doesNotMatch(command('boss@x.org'), /name was not/);
+    assert.throws(() => command('third@x.org', 'x'.repeat(101))); assert.match(command('third@x.org', 'Third'), /Created admin/);
+  } finally { s.kill(); fs.rmSync(d, { recursive: true, force: true }); }
 });
 
 test('a version 1.0 database is upgraded without losing data', () => {

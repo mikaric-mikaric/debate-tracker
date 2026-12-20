@@ -25,7 +25,7 @@ test('email, due dates and feedback', async () => {
   });
   await new Promise(r => smtp.listen(0, '127.0.0.1', r));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-m-')), PORT = 7900 + process.pid % 1000;
-  const env = { ...process.env, PORT, HOST: '127.0.0.1', DATA_DIR: dir, DIRECTORY: 'off', TRANSCRIBE: 'off', BASE_URL: 'https://debate.example.com/', SMTP_HOST: '127.0.0.1', SMTP_PORT: smtp.address().port, SMTP_USER: 'box@x.org', SMTP_PASS: 'päss' };
+  const env = { ...process.env, PORT, HOST: '127.0.0.1', DATA_DIR: dir, BACKUP: 'off', DIRECTORY: 'off', TRANSCRIBE: 'off', BASE_URL: 'https://debate.example.com/', SMTP_HOST: '127.0.0.1', SMTP_PORT: smtp.address().port, SMTP_USER: 'box@x.org', SMTP_PASS: 'päss' };
   const server = spawn(process.execPath, ['server.js'], { cwd: __dirname, env, stdio: ['ignore', 'pipe', 'ignore'] });
   await new Promise(r => server.stdout.once('data', r));
   const db = new DatabaseSync(path.join(dir, 'tracker.db'));
@@ -63,12 +63,21 @@ test('email, due dates and feedback', async () => {
     await ok(a('PUT', '/me/language', { lang: 'sr-Cyrl' })); assert.equal((await a('GET', '/me')).user.lang, 'sr-Cyrl');
     const list = (await a('GET', '/teams/' + t)).debates, id = list.find(i => i.motion.startsWith('Tomorrow')).id; assert.equal(list.find(i => i.motion === 'Later').due, day(5));
     await no(a('PATCH', '/items/' + id, { link: 'youtu.be/a', motion: 'm', due: day(9) }), 403);
-    const remind = () => new Promise((yes, fail) => execFile(process.execPath, ['remind.js'], { cwd: __dirname, env }, (e, out) => e ? fail(e) : yes(out.trim())));
+    const remind = (more, code = 0) => new Promise(yes => execFile(process.execPath, ['remind.js'], { cwd: __dirname, env: { ...env, ...more } }, (e, out) => { assert.equal(e?.code ?? 0, code, 'exit code'); yes(out.trim()); }));
     await ok(b('PUT', '/me/reminders', { on: false }));
-    refuse = true; assert.equal(await remind(), '0 reminder emails sent.'); refuse = false; // a failed one is tried again
+    refuse = true; assert.equal(await remind({}, 1), '0 reminder emails sent.', 'and the cron job counts as failed'); refuse = false; // a failed one is tried again
     assert.equal(await remind(), '1 reminder email sent.'); const r = await next(11); assert.equal(r.to, 'ana@x.org'); assert.match(r.text, /Здраво, ana,[^]*Tomorrow š\n  Рок је сутра, T/); assert.match(r.subject, /^Рок је сутра, Debate tracker$/); assert.doesNotMatch(r.text, /Later|Past|No date/);
     assert.equal(await remind(), '0 reminder emails sent.', 'once only');
     await ok(b('PUT', '/me/reminders', { on: true })); await ok(b('PUT', `/items/${id}/done/${b.id}`, { date: day(0) })); assert.equal(await remind(), '0 reminder emails sent.', 'not for finished items');
+    // Reminders stop before the hourly limit, so other emails still have room. The rest go out at the next check.
+    await ok(item('Both of you', day(1))); const had = inbox.length;
+    assert.equal(await remind({ SMTP_MAX_PER_HOUR: '2' }, 1), '1 reminder email sent.'); await next(had + 1);
+    assert.equal(await remind({ SMTP_MAX_PER_HOUR: '2' }), '1 reminder email sent.'); await next(had + 2); assert.notEqual(inbox.at(-1).to, inbox.at(-2).to);
+    for (const m of inbox) for (const l of m.head.split('\r\n')) assert.ok(l.length <= 78, l);
+
+    // Changing the password ends an older reset link
+    await ok(b('POST', '/forgot', { email: 'ben@x.org' })); const unused = await next(had + 3); await ok(b('POST', '/password', { current: 'long-password-1', next: 'long-password-9' }));
+    await no(any('POST', '/reset', { token: token(unused), password: 'long-password-3' }), 410);
 
     // Feedback
     const sp = Number(db.prepare("INSERT INTO speeches (team_id, user_id, date, status, seconds, transcript) VALUES (?, ?, '2026-01-01', 'done', 60, ?)").run(t, a.id, 'First part.\n\nSecond part.').lastInsertRowid), url = `/speeches/${sp}/comments`;
@@ -79,4 +88,16 @@ test('email, due dates and feedback', async () => {
     await ok(c('DELETE', '/comments/' + n)); assert.equal((await a('GET', '/speeches/' + sp)).notes.length, 1);
     await no(c('POST', '/admin/mail'), 403);
   } finally { server.kill(); smtp.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('email headers and lines', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-h-')); process.env.DATA_DIR = dir;
+  const { header, lines } = require('./mail'), { EMAIL } = require('./db');
+  for (const s of ['', 'Short', 'Подсетник: '.repeat(20), 'a🎤'.repeat(50), 'x'.repeat(300)]) {
+    const parts = header(s).split('\r\n '); for (const p of parts) { assert.ok(p.length <= 75, p); assert.match(p, /^=\?UTF-8\?B\?[\w+/]*=*\?=$/); }
+    assert.equal(parts.map(p => Buffer.from(p.slice(10, -2), 'base64').toString()).join(''), s);
+  }
+  assert.doesNotMatch(header('a\r\nBcc: b@x.org'), /Bcc/);
+  assert.equal(lines('x'.repeat(152)), 'x'.repeat(76) + '\r\n' + 'x'.repeat(76)); assert.equal(lines('abc'), 'abc'); assert.equal(lines(''), '');
+  for (const e of ['a@b.co', 'a.b+c@mail.x.org', 'ана@пример.срб']) assert.ok(EMAIL.test(e), e); for (const e of ['a@b..c', 'a@.b', 'a@b.', 'a@b', 'a b@c.d', 'a@b@c.d']) assert.ok(!EMAIL.test(e), e);
 });

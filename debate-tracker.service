@@ -12,7 +12,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=/opt/debate-tracker/data
+ReadWritePaths=/opt/debate-tracker/data -/opt/debate-tracker/backups
 
 [Install]
 WantedBy=multi-user.target

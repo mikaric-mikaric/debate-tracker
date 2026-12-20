@@ -7,6 +7,7 @@
 import json
 import os
 import sys
+import traceback
 from pathlib import Path
 
 DATA = Path(os.environ.get("DATA_DIR") or Path(__file__).parent / "data")
@@ -22,18 +23,36 @@ def say(**values):
     print(json.dumps(values), flush=True)
 
 
+class Problem(Exception):
+    """A reason that the person who uploads may see."""
+
+
 def load():
+    """Gives the speech model. If that fails, it raises Problem with a message for the person who uploads."""
     folder = DATA / "models"
     folder.mkdir(parents=True, exist_ok=True)
-    from faster_whisper import WhisperModel
+    from faster_whisper import WhisperModel, download_model
 
-    # Use the saved model without going online; download it only the first time
-    for local in (True, False):
+    path = MODEL
+    if not os.path.isdir(MODEL):
+        # Use the saved model without going online; download it only if it is missing or incomplete
         try:
-            return WhisperModel(MODEL, device="cpu", compute_type="int8", download_root=str(folder), local_files_only=local)
+            path = download_model(MODEL, cache_dir=str(folder), local_files_only=True)
+        except ValueError as e:
+            if "Invalid model size" in str(e):
+                raise Problem("The setting TRANSCRIBE_MODEL has an unknown model name. Ask an admin to correct it.") from e
+            path = None
         except Exception:
-            if not local:
-                raise
+            path = None
+        if not path or not (Path(path) / "model.bin").is_file():
+            try:
+                path = download_model(MODEL, cache_dir=str(folder))
+            except Exception as e:
+                raise Problem("The speech model could not be downloaded. Try again later, or ask an admin to check the server log.") from e
+    try:
+        return WhisperModel(path, device="cpu", compute_type="int8")
+    except Exception as e:
+        raise Problem("The speech model could not be started. The server may have too little free memory. Ask an admin to check the server log.") from e
 
 
 def main(args):
@@ -58,7 +77,12 @@ def main(args):
         return say(error=f"This recording is longer than {MAX_MINUTES:g} minutes. Cut it to one speech.")
 
     language = args[1] if len(args) > 1 else None
-    segments, info = load().transcribe(audio, language=language, beam_size=5, vad_filter=True, condition_on_previous_text=False)
+    try:
+        model = load()
+    except Problem as e:
+        traceback.print_exc()  # the full reason, for the server log
+        return say(error=str(e))
+    segments, info = model.transcribe(audio, language=language, beam_size=5, vad_filter=True, condition_on_previous_text=False)
     paragraphs, last_end = [], None
     for s in segments:
         text = s.text.strip()

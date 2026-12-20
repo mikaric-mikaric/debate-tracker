@@ -4,7 +4,12 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-try { process.loadEnvFile(path.join(__dirname, '.env')); } catch (e) { if (e.code && e.code !== 'ENOENT') throw e; } // optional settings file
+const settings = path.join(__dirname, '.env'); // optional settings file
+try { process.loadEnvFile(settings); } catch (e) {
+  if (e.code !== 'ENOENT') throw e;
+  // Node gives the same error for a file that exists but may not be read
+  if (fs.existsSync(settings)) console.error('The .env file could not be read, so its settings are ignored. Let the user that runs this app read it.');
+}
 process.umask(0o077); // database files are readable by this user only
 const dir = process.env.DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dir, { recursive: true });
@@ -123,7 +128,8 @@ async function hashPassword(pw) {
   return salt.toString('hex') + ':' + (await scrypt(pw, salt)).toString('hex');
 }
 async function checkPassword(pw, stored) {
-  if (!stored) return false; // accounts that only use Google have no password
+  // No account, or an account that only uses Google. This takes as long as a wrong password, so the time gives nothing away.
+  if (!stored) { await scrypt(pw, Buffer.alloc(16)); return false; }
   const [salt, key] = stored.split(':');
   return crypto.timingSafeEqual(await scrypt(pw, Buffer.from(salt, 'hex')), Buffer.from(key, 'hex'));
 }
@@ -181,6 +187,7 @@ CREATE TABLE IF NOT EXISTS reminders (  -- what has been sent
 );
 `);
 
-const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+$/;
+const EMAIL = /^[^\s@<>()",;:]+@(?:[^\s@<>()",;:.]+\.)+[^\s@<>()",;:.]+$/;
+const log = (...what) => console.error(new Date().toISOString(), ...what); // for the server log
 
-module.exports = { DATA_DIR: dir, EMAIL, get, all, run, tx, hashPassword, checkPassword, tempPassword };
+module.exports = { DATA_DIR: dir, EMAIL, log, get, all, run, tx, hashPassword, checkPassword, tempPassword };

@@ -13,7 +13,8 @@ const LOCAL = ['localhost', '127.0.0.1', '::1'].includes(HOST); // only here may
 const on = !!(HOST && EMAIL.test(FROM) && /^https?:\/\//.test(BASE));
 if (HOST && !on) console.error('Email is off. It needs SMTP_HOST, MAIL_FROM (an email address) and BASE_URL.');
 
-const MAX_PER_HOUR = 200; let sent = []; // protects your mailbox if something goes wrong
+// Protects your mailbox if something goes wrong. Reminders may use three quarters, so password resets always have room.
+const MAX_PER_HOUR = Number(process.env.SMTP_MAX_PER_HOUR) || 200, MAX_REMINDERS = Math.floor(MAX_PER_HOUR * 0.75); let sent = [];
 
 // One conversation with the mail server: ask(command, expected first digit) waits for each answer
 function talk(socket) {
@@ -44,15 +45,19 @@ const opened = (socket, event) => new Promise((ok, no) => {
 });
 
 const b64 = s => Buffer.from(s, 'utf8').toString('base64');
-const lines = s => s.replace(/.{76}/g, '$&\r\n');
-// Long or accented subjects are split into encoded pieces, as the mail standard asks
-const header = s => (s.replace(/[\r\n]+/g, ' ').match(/.{1,30}/gsu) || ['']).map(p => `=?UTF-8?B?${b64(p)}?=`).join('\r\n ');
+const lines = s => (s.match(/.{1,76}/g) || []).join('\r\n');
+// Subjects are split into encoded pieces. The mail standard allows 75 characters each, so a piece holds at most 39 bytes of text.
+function header(s) {
+  const parts = [''];
+  for (const c of s.replace(/[\r\n]+/g, ' ')) { if (Buffer.byteLength(parts.at(-1) + c) > 39) parts.push(''); parts[parts.length - 1] += c; }
+  return parts.map(p => `=?UTF-8?B?${b64(p)}?=`).join('\r\n ');
+}
 
-async function send(to, subject, body) {
+async function send(to, subject, body, reminder = false) {
   if (!on) throw new Error('Email is not set up.');
   if (!EMAIL.test(to)) throw new Error('That is not an email address.');
   sent = sent.filter(t => t > Date.now() - 3600e3);
-  if (sent.length >= MAX_PER_HOUR) throw new Error(`Not sent, because ${MAX_PER_HOUR} emails went out in the last hour.`);
+  if (sent.length >= (reminder ? MAX_REMINDERS : MAX_PER_HOUR)) throw Object.assign(new Error(`Not sent, because ${sent.length} emails went out in the last hour.`), { full: true });
   sent.push(Date.now());
 
   let socket = PORT === 465 ? await opened(tls.connect({ host: HOST, port: PORT, servername: net.isIP(HOST) ? '' : HOST }), 'secureConnect') : await opened(net.connect({ host: HOST, port: PORT }), 'connect');
@@ -83,4 +88,4 @@ async function send(to, subject, body) {
   } catch (e) { socket.destroy(); throw e; }
 }
 
-module.exports = { on, send, base: BASE };
+module.exports = { on, send, base: BASE, header, lines };

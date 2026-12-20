@@ -5,12 +5,45 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { SR, text, error, cyrillic } = require('./public/lang.js');
 
+// Finds tr`...` in the page's code, also with ${...} inside, and gives the text with {0}, {1}... in those places
+function templates(code) {
+  const found = [];
+  const skip = (i, out) => { // i is just after the opening backtick; gives the place after the closing one
+    let n = 0, text = '';
+    for (; code[i] !== '`'; i++) {
+      if (i >= code.length) throw new Error('A text does not end.');
+      if (code[i] === '\\') { text += code[i] + code[++i]; continue; }
+      if (code[i] !== '$' || code[i + 1] !== '{') { text += code[i]; continue; }
+      text += `{${n++}}`; let depth = 1; i += 2;
+      for (; depth; i++) {
+        if (code[i] === '`') i = skip(i + 1, /\btr$/.test(code.slice(i - 3, i)) ? found : null) - 1;
+        else if (code[i] === "'" || code[i] === '"') { const q = code[i]; for (i++; code[i] !== q; i++) if (code[i] === '\\') i++; }
+        else if (code[i] === '{') depth++; else if (code[i] === '}') depth--;
+      }
+      i--;
+    }
+    out?.push(text); return i + 1;
+  };
+  for (const m of code.matchAll(/\btr`/g)) skip(m.index + 3, found);
+  return found;
+}
+const plain = s => s.replace(/\\u([0-9a-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\n/g, '\n').replace(/\\(.)/g, '$1');
+const STRING = /'((?:[^'\\]|\\.)*)'/g;
+
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), marks = s => [...new Set(s.match(/\{\d\}/g) || [])].sort().join();
 test('every text has a translation', () => {
   for (const [k, v] of Object.entries(SR)) assert.equal(marks(typeof v === 'function' ? v(1, 1) : v), marks(k), k);
   for (const m of read('public/index.html').matchAll(/data-t="(.*?)"/g)) assert.ok(SR[m[1]], m[1]);
-  for (const m of read('public/app.js').matchAll(/\btr(?:`([^`$]*)`|\('([^']*)')/g)) { const k = (m[1] ?? m[2]).replace(/\\u([0-9a-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))); assert.ok(SR[k], k); }
-  for (const m of (read('server.js') + read('transcribe.py')).matchAll(/(?:bad\(|new Fail\(\d+, |error=f?)(?:'([^']*)'|`([^`]*)`|"([^"]*)")/g)) {
+  const page = read('public/app.js').replace(/(^|\s)\/\/ .*$/gm, ''), has = s => assert.ok(Object.hasOwn(SR, plain(s)), `No translation for: ${plain(s)}`);
+  const texts = templates(page); assert.ok(texts.length > 200 && texts.some(t => t.includes('{1}'))); texts.forEach(has);
+  for (const m of page.matchAll(/\btr\('((?:[^'\\]|\\.)*)'/g)) has(m[1]);
+  const lists = /const K = \{([^]*?)\n\};/.exec(page)[1]; for (const m of lists.replace(/kind: '\w+'/g, '').matchAll(STRING)) has(m[1]); // headings and labels of the two lists
+  // Emails, and what the server says about a speech that failed
+  let n = 0; const strings = s => { for (const m of s.matchAll(STRING)) if (/^[A-Z{].* /.test(m[1])) { has(m[1]); n++; } };
+  for (const l of read('server.js').split('\n')) if (/\bpost\(u, |Lang\.text\(|result\.error \|\|/.test(l)) strings(l.replace(/log\(.*/, '').replace(/bad\([^]*?\)/g, '').replace(/run\("[^"]*"/, '').replace(/run\('[^']*'/, ''));
+  strings(read('reminders.js').split('const { name, email, lang }')[1].split('catch (e)')[0]); assert.ok(n >= 12, String(n));
+  for (const m of read('public/theme.js').matchAll(/'((?:Light|Dark) theme)'/g)) has(m[1]);
+  for (const m of (read('server.js') + read('transcribe.py')).matchAll(/(?:bad\(|new Fail\(\d+, |error=f?|Problem\()(?:'([^']*)'|`([^`]*)`|"([^"]*)")/g)) {
     const k = (m[1] ?? m[2] ?? m[3]).replace(/\$?\{[^}]*\}/g, 'X'); assert.notEqual(error('sr-Latn', k), k, k);
   }
 });

@@ -36,8 +36,8 @@ To keep it running on a Linux server, put this folder in `/opt/debate-tracker` a
 
 ```
 sudo useradd --system --home /opt/debate-tracker debate
-sudo mkdir -p /opt/debate-tracker/data
-sudo chown debate: /opt/debate-tracker/data
+sudo mkdir -p /opt/debate-tracker/data /opt/debate-tracker/backups
+sudo chown debate: /opt/debate-tracker/data /opt/debate-tracker/backups
 sudo cp /opt/debate-tracker/debate-tracker.service /etc/systemd/system/
 sudo systemctl enable --now debate-tracker
 cd /opt/debate-tracker && sudo -u debate node create-admin.js you@example.com "Your Name"
@@ -59,8 +59,10 @@ You need **Setup Node.js App** or **Application Manager** in cPanel, with Node.j
 1. Create a subdomain, for example `debate.example.com`. The app needs a whole domain or subdomain. A folder such as `example.com/debate` does not work.
 2. Put this folder in your home folder, for example `/home/you/debate-tracker`. Do not put it in `public_html`, because visitors could then download the database.
 3. Register it: application root `debate-tracker`, address `debate.example.com`, startup file `app.js`, mode Production.
-4. Add these environment variables: `BASE_URL` with your `https://` address, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` with a temporary password of at least 10 characters. On a small hosting plan, also set `TRANSCRIBE` and `DIRECTORY` to `off`.
+4. Add these environment variables: `BASE_URL` with your `https://` address, `ADMIN_EMAIL`, `ADMIN_PASSWORD` with a temporary password of at least 10 characters, and `TRUST_PROXY` with `1`. Without `TRUST_PROXY`, the app cannot tell visitors apart, so wrong passwords from one visitor block that account for everyone. On a small hosting plan, also set `TRANSCRIBE` and `DIRECTORY` to `off`.
 5. Restart the app, open the address, and sign in. You choose your own password. Then remove `ADMIN_PASSWORD`.
+
+If you change the files or settings later, restart the app.
 
 The app has no packages to install, so you can skip "Run NPM Install". The host stops the app when nobody uses it and starts it again on the next visit. A transcription that is interrupted by this starts again from the beginning, so keep the page open until it is done.
 
@@ -86,6 +88,8 @@ location / {
 }
 ```
 
+If another service such as Cloudflare passes visitors on to your web server, there are two in front of the app. Set `TRUST_PROXY=2`, or everyone counts as one visitor and a few wrong passwords can block sign-in for all. With Caddy, also add Cloudflare's addresses to `trusted_proxies`, because it drops the visitor's address otherwise. Let only that service reach your web server, for example with a firewall. Visitors who go around it could make up their address.
+
 ## Settings (environment variables)
 
 | Name | Default | Meaning |
@@ -94,13 +98,17 @@ location / {
 | `HOST` | `127.0.0.1` | Address to listen on |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | none | Creates the first admin when the app starts, if there is none. For hosts without a terminal |
 | `DATA_DIR` | `./data` | Folder for the database |
+| `BACKUP_DIR` | `./backups` | Folder for the monthly backups |
+| `BACKUP` | `on` | Set to `off` to turn off the monthly backups |
 | `BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | none | Google sign-in, see below. These can also go in a `.env` file |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | off, port `465` | Email, see below. Port 587 works too |
+| `SMTP_MAX_PER_HOUR` | `200` | The most emails the app sends in an hour. Reminders can use three quarters of it, so password resets always have room. Lower it if your host allows fewer |
 | `TZ` | the server's | Time zone for reminders, for example `Europe/Zagreb` |
 | `TRANSCRIBE` | `on` | Set to `off` to turn off speech transcription |
 | `TRANSCRIBE_MODEL` | `small` | See Speech transcription below |
+| `TRANSCRIBE_MAX_MINUTES` | `30` | The longest recording people can upload |
 | `DIRECTORY` | `on` | Set to `off` to hide competition records |
-| `TRUST_PROXY` | off | Set to `1` behind Caddy or nginx, so the limit on wrong passwords uses each visitor's address. The service file and Docker set it. Leave it off if visitors reach the app directly |
+| `TRUST_PROXY` | off | How many web servers are in front of the app. Set to `1` on cPanel and behind Caddy or nginx, so the limit on wrong passwords uses each visitor's address. The service file and Docker set it. Leave it off if visitors reach the app directly |
 
 ## Sign in with Google (optional)
 
@@ -115,7 +123,7 @@ The "Continue with Google" button shows up once you do this:
 7. Restart the app. With Docker, run `docker compose up -d --build`.
 8. While Google shows the status as **Testing**, only test users you list under **Audience** can sign in. Publish the app there when you are ready for everyone.
 
-The app asks Google only for the name and email address. New people then choose speaker or coach. If an account with that email already exists, its password is needed once to connect the two, because sign-up does not verify email addresses. People who only use Google have no password in the app. An admin can give them one with **Reset password**.
+The app asks Google only for the name and email address. New people then choose speaker or coach. If an account with that email already exists, its password is needed once to connect the two, because sign-up does not verify email addresses. People who only use Google have no password in the app. An admin can give them one with **Reset password**. That always disconnects Google, in case someone else controls the Google account. To connect it again, the person chooses **Continue with Google** and enters the new password once.
 
 ## Email (optional)
 
@@ -129,14 +137,14 @@ The app sends email through a normal mailbox. In cPanel:
 
 1. Open **Email Accounts** and create a mailbox, for example `no-reply@example.com`.
 2. Click **Connect Devices** next to it. Note the outgoing server and the SMTP port, usually 465.
-3. Put these in the `.env` file in the app's folder. Use `.env` here and not cPanel's form, because the daily reminder below cannot read the form. Keep the quotes around the password:
+3. Put these in the `.env` file in the app's folder. Use `.env` here and not cPanel's form, because the daily reminder below cannot read the form. Keep the single quotes around the password. Without them, some characters such as `#` or `$` would change it:
 
 ```
 BASE_URL=https://debate.example.com
 SMTP_HOST=mail.example.com
 SMTP_PORT=465
 SMTP_USER=no-reply@example.com
-SMTP_PASS="the mailbox password"
+SMTP_PASS='the mailbox password'
 MAIL_FROM=no-reply@example.com
 ```
 
@@ -146,10 +154,10 @@ MAIL_FROM=no-reply@example.com
 The app checks for reminders every hour between 7:00 and 21:00, server time. Hosts such as cPanel stop the app when nobody uses it, so add a daily job there too. Open **Cron Jobs**, choose once a day, for example at 8:00, and use this command with your own username and Node version:
 
 ```
-/home/you/nodevenv/debate-tracker/22/bin/node /home/you/debate-tracker/remind.js
+/home/you/nodevenv/debate-tracker/22/bin/node --no-warnings /home/you/debate-tracker/remind.js
 ```
 
-With Application Manager, use `/opt/cpanel/ea-nodejs22/bin/node` as the first part. Running both is fine: each reminder is sent once. At most 200 emails go out per hour.
+With Application Manager, use `/opt/cpanel/ea-nodejs22/bin/node` as the first part. Running both is fine: each reminder is sent once. If some emails could not be sent, the job ends with an error and prints the reasons, so cPanel can email them to you. At most 200 emails go out per hour, and at most 150 of them are reminders. The others follow at the next check.
 
 ## Languages
 
@@ -173,7 +181,7 @@ Each team page has a **Competition record** tab. It shows both speakers' data fr
 
 Speakers can upload a recording in the **Speech history** tab. The server turns it into text with Whisper, an open speech model that runs on the server itself. Recordings are not sent to any other company, and each one is deleted once it has been transcribed.
 
-With Docker, it is included. The first recording takes longer, because the model is downloaded then. Without Docker, install it in this folder (Python 3.10 or newer) and restart the app:
+With Docker, it is included. The first recording takes longer, because the model is downloaded then. Without Docker, install it in this folder (Python 3.11 or newer) and restart the app:
 
 ```
 python3 -m venv venv
@@ -195,17 +203,32 @@ Recordings can be up to 200 MB and 30 minutes (`TRANSCRIBE_MAX_MINUTES`). They a
 
 ## Update from an older version
 
-Stop the app, make a backup, replace all files except the `data` folder, `.env` and the `venv` folder, and start it again. With Docker, run `docker compose up -d --build`. Accounts with a username from version 1.0 keep working: type the username in the Email box. An admin can change it to an email in the control panel.
+Stop the app, make a backup, replace all files except the `data`, `backups` and `venv` folders and `.env`, and start it again. With the Linux service, versions before 1.10 have no `backups` folder: create it as shown in Run it with Node, copy the service file again, and run `sudo systemctl daemon-reload`. With Docker, run `docker compose up -d --build`. Accounts with a username from version 1.0 keep working: type the username in the Email box. An admin can change it to an email in the control panel.
 
 ## Backup
 
-Stop the app, copy the whole `data` folder, and start it again. With Docker, the folder is in the `data` volume:
+Once a month, the app copies the database to the `backups` folder, for example `tracker-2026-12.db`. It keeps the two newest copies. When a third one is made, the oldest is deleted. The first copy is made when the app starts. If the app is not running at the start of a month, the copy is made the next time it runs.
+
+The copies hold accounts, teams, progress and transcripts, so keep them private. They do not hold `.env`, or recordings that are still waiting to be transcribed. They are on the same server, so download one now and then, in case the server itself is lost.
+
+To go back to a copy:
+
+1. Stop the app.
+2. In the `data` folder, move `tracker.db`, `tracker.db-wal` and `tracker.db-shm` somewhere else. The last two may not exist.
+3. Copy the backup into `data`, name it `tracker.db`, and make sure that the user that runs the app owns it.
+4. Start the app.
+
+With Docker, the copies are in the `backups` volume. `docker compose cp app:/app/backups ./backups-copy` gets them out.
+
+To make a full copy yourself, stop the app, copy the whole `data` folder, and start it again. With Docker, the folder is in the `data` volume:
 
 ```
 docker compose stop
 docker compose cp app:/app/data ./backup
 docker compose start
 ```
+
+With Docker, put a value that contains `$` in single quotes in the `.env` file, because Docker would replace it otherwise.
 
 ## Forgotten admin password
 
