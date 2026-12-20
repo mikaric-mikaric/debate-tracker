@@ -200,8 +200,8 @@ function dropStale() { // the page was closed before it sent the recording
 function stopSpeeches(ids) {
   for (const id of ids) { expected.delete(id); if (speechJob?.id === id) speechJob.child.kill('SIGKILL'); else if (!receiving.has(id)) dropAudio(id); }
 }
-const unfinished = (column, id) => all(`SELECT id, user_id FROM speeches WHERE ${column} = ? AND status IN ('uploading','queued','running')`, id); // column is team_id or user_id
-function deleteTeam(id) { const s = unfinished('team_id', id); run('DELETE FROM teams WHERE id = ?', id); stopSpeeches(s.map(x => x.id)); return {}; }
+const unfinished = id => all("SELECT id, user_id FROM speeches WHERE user_id = ? AND status IN ('uploading','queued','running')", id);
+function deleteTeam(id) { run('DELETE FROM teams WHERE id = ?', id); return {}; } // speeches belong to the speakers, so they stay
 function startSpeech() {
   if (process.env.TRANSCRIBE === 'off') return;
   fs.mkdirSync(AUDIO, { recursive: true });
@@ -235,14 +235,40 @@ function nextSpeech() { // one at a time, because each uses all processor cores
   child.on('close', ended).on('error', ended);
 }
 const words = t => (t.match(/[\p{L}\p{N}]+(?:['\u2019-][\p{L}\p{N}]+)*/gu) || []).length;
-const speechView = s => ({ id: s.id, user: s.user_id, date: s.date, motion: s.motion, position: s.position, language: s.language, status: s.status, error: s.error, seconds: s.seconds, words: words(s.transcript),
+const speechView = (s, user) => ({ id: s.id, user: s.user_id, uploaded: s.uploaded, tournament: s.tournament, tdate: s.tournament_date, round: s.round, position: s.position, result: s.result, points: s.points,
+  motion: s.motion, language: s.language, status: s.status, error: s.error, seconds: s.seconds, words: words(s.transcript), may: mayOn(user, s.user_id),
   ...get("SELECT count(*) comments, count(*) || ':' || coalesce(max(changed), 0) rev FROM comments WHERE speech_id = ?", s.id),
   ...(speechJob?.id === s.id ? { progress: speechJob.progress } : {}) });
-const speechFields = b => [text(b.motion, 'Motion', 1000, false), text(b.position, 'Position', 60, false)];
-function speechOf(user, id, change) { // the whole team reads; the speaker and admins change
-  const [s, t] = row('speeches', user, id);
-  if (!isSpeaker(t.id, s.user_id)) throw missing();
-  if (change && s.user_id !== user.id && user.role !== 'admin') throw denied();
+
+// Speech details. Rounds 1 to 9 are placed 1st to 4th; any other round is an outround, where a team advances or is eliminated.
+const ROUNDS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'OF', 'QF', 'SF', 'GF', 'ESLQF', 'ESLSF', 'ESLF', 'EFLSF', 'EFLF', 'NSF', 'NF'];
+const POSITIONS = ['PM', 'DPM', 'LO', 'DLO', 'GM', 'GW', 'OM', 'OW'];
+const resultsFor = round => !round ? [] : /^[1-9]$/.test(round) ? ['1', '2', '3', '4'] : ['advanced', 'eliminated'];
+function speechDetails(b) { // all optional
+  const pick = (v, list, message) => { v = v ?? ''; if (v !== '' && !list.includes(v)) throw bad(message); return v; };
+  const round = pick(b.round, ROUNDS, 'Choose a round from the list.');
+  if (b.result && !round) throw bad('Choose the round before the result.');
+  const p = b.points ?? '';
+  if (p !== '' && !(Number.isInteger(Number(p)) && Number(p) >= 50 && Number(p) <= 100)) throw bad('Speaker points must be a whole number from 50 to 100.');
+  return { tournament: text(b.tournament, 'Tournament', 120, false), tournament_date: b.tdate ? anyDate(b.tdate) : '', round,
+    position: pick(b.position, POSITIONS, 'Choose a position from the list.'), result: pick(b.result, resultsFor(round), 'Choose a result from the list.'),
+    points: p === '' ? null : Number(p), motion: text(b.motion, 'Motion', 1000, false) };
+}
+
+// A speech belongs to its speaker. They, their current partners and coaches, and admins read it.
+// The speaker and their coaches change its details; the speaker writes the self-study note, the coach the feedback.
+const coachOf = (user, owner) => !!get('SELECT 1 x FROM teams t JOIN team_speakers s ON s.team_id = t.id WHERE t.coach_id = ? AND s.user_id = ?', user.id, owner);
+const partnerOf = (user, owner) => !!get('SELECT 1 x FROM team_speakers a JOIN team_speakers b ON b.team_id = a.team_id WHERE a.user_id = ? AND b.user_id = ?', user.id, owner);
+function mayOn(user, owner) {
+  const admin = user.role === 'admin', own = user.id === owner, coach = coachOf(user, owner);
+  return { read: admin || own || coach || partnerOf(user, owner), details: admin || own || coach, self: admin || own, coach: admin || coach, owner: admin || own };
+}
+function speechOf(user, id, need = 'read') {
+  const s = get('SELECT * FROM speeches WHERE id = ?', idOf(id));
+  if (!s) throw missing();
+  const may = mayOn(user, s.user_id);
+  if (!may.read) throw missing();
+  if (!may[need]) throw denied();
   return s;
 }
 
@@ -305,16 +331,14 @@ function saveTeam(id, b) {
   if (!['coach', 'admin'].includes(get('SELECT role FROM users WHERE id = ?', coach)?.role)) throw bad('The coach must have the coach or admin role.');
   for (const x of s) if (get('SELECT role FROM users WHERE id = ?', x)?.role !== 'speaker') throw bad('Both speakers must have the speaker role.');
   if (get('SELECT 1 x FROM teams WHERE name = ? COLLATE NOCASE AND coach_id = ? AND id <> ?', name, coach, id || 0)) throw bad('This coach already has a team with that name.');
-  const gone = id ? unfinished('team_id', id).filter(x => !s.includes(x.user_id)).map(x => x.id) : []; // replaced speakers' waiting recordings: nobody could see them
   const saved = tx(() => {
     if (id) run('UPDATE teams SET name = ?, coach_id = ? WHERE id = ?', name, coach, id);
     else id = Number(run('INSERT INTO teams (name, coach_id) VALUES (?, ?)', name, coach).lastInsertRowid);
     run('DELETE FROM team_speakers WHERE team_id = ?', id);
     s.forEach((x, i) => run('INSERT INTO team_speakers VALUES (?, ?, ?)', id, i + 1, x));
-    gone.forEach(x => run('DELETE FROM speeches WHERE id = ?', x));
     return { id };
   });
-  stopSpeeches(gone); return saved;
+  return saved;
 }
 // Coaches name their pupils by exact email, so they cannot browse everyone's accounts
 function coachTeam(user, b, team) {
@@ -327,6 +351,16 @@ function coachTeam(user, b, team) {
     return u.id;
   };
   return { name: text(b.name, 'Team name', 80), coach: user.id, speaker1: find(b.email1), speaker2: find(b.email2) };
+}
+// Admins choose each speaker from the list or type their email. Unlike coaches, they may add speakers who have not confirmed their address yet.
+function adminTeam(b) {
+  const speaker = v => {
+    if (typeof v !== 'string' || !v.includes('@')) return v;
+    const e = email(v), u = get("SELECT id FROM users WHERE username = ? AND role = 'speaker'", e);
+    if (!u) throw bad(`No speaker account uses ${e}. Ask them to sign up as a speaker first.`);
+    return u.id;
+  };
+  return { ...b, speaker1: speaker(b.speaker1), speaker2: speaker(b.speaker2) };
 }
 const coachOnly = user => { if (user.role !== 'coach') throw denied(); };
 const teamsOf = id => all('SELECT name FROM teams WHERE coach_id = ?1 OR id IN (SELECT team_id FROM team_speakers WHERE user_id = ?1) ORDER BY name', id).map(t => t.name);
@@ -504,20 +538,24 @@ const routes = [
   // Speech history
   ['GET', /^\/api\/teams\/(\d+)\/speeches$/, 'user', ({ user, m }) => {
     const t = teamFor(user, m[1]);
-    return { ready: speechOn, speeches: all('SELECT * FROM speeches WHERE team_id = ? AND user_id IN (SELECT user_id FROM team_speakers WHERE team_id = ?) ORDER BY id DESC', t.id, t.id).map(speechView) };
+    // Everything the team's speakers have spoken, also in earlier teams
+    return { ready: speechOn, speeches: all('SELECT * FROM speeches WHERE user_id IN (SELECT user_id FROM team_speakers WHERE team_id = ?) ORDER BY id DESC', t.id).map(s => speechView(s, user)) };
   }],
   ['POST', /^\/api\/teams\/(\d+)\/speeches$/, 'user', ({ user, m, b }) => {
-    const t = teamFor(user, m[1]), who = user.role === 'admin' ? idOf(b.user) : user.id;
-    if (!isSpeaker(t.id, who)) throw denied();
+    const t = teamFor(user, m[1]), who = b.user ? idOf(b.user) : user.id; // coaches and admins upload for a speaker
+    if (!isSpeaker(t.id, who) || !(who === user.id || manages(user, t))) throw denied();
     if (!speechOn) throw bad('Transcription is not set up on this server.');
     if (!LANGUAGES.includes(b.language)) throw bad('Choose a language.');
     dropStale();
     if (get("SELECT count(*) n FROM speeches WHERE user_id = ? AND status IN ('uploading','queued','running')", who).n >= WAITING) throw bad(`There are already ${WAITING} recordings waiting. Try again when one is finished.`);
-    const id = Number(run("INSERT INTO speeches (team_id, user_id, date, motion, position, language, status) VALUES (?, ?, ?, ?, ?, ?, 'uploading')", t.id, who, date(b.date), ...speechFields(b), b.language).lastInsertRowid);
+    const d = speechDetails(b), may = mayOn(user, who);
+    const notes = [may.self ? text(b.self, 'Self-study notes', 20000, false) : '', may.coach ? text(b.coach, 'Coach feedback', 20000, false) : ''];
+    const id = Number(run(`INSERT INTO speeches (user_id, uploaded, tournament, tournament_date, round, position, result, points, motion, self_note, coach_note, language, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'uploading')`, who, Date.now(), ...Object.values(d), ...notes, b.language).lastInsertRowid);
     expected.set(id, Date.now()); return { id };
   }],
   ['PUT', /^\/api\/speeches\/(\d+)\/audio$/, 'user', async ({ req, user, m }) => {
-    const s = speechOf(user, m[1], true);
+    const s = speechOf(user, m[1], 'details');
     if (s.status !== 'uploading' || receiving.has(s.id)) throw bad('This speech already has a recording.');
     receiving.add(s.id); expected.delete(s.id);
     try {
@@ -530,19 +568,28 @@ const routes = [
     finally { receiving.delete(s.id); }
     nextSpeech(); return {};
   }, 'file'],
-  ['GET', /^\/api\/speeches\/(\d+)$/, 'user', ({ user, m }) => { const s = speechOf(user, m[1]); return { ...speechView(s), transcript: s.transcript, notes: all('SELECT c.id, c.user_id user, u.name, c.paragraph, c.quote, c.text, c.created FROM comments c JOIN users u ON u.id = c.user_id WHERE c.speech_id = ? ORDER BY c.id', s.id) }; }],
+  ['GET', /^\/api\/speeches\/(\d+)$/, 'user', ({ user, m }) => { const s = speechOf(user, m[1]); return { ...speechView(s, user), transcript: s.transcript, self: s.self_note, coach: s.coach_note, notes: all('SELECT c.id, c.user_id user, u.name, c.paragraph, c.quote, c.text, c.created FROM comments c JOIN users u ON u.id = c.user_id WHERE c.speech_id = ? ORDER BY c.id', s.id) }; }],
   ['PATCH', /^\/api\/speeches\/(\d+)$/, 'user', ({ user, m, b }) => {
-    const s = speechOf(user, m[1], true);
-    run('UPDATE speeches SET motion = ?, position = ?, date = ? WHERE id = ?', ...speechFields(b), date(b.date), s.id);
-    if (b.transcript !== undefined && s.status === 'done') run('UPDATE speeches SET transcript = ? WHERE id = ?', text(b.transcript, 'Transcript', 200000), s.id);
+    // Each part is changed only if it was sent, and only by those who may
+    const s = speechOf(user, m[1]), may = mayOn(user, s.user_id), need = k => { if (!may[k]) throw denied(); };
+    const d = b.details && (need('details'), speechDetails(b.details));
+    if (b.self !== undefined) need('self');
+    if (b.coach !== undefined) need('coach');
+    if (b.transcript !== undefined) { need('owner'); if (s.status !== 'done') throw bad('This speech has no transcript yet.'); }
+    tx(() => {
+      if (d) run('UPDATE speeches SET tournament = ?, tournament_date = ?, round = ?, position = ?, result = ?, points = ?, motion = ? WHERE id = ?', ...Object.values(d), s.id);
+      if (b.self !== undefined) run('UPDATE speeches SET self_note = ? WHERE id = ?', text(b.self, 'Self-study notes', 20000, false), s.id);
+      if (b.coach !== undefined) run('UPDATE speeches SET coach_note = ? WHERE id = ?', text(b.coach, 'Coach feedback', 20000, false), s.id);
+      if (b.transcript !== undefined) run('UPDATE speeches SET transcript = ? WHERE id = ?', text(b.transcript, 'Transcript', 200000), s.id);
+    });
     return {};
   }, 'long'],
   ['DELETE', /^\/api\/speeches\/(\d+)$/, 'user', ({ user, m }) => {
-    const s = speechOf(user, m[1], true);
+    const s = speechOf(user, m[1], 'owner'); // the speaker or an admin, as before
     run('DELETE FROM speeches WHERE id = ?', s.id); stopSpeeches([s.id]); return {};
   }],
 
-  // Feedback on a speech: anyone in the team writes, and people change their own
+  // Comments on paragraphs: everyone who reads the speech writes, and people change their own
   ['POST', /^\/api\/speeches\/(\d+)\/comments$/, 'user', ({ user, m, b }) => {
     const s = speechOf(user, m[1]), n = b.paragraph ?? null;
     if (s.status !== 'done') throw bad('This speech has no transcript yet.');
@@ -584,7 +631,7 @@ const routes = [
     const u = userRow(m[1]), t = teamsOf(u.id);
     if (u.id === user.id) throw bad('You cannot delete your own account.');
     if (t.length) throw bad(`Replace this person in their teams first: ${t.join(', ')}.`);
-    const s = unfinished('user_id', u.id); run('DELETE FROM users WHERE id = ?', u.id); stopSpeeches(s.map(x => x.id)); return {};
+    const s = unfinished(u.id); run('DELETE FROM users WHERE id = ?', u.id); stopSpeeches(s.map(x => x.id)); return {};
   }],
   ['POST', /^\/api\/admin\/users\/(\d+)\/reset$/, 'admin', async ({ m }) => {
     const u = userRow(m[1]), pw = tempPassword(), hash = await hashPassword(pw);
@@ -600,8 +647,8 @@ const routes = [
     catch (e) { throw bad(`It did not work. ${e.message}`); }
     return {};
   }],
-  ['POST', /^\/api\/admin\/teams$/, 'admin', ({ b }) => saveTeam(0, b)],
-  ['PATCH', /^\/api\/admin\/teams\/(\d+)$/, 'admin', ({ user, m, b }) => saveTeam(teamFor(user, m[1]).id, b)],
+  ['POST', /^\/api\/admin\/teams$/, 'admin', ({ b }) => saveTeam(0, adminTeam(b))],
+  ['PATCH', /^\/api\/admin\/teams\/(\d+)$/, 'admin', ({ user, m, b }) => saveTeam(teamFor(user, m[1]).id, adminTeam(b))],
   ['DELETE', /^\/api\/admin\/teams\/(\d+)$/, 'admin', ({ user, m }) => deleteTeam(teamFor(user, m[1]).id)],
 ];
 
@@ -620,6 +667,26 @@ for (const f of fs.readdirSync(PUB, { recursive: true })) {
   files.set('/' + f.split(path.sep).join('/'), { type, body, tag: `W/"${sha(body).slice(0, 24)}"`, br: text && small.br(body), gzip: text && small.gzip(body) });
 }
 files.set('/', files.get('/index.html'));
+
+// The privacy policy and terms are filled in from the settings, so they describe only what this site uses
+const OWNER = (process.env.SITE_OWNER || '').trim(), CONTACT = (process.env.CONTACT_EMAIL || '').trim();
+if (!OWNER || !EMAIL.test(CONTACT)) console.error('The privacy policy and terms need SITE_OWNER (who runs the site) and CONTACT_EMAIL (where people can reach you).');
+const uses = { google: googleOn, mail: mail.on, directory: directoryOn, speech: process.env.TRANSCRIBE !== 'off' };
+const esc = v => v.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), site = GOOGLE.base || mail.base;
+for (const page of ['privacy', 'terms']) {
+  let html = files.get(`/${page}.html`).body.toString();
+  // The Cyrillic text is made from the Latin one, outside tags. [[Text]] and {{fields}} stay in Latin script.
+  const latin = /<article [^>]*lang="sr-Latn">[^]*?<\/article>/.exec(html)?.[0];
+  if (latin) html = html.replace(latin, () => latin + '\n' + latin.replace('lang="sr-Latn"', 'lang="sr-Cyrl"').replace(/(<[^>]*>)|([^<]+)/g, (_, tag, t) => tag || Lang.cyrillic(t.replace(/\{\{\w+\}\}/g, '[[$&]]'))));
+  html = html.replace(/\[\[|\]\]/g, '')
+    .replace(/<!--if (\w+)-->([^]*?)<!--end-->/g, (_, k, part) => uses[k] ? part : '')
+    .replaceAll('{{owner}}', esc(OWNER || 'the person who runs this site'))
+    .replaceAll('{{contact}}', EMAIL.test(CONTACT) ? `<a href="mailto:${esc(CONTACT)}">${esc(CONTACT)}</a>` : "this site's admin")
+    .replaceAll('{{site}}', site ? `<a href="${esc(site)}/">${esc(site.replace(/^https?:\/\//, ''))}</a>` : 'this site');
+  const b = Buffer.from(html);
+  files.delete(`/${page}.html`);
+  files.set('/' + page, { type: TYPES['.html'], body: b, tag: `W/"${sha(b).slice(0, 24)}"`, br: small.br(b), gzip: small.gzip(b) });
+}
 
 function body(req, max) {
   return new Promise((ok, no) => {

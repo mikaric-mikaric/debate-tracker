@@ -72,6 +72,12 @@ test('roles and teams', async () => {
   const s = await Promise.all(Array.from({ length: 12 }, () => client()('POST', '/login', { email: 'aa@x.org', password: 'wrong' }))); assert.equal(s.filter(r => r.status === 429).length, 2);
 
   // Moving a speaker out removes access at once
+  // Admins may name a speaker by email instead of choosing from the list; only speaker accounts count
+  await no(admin('PATCH', '/admin/teams/' + t1, { name: 'One', coach: c2.me.id, speaker1: 'nobody@x.org', speaker2: b.me.id }), 400);
+  await no(admin('PATCH', '/admin/teams/' + t1, { name: 'One', coach: c2.me.id, speaker1: c1.me.email, speaker2: b.me.id }), 400);
+  await no(admin('PATCH', '/admin/teams/' + t1, { name: 'One', coach: c2.me.id, speaker1: 'not an email', speaker2: b.me.id }), 400);
+  await ok(admin('PATCH', '/admin/teams/' + t1, { name: 'One', coach: c2.me.id, speaker1: x.me.email.toUpperCase(), speaker2: b.me.id }));
+  assert.deepEqual((await admin('GET', '/admin')).teams.find(t => t.id === t1).speakers.map(s => s.id), [x.me.id, b.me.id]);
   await ok(admin('PATCH', '/admin/teams/' + t1, { name: 'One', coach: c2.me.id, speaker1: x.me.id, speaker2: b.me.id }));
   await no(a('GET', '/teams/' + t1), 404); await no(c1('DELETE', '/items/' + it), 404); await ok(c2('DELETE', '/items/' + it));
   await ok(admin('DELETE', '/admin/teams/' + t2)); await ok(admin('DELETE', '/admin/users/' + a.me.id));
@@ -172,6 +178,30 @@ test('first admin, visitor addresses, page files and create-admin', async () => 
   } finally { s.kill(); fs.rmSync(d, { recursive: true, force: true }); }
 });
 
+test('privacy policy and terms are public, filled in, and describe only what this site uses', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-l-')), P = PORT + 1003, root = `http://127.0.0.1:${P}`;
+  const s = spawn(process.execPath, ['server.js'], { cwd: __dirname, env: { ...env, PORT: P, DATA_DIR: d, SITE_OWNER: 'Ana <Example>', CONTACT_EMAIL: 'help@x.org', BASE_URL: 'https://debate.example.com/', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' }, stdio: ['ignore', 'pipe', 'ignore'] });
+  try {
+    await new Promise(r => s.stdout.once('data', r));
+    const get = async u => { const r = await fetch(root + u); return { status: r.status, type: r.headers.get('content-type'), text: await r.text() }; };
+    const home = await get('/'); assert.match(home.text, /href="\/privacy"/); assert.match(home.text, /href="\/terms"/);
+    const privacy = await get('/privacy'), terms = await get('/terms');
+    for (const p of [privacy, terms]) {
+      assert.equal(p.status, 200); assert.equal(p.type, 'text/html; charset=utf-8');
+      assert.match(p.text, /Ana &#60;Example&#62;/); assert.match(p.text, /mailto:help@x\.org/); assert.match(p.text, /debate\.example\.com/); assert.doesNotMatch(p.text, /\{\{|<!--if|<!--end/);
+    }
+    assert.match(privacy.text, /Continue with Google/); assert.match(privacy.text, /Limited Use/); // Google is on
+    assert.doesNotMatch(privacy.text, /Debate Directory|Speech recordings|reset your password/); // these are off here
+    for (const [p, title] of [[privacy, 'Политика приватности'], [terms, 'Услови коришћења']]) { // English, Serbian in Latin and in Cyrillic, made from the Latin text
+      for (const l of ['en', 'sr-Latn', 'sr-Cyrl']) assert.equal(p.text.split(`<article class="in doc" lang="${l}">`).length, 2, l);
+      assert.match(p.text, new RegExp(`<h1>${title}</h1>`)); assert.doesNotMatch(p.text, /\[\[|\]\]/);
+      assert.equal(p.text.match(/mailto:help@x\.org/g).length, p === privacy ? 9 : 6); // the address stays as written, also in Cyrillic
+    }
+    assert.match(privacy.text, /Пријава преко Google налога|преко Google налога/); assert.match(privacy.text, /Debate tracker на адреси/);
+    assert.equal((await get('/privacy.html')).status, 404);
+  } finally { s.kill(); fs.rmSync(d, { recursive: true, force: true }); }
+});
+
 test('a version 1.0 database is upgraded without losing data', () => {
   const { DatabaseSync } = require('node:sqlite'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-old-'));
   const o = new DatabaseSync(path.join(d, 'tracker.db'));
@@ -186,4 +216,31 @@ test('a version 1.0 database is upgraded without losing data', () => {
   n.exec("INSERT INTO teams (name, coach_id) VALUES ('A', 1)"); n.exec('DELETE FROM teams WHERE id = 5');
   assert.equal(n.prepare('SELECT count(*) c FROM skills').get().c, 0, 'links between tables still work'); n.close();
   fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('speeches from version 1.12 move from teams to speakers', () => {
+  const { DatabaseSync } = require('node:sqlite'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-sp-'));
+  const o = new DatabaseSync(path.join(d, 'tracker.db'));
+  o.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, role TEXT NOT NULL, password TEXT NOT NULL, must_change INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE teams (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, coach_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT);
+    CREATE TABLE speeches (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      date TEXT NOT NULL, motion TEXT NOT NULL DEFAULT '', position TEXT NOT NULL DEFAULT '', language TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL CHECK (status IN ('uploading','queued','running','done','failed')), error TEXT NOT NULL DEFAULT '', seconds INTEGER, transcript TEXT NOT NULL DEFAULT '');
+    CREATE TABLE comments (id INTEGER PRIMARY KEY AUTOINCREMENT, speech_id INTEGER NOT NULL REFERENCES speeches(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      paragraph INTEGER, quote TEXT NOT NULL DEFAULT '', text TEXT NOT NULL, created INTEGER NOT NULL, changed INTEGER NOT NULL);
+    INSERT INTO users VALUES (1, 'c@x.org', 'C', 'coach', 'x', 0), (2, 'a@x.org', 'A', 'speaker', 'x', 0); INSERT INTO teams VALUES (5, 'T', 1);
+    INSERT INTO speeches (id, team_id, user_id, date, motion, position, status, transcript) VALUES
+      (7, 5, 2, '2026-01-02', 'THW', 'Prime Minister', 'done', 'Hi'), (8, 5, 2, '2026-01-03', '', 'Члан владе', 'done', 'Yo'), (9, 5, 2, '2026-01-04', '', 'Whip-ish', 'done', 'Ok');
+    INSERT INTO comments VALUES (1, 7, 1, NULL, '', 'Good', 1, 1);`);
+  o.close();
+  execFileSync(process.execPath, ['-e', "require('./db')"], { cwd: __dirname, env: { ...env, DATA_DIR: d } });
+  const n = new DatabaseSync(path.join(d, 'tracker.db'));
+  n.exec('PRAGMA foreign_keys = ON');
+  assert.deepEqual(n.prepare('SELECT id, position, self_note, motion, uploaded FROM speeches ORDER BY id').all().map(r => ({ ...r })), [
+    { id: 7, position: 'PM', self_note: '', motion: 'THW', uploaded: Date.UTC(2026, 0, 2) }, { id: 8, position: 'GM', self_note: '', motion: '', uploaded: Date.UTC(2026, 0, 3) },
+    { id: 9, position: '', self_note: 'Position: Whip-ish', motion: '', uploaded: Date.UTC(2026, 0, 4) }]);
+  assert.equal(n.prepare('SELECT count(*) c FROM comments').get().c, 1, 'comments are kept');
+  n.exec('DELETE FROM teams WHERE id = 5'); assert.equal(n.prepare('SELECT count(*) c FROM speeches').get().c, 3, 'deleting a team keeps the speeches');
+  n.exec('DELETE FROM speeches WHERE id = 7'); assert.equal(n.prepare('SELECT count(*) c FROM comments').get().c, 0, 'comments still go with their speech');
+  n.close(); fs.rmSync(d, { recursive: true, force: true });
 });

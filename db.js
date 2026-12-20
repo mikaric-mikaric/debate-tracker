@@ -74,20 +74,26 @@ CREATE TABLE IF NOT EXISTS completions (
   PRIMARY KEY (item_id, user_id)
 );
 -- Transcripts. The recording itself is deleted once it has been transcribed.
+-- A speech belongs to its speaker, not to a team, so it follows them when they change teams.
 CREATE TABLE IF NOT EXISTS speeches (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  date TEXT NOT NULL,
+  uploaded INTEGER NOT NULL,             -- when, in milliseconds
+  tournament TEXT NOT NULL DEFAULT '',   -- empty for practice
+  tournament_date TEXT NOT NULL DEFAULT '',
+  round TEXT NOT NULL DEFAULT '',        -- 1 to 9, or an outround such as QF
+  position TEXT NOT NULL DEFAULT '',     -- PM, DPM, LO, DLO, GM, GW, OM or OW
+  result TEXT NOT NULL DEFAULT '',       -- 1 to 4 in rounds 1 to 9; advanced or eliminated in outrounds
+  points INTEGER,                        -- speaker points, 50 to 100
   motion TEXT NOT NULL DEFAULT '',
-  position TEXT NOT NULL DEFAULT '',
+  self_note TEXT NOT NULL DEFAULT '',    -- written by the speaker
+  coach_note TEXT NOT NULL DEFAULT '',   -- written by their coach
   language TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL CHECK (status IN ('uploading','queued','running','done','failed')),
   error TEXT NOT NULL DEFAULT '',
   seconds INTEGER,
   transcript TEXT NOT NULL DEFAULT ''
 );
-CREATE INDEX IF NOT EXISTS speeches_team ON speeches(team_id);
 CREATE INDEX IF NOT EXISTS skills_team ON skills(team_id);
 CREATE INDEX IF NOT EXISTS items_team ON items(team_id);
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
@@ -108,6 +114,47 @@ if (/UNIQUE/.test(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'teams'
     COMMIT;
     PRAGMA foreign_keys = ON;`);
 }
+
+// Version 1.12 and older kept speeches in a team, and deleted them with it. Now they belong to the speaker and have tournament details.
+// Old positions were written out, sometimes translated; they become short codes. Anything else written there moves to the speaker's note, so it is not lost.
+if (db.prepare('PRAGMA table_info(speeches)').all().some(c => c.name === 'team_id')) {
+  const { cyrillic } = require('./public/lang.js');
+  const CODES = { PM: ['Prime Minister', 'Premijer'], DPM: ['Deputy Prime Minister', 'Zamenik premijera'], LO: ['Leader of Opposition', 'Vođa opozicije'], DLO: ['Deputy Leader of Opposition', 'Zamenik vođe opozicije'],
+    GM: ['Member of Government', 'Član vlade'], OM: ['Member of Opposition', 'Član opozicije'], GW: ['Government Whip', 'Vip vlade'], OW: ['Opposition Whip', 'Vip opozicije'] };
+  const code = p => { const v = p.trim().toLowerCase(); return Object.keys(CODES).find(k => k.toLowerCase() === v || CODES[k].some(n => n.toLowerCase() === v || cyrillic(n).toLowerCase() === v)) || ''; };
+  db.exec(`PRAGMA foreign_keys = OFF;
+    BEGIN;
+    CREATE TABLE speeches_new (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      uploaded INTEGER NOT NULL,
+      tournament TEXT NOT NULL DEFAULT '',
+      tournament_date TEXT NOT NULL DEFAULT '',
+      round TEXT NOT NULL DEFAULT '',
+      position TEXT NOT NULL DEFAULT '',
+      result TEXT NOT NULL DEFAULT '',
+      points INTEGER,
+      motion TEXT NOT NULL DEFAULT '',
+      self_note TEXT NOT NULL DEFAULT '',
+      coach_note TEXT NOT NULL DEFAULT '',
+      language TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL CHECK (status IN ('uploading','queued','running','done','failed')),
+      error TEXT NOT NULL DEFAULT '',
+      seconds INTEGER,
+      transcript TEXT NOT NULL DEFAULT ''
+    );
+    INSERT INTO speeches_new (id, user_id, uploaded, position, motion, language, status, error, seconds, transcript)
+      SELECT id, user_id, coalesce(unixepoch(date), unixepoch()) * 1000, position, motion, language, status, error, seconds, transcript FROM speeches;
+    DROP TABLE speeches;
+    ALTER TABLE speeches_new RENAME TO speeches;
+    COMMIT;
+    PRAGMA foreign_keys = ON;`);
+  for (const r of db.prepare("SELECT id, position FROM speeches WHERE position <> ''").all()) {
+    const c = code(r.position);
+    db.prepare("UPDATE speeches SET position = ?, self_note = CASE WHEN ? = '' THEN 'Position: ' || ? ELSE self_note END WHERE id = ?").run(c, c, r.position, r.id);
+  }
+}
+db.exec('CREATE INDEX IF NOT EXISTS speeches_user ON speeches(user_id)');
 
 const cache = new Map();
 const q = sql => { if (!cache.has(sql)) cache.set(sql, db.prepare(sql)); return cache.get(sql); };

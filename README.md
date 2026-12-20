@@ -9,13 +9,18 @@ A website for debate teams. It needs Node.js 22.13 or newer. Speech transcriptio
 | See the team: coach, both speakers, skills, debates, materials | Own teams | Own teams | All teams |
 | Tick debates and materials | Own boxes | Both speakers' boxes | Anyone's |
 | Set skill levels and notes | Own | No | Anyone's |
-| Upload, edit, delete speeches | Own | No (can read) | Anyone's |
-| Comment on speeches | Own teams | Own teams | All teams |
+| Read speeches | Own and current partners' | Current pupils' | Everyone's |
+| Upload speeches, change their tournament details | Own | Current pupils' | Everyone's |
+| Write the self-study note / the coach feedback | Self-study note, own | Coach feedback, current pupils' | Both, everyone's |
+| Correct a transcript, delete a speech | Own | No | Everyone's |
+| Comment on paragraphs of a speech | Speeches they can read | Speeches they can read | All |
 | Add, edit, delete skills, debates, materials | No | Own teams | All teams |
 | Create teams, replace speakers, delete teams | No | Own teams | All teams |
 | Manage accounts | No | No | Yes |
 
 Each team has one coach and two speakers. A coach can have many teams, and a speaker can be in many teams. Progress and skill levels are separate in each team. An admin can also be a team's coach.
+
+Speeches belong to the speaker, not to a team. When a speaker moves to another team, their new partner and new coach see all their earlier speeches, and the old ones no longer do. Deleting a team keeps its speakers' speeches.
 
 ## Accounts
 
@@ -103,12 +108,24 @@ If another service such as Cloudflare passes visitors on to your web server, the
 | `BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | none | Google sign-in, see below. These can also go in a `.env` file |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | off, port `465` | Email, see below. Port 587 works too |
 | `SMTP_MAX_PER_HOUR` | `200` | The most emails the app sends in an hour. Reminders can use three quarters of it, so password resets always have room. Lower it if your host allows fewer |
+| `SITE_OWNER`, `CONTACT_EMAIL` | none | Who runs the site and where people can reach them. Shown in the privacy policy and terms, see below |
 | `TZ` | the server's | Time zone for reminders, for example `Europe/Zagreb` |
 | `TRANSCRIBE` | `on` | Set to `off` to turn off speech transcription |
 | `TRANSCRIBE_MODEL` | `small` | See Speech transcription below |
 | `TRANSCRIBE_MAX_MINUTES` | `30` | The longest recording people can upload |
 | `DIRECTORY` | `on` | Set to `off` to hide competition records |
 | `TRUST_PROXY` | off | How many web servers are in front of the app. Set to `1` on cPanel and behind Caddy or nginx, so the limit on wrong passwords uses each visitor's address. The service file and Docker set it. Leave it off if visitors reach the app directly |
+
+## Privacy policy and terms
+
+The site has a privacy policy at `/privacy` and terms of service at `/terms`, linked in the footer of every page, including the sign-in page. Anyone can read them without an account or JavaScript. Put these in `.env` so the pages name you:
+
+```
+SITE_OWNER='Your Name'
+CONTACT_EMAIL=you@example.com
+```
+
+The pages describe only the features this site has turned on (Google sign-in, email, speech transcription, competition records). The text is in `public/privacy.html` and `public/terms.html`, in English and in Serbian Latin script. The Cyrillic version is made from the Latin one when the app starts, so edit only the Latin text. Words in `[[double brackets]]` stay in Latin script. Each page shows the language that the visitor chose; without JavaScript, it shows English. Parts between `<!--if google-->` and `<!--end-->` show only when that feature is on. Change the date at the top when you change the text. The text is a starting point, not legal advice.
 
 ## Sign in with Google (optional)
 
@@ -122,6 +139,7 @@ The "Continue with Google" button shows up once you do this:
 6. Make the file private. With the Linux service: `sudo chown root:debate .env && sudo chmod 640 .env`. With Docker: `chmod 600 .env`.
 7. Restart the app. With Docker, run `docker compose up -d --build`.
 8. While Google shows the status as **Testing**, only test users you list under **Audience** can sign in. Publish the app there when you are ready for everyone.
+9. To show your app's name and logo when people choose **Continue with Google**, add the logo under **Branding**, the home page `https://your-site/`, the privacy policy `https://your-site/privacy` and the terms `https://your-site/terms`, and your domain under **Authorized domains**. Google then asks you to prove that you own the domain with Google Search Console and reviews the app, which can take a few days.
 
 The app asks Google only for the name and email address. New people then choose speaker or coach. If an account with that email already exists, its password is needed once to connect the two, because sign-up does not verify email addresses. People who only use Google have no password in the app. An admin can give them one with **Reset password**. That always disconnects Google, in case someone else controls the Google account. To connect it again, the person chooses **Continue with Google** and enters the new password once.
 
@@ -179,7 +197,12 @@ Each team page has a **Competition record** tab. It shows both speakers' data fr
 
 ## Speech transcription (optional)
 
-Speakers can upload a recording in the **Speech history** tab. The server turns it into text with Whisper, an open speech model that runs on the server itself. Recordings are not sent to any other company, and each one is deleted once it has been transcribed.
+Each team page has two tabs for this:
+
+- **Upload speech**: a recording, and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated. These names are the same in every language.
+- **Speeches**: the three newest speeches at the top (a speaker's own; for a coach, the team's), then the tournaments, newest first, then the rounds of the chosen tournament. Speeches without a tournament are under Practice. A speech has a self-study note by the speaker, feedback by the coach, and comments on single paragraphs, which sit beside the text on wide screens.
+
+The server turns each recording into text with Whisper, an open speech model that runs on the server itself. Recordings are not sent to any other company, and each one is deleted once it has been transcribed.
 
 With Docker, it is included. The first recording takes longer, because the model is downloaded then. Without Docker, install it in this folder (Python 3.11 or newer) and restart the app:
 

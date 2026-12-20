@@ -78,13 +78,27 @@ const SR = {
   'Choose a recording.': 'Izaberi snimak.', 'This file is larger than 200 MB. Use an audio file instead of a video.': 'Fajl je veći od 200 [[MB]]. Umesto videa koristi audio snimak.', 'Upload': 'Pošalji', 'The server refused this file because it is too large.': 'Server je odbio fajl jer je prevelik.', 'The upload was interrupted. Try again.': 'Slanje je prekinuto. Pokušaj ponovo.', 'You can fill in the motion and position now or later.': 'Tezu i poziciju možeš da uneseš sada ili kasnije.', 'Recording (audio or video, one speech)': 'Snimak (audio ili video, jedan govor)',
   'Prime Minister': 'Premijer', 'Leader of Opposition': 'Vođa opozicije', 'Deputy Prime Minister': 'Zamenik premijera', 'Deputy Leader of Opposition': 'Zamenik vođe opozicije', 'Member of Government': 'Član vlade', 'Member of Opposition': 'Član opozicije', 'Government Whip': 'Vip vlade', 'Opposition Whip': 'Vip opozicije',
 
+  // Speeches by tournament. Round, position and outround names (PM, QF, ESLSF…) stay the same in every language.
+  'Speeches': 'Govori', 'Your newest speeches': 'Tvoji najnoviji govori', 'Newest speeches': 'Najnoviji govori', 'Tournaments': 'Turniri', 'All tournaments': 'Svi turniri',
+  'Practice / no tournament': 'Trening / bez turnira', 'No date': 'Bez datuma', '{0} speeches': n => '{0} ' + plural(n, 'govor', 'govora', 'govora'), 'Back to {0}': 'Nazad: {0}',
+  'Round {0}': 'Runda {0}', 'No round': 'Bez runde', 'Round': 'Runda', 'Result': 'Plasman', 'Tournament date': 'Datum turnira', 'Speaker points': 'Govornički poeni', '{0} points': n => '{0} ' + plural(n, 'poen', 'poena', 'poena'),
+  '1st place': '1. mesto', '2nd place': '2. mesto', '3rd place': '3. mesto', '4th place': '4. mesto', 'Advanced': 'Prolaz dalje', 'Eliminated': 'Ispadanje', 'Choose the round first.': 'Prvo izaberi rundu.',
+  'No speeches yet. Upload a recording in the Upload speech tab.': 'Još nema govora. Snimak se dodaje na kartici Dodaj govor.', 'Edit details': 'Izmeni podatke', 'Edit transcript': 'Izmeni transkript',
+  'Self-study notes': 'Beleške za samostalni rad', 'No self-study notes yet.': 'Još nema beležaka za samostalni rad.', 'Write notes': 'Napiši beleške', 'Edit notes': 'Izmeni beleške',
+  'Coach feedback': 'Komentar trenera', 'No coach feedback yet.': 'Trener još nije ostavio komentar.', 'Write feedback': 'Napiši komentar', 'Edit feedback': 'Izmeni komentar',
+  'Details of the speech': 'Podaci o govoru', 'All optional. You can add or change them later.': 'Nije obavezno. Možeš ih dodati ili promeniti i kasnije.',
+  'Uploaded. The transcript is usually ready within a few minutes.': 'Snimak je poslat. Transkript je obično gotov za nekoliko minuta.',
+
   // Control panel
   'Control panel': 'Kontrolna tabla', 'People': 'Ljudi', 'Choose…': 'Izaberi…', 'First speaker': 'Prvi govornik', 'Second speaker': 'Drugi govornik', 'Done': 'Gotovo', 'Edit person': 'Izmeni osobu', 'Add person': 'Dodaj osobu', 'Role': 'Uloga', 'Name': 'Ime', 'None': 'Nema', '(not confirmed)': '(nije potvrđeno)',
   'Email: {0}\nTemporary password: {1}\n\nGive these to {2}. The password is shown only once, and they choose their own when they sign in.': 'Imejl: {0}\nPrivremena lozinka: {1}\n\nOve podatke daj osobi: {2}. Lozinka se prikazuje samo jednom, a pri prvoj prijavi se bira nova.',
   'No teams yet. Each team has one coach and two speakers.': 'Još nema timova. Svaki tim ima jednog trenera i dva govornika.', 'Add a coach and two speakers below, then create a team.': 'Prvo ispod dodaj trenera i dva govornika, pa napravi tim.', 'Email is on.': 'Imejl je uključen.', 'Send me a test email': 'Pošalji mi probni imejl', 'Sent to {0}.': 'Poslato na {0}.', 'Email is off, so people cannot reset their own password. The README explains how to turn it on.': 'Imejl je isključen, pa ljudi ne mogu sami da promene zaboravljenu lozinku. Uputstvo je u fajlu [[README]].',
   'Reset password': 'Nova lozinka', 'Reset password?': 'Postaviti novu lozinku?', '{0} will be signed out and get a new temporary password.': 'Nalog {0} biće odjavljen i dobiće novu privremenu lozinku.',
   '{0} will be signed out and get a new temporary password. Their Google account will be disconnected. They can connect it again with the new password.': 'Nalog {0} biće odjavljen i dobiće novu privremenu lozinku. Veza sa [[Google]] nalogom biće prekinuta i može ponovo da se uspostavi uz novu lozinku.', 'Delete person?': 'Obrisati osobu?', 'The account of {0} and their levels, speeches, comments and completion dates will be deleted. This cannot be undone.': 'Nalog {0} biće obrisan, zajedno sa nivoima, govorima, komentarima i datumima. Ovo ne može da se poništi.',
+  'For each speaker, type their email, or start typing a name and pick it from the list.': 'Za svakog govornika upiši imejl ili počni da kucaš ime i izaberi ga sa liste.',
   'Made by D. B. M.': 'Izrada: [[D. B. M.]]',
+  'A free app for debate teams: skills, debates to watch and learning materials in one place.': 'Besplatna aplikacija za debatne timove: veštine, debate za gledanje i materijali za učenje na jednom mestu.',
+  'Privacy policy': 'Politika privatnosti', 'Terms of service': 'Uslovi korišćenja', 'Back to Debate tracker': 'Nazad na [[Debate tracker]]',
 
   // Emails
   'Confirm your email for Debate tracker': 'Potvrdi imejl za [[Debate tracker]]', 'Reset your Debate tracker password': 'Nova lozinka za [[Debate tracker]]',
@@ -109,7 +123,8 @@ const ERRORS = {
   'The setting TRANSCRIBE_MODEL has an unknown model name. Ask an admin to correct it.': 'Podešavanje [[TRANSCRIBE_MODEL]] sadrži nepoznato ime modela. Zamoli administratora da ga ispravi.',
   'The speech model could not be downloaded. Try again later, or ask an admin to check the server log.': 'Model za prepoznavanje govora nije mogao da se preuzme. Pokušaj kasnije ili zamoli administratora da proveri serverski dnevnik.',
   'The speech model could not be started. The server may have too little free memory. Ask an admin to check the server log.': 'Model za prepoznavanje govora nije mogao da se pokrene. Server možda nema dovoljno slobodne memorije. Zamoli administratora da proveri serverski dnevnik.',
-  'This file could not be read as audio or video.': 'Ovaj fajl nije mogao da se pročita kao audio ili video.', 'This recording has no sound.': 'Ovaj snimak nema zvuka.', 'This recording is longer than {0} minutes. Cut it to one speech.': 'Snimak je duži od {0} minuta. Skrati ga na jedan govor.', 'No speech was found in this recording.': 'U ovom snimku nije pronađen govor.',
+  'This file could not be read as audio or video.': 'Ovaj fajl nije mogao da se pročita kao audio ili video.', 'This recording has no sound.': 'Ovaj snimak nema zvuka.', 'This recording is longer than {0} minutes. Cut it to one speech.': 'Snimak je duži od {0} minuta. Skrati ga na jedan govor.', 'No speech was found in this recording.': 'U ovom snimku nije pronađen govor.', 'Choose a round from the list.': 'Izaberi rundu sa liste.', 'Choose the round before the result.': 'Prvo izaberi rundu, pa plasman.', 'Choose a position from the list.': 'Izaberi poziciju sa liste.',
+  'Choose a result from the list.': 'Izaberi plasman sa liste.', 'Speaker points must be a whole number from 50 to 100.': 'Govornički poeni moraju biti ceo broj od 50 do 100.',
 };
 Object.assign(SR, ERRORS);
 

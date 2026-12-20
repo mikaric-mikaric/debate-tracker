@@ -80,7 +80,7 @@ test('email, due dates and feedback', async () => {
     await no(any('POST', '/reset', { token: token(unused), password: 'long-password-3' }), 410);
 
     // Feedback
-    const sp = Number(db.prepare("INSERT INTO speeches (team_id, user_id, date, status, seconds, transcript) VALUES (?, ?, '2026-01-01', 'done', 60, ?)").run(t, a.id, 'First part.\n\nSecond part.').lastInsertRowid), url = `/speeches/${sp}/comments`;
+    const sp = Number(db.prepare("INSERT INTO speeches (user_id, uploaded, status, seconds, transcript) VALUES (?, ?, 'done', 60, ?)").run(a.id, Date.now(), 'First part.\n\nSecond part.').lastInsertRowid), url = `/speeches/${sp}/comments`;
     await ok(c('POST', url, { text: 'Good start', paragraph: 1 })); await ok(b('POST', url, { text: 'Nice' })); await no(x('POST', url, { text: 'Hi' }), 404); await no(c('POST', url, { text: 'x', paragraph: 2 }), 400); await no(c('POST', url, { text: 'x', paragraph: '__proto__' }), 400); await no(c('POST', url, { text: ' ' }), 400);
     let s = await a('GET', '/speeches/' + sp); assert.deepEqual(s.notes.map(n => [n.name, n.paragraph, n.quote, n.text]), [['coach', 1, 'Second part.', 'Good start'], ['ben', null, '', 'Nice']]);
     const n = s.notes[0].id, rev = s.rev; await no(a('PATCH', '/comments/' + n, { text: 'changed' }), 403); await no(a('DELETE', '/comments/' + n), 403); await no(x('DELETE', '/comments/' + n), 404);

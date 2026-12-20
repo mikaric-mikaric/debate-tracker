@@ -33,7 +33,7 @@ const STRING = /'((?:[^'\\]|\\.)*)'/g;
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), marks = s => [...new Set(s.match(/\{\d\}/g) || [])].sort().join();
 test('every text has a translation', () => {
   for (const [k, v] of Object.entries(SR)) assert.equal(marks(typeof v === 'function' ? v(1, 1) : v), marks(k), k);
-  for (const m of read('public/index.html').matchAll(/data-t="(.*?)"/g)) assert.ok(SR[m[1]], m[1]);
+  for (const f of ['index', 'privacy', 'terms']) for (const m of read(`public/${f}.html`).matchAll(/data-t="(.*?)"/g)) assert.ok(SR[m[1]], m[1]);
   const page = read('public/app.js').replace(/(^|\s)\/\/ .*$/gm, ''), has = s => assert.ok(Object.hasOwn(SR, plain(s)), `No translation for: ${plain(s)}`);
   const texts = templates(page); assert.ok(texts.length > 200 && texts.some(t => t.includes('{1}'))); texts.forEach(has);
   for (const m of page.matchAll(/\btr\('((?:[^'\\]|\\.)*)'/g)) has(m[1]);
