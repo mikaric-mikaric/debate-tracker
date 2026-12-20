@@ -1,0 +1,150 @@
+'use strict';
+// Run with: npm test. Uses a temporary database, never your real one.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn, execFileSync } = require('node:child_process');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-')), PORT = 3900 + process.pid % 1000, base = `http://127.0.0.1:${PORT}/api`;
+const env = { ...process.env, DATA_DIR: dir, PORT, HOST: '127.0.0.1', NODE_NO_WARNINGS: '1', TRANSCRIBE: 'off', DIRECTORY: 'off' };
+let server;
+test.before(async () => {
+  server = spawn(process.execPath, ['server.js'], { cwd: __dirname, env, stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise(r => server.stdout.once('data', r));
+});
+test.after(() => { server.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+const client = () => { let cookie = ''; return async (method, url, data, headers = {}) => {
+  const r = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', cookie, ...headers }, body: method === 'GET' ? undefined : JSON.stringify(data || {}) });
+  const c = r.headers.get('set-cookie'); if (c) cookie = c.split(';')[0];
+  return { status: r.status, ...(await r.json()) };
+}; };
+async function signIn(username, temp) {
+  const c = client(), next = 'long-password-' + username;
+  assert.equal((await c('POST', '/login', { email: username + '@x.org', password: temp })).status, 200);
+  assert.equal((await c('GET', '/teams/1')).status, 403, 'blocked until the password is changed');
+  assert.equal((await c('POST', '/password', { current: temp, next })).status, 200);
+  c.me = (await c('GET', '/me')).user; return c;
+}
+
+test('roles and teams', async () => {
+  const out = execFileSync(process.execPath, ['create-admin.js', 'boss@x.org', 'Boss'], { cwd: __dirname, env }).toString();
+  const admin = await signIn('boss', /password: (\S+)/.exec(out)[1]);
+  const make = async (username, role) => { const r = await admin('POST', '/admin/users', { email: username + '@x.org', name: username.toUpperCase(), role }); assert.equal(r.status, 200); return signIn(username, r.password); };
+  const [c1, c2, a, b, x] = [await make('c1', 'coach'), await make('c2', 'coach'), await make('aa', 'speaker'), await make('bb', 'speaker'), await make('xx', 'speaker')];
+  const team = (name, coach, s1, s2) => admin('POST', '/admin/teams', { name, coach: coach.me.id, speaker1: s1.me.id, speaker2: s2.me.id });
+  const ok = async p => { const r = await p; assert.equal(r.status, 200, r.error); return r; }, no = async (p, s = 403) => assert.equal((await p).status, s);
+
+  // Teams need one coach and two different speakers; people can be in several
+  await no(team('Bad', a, b, x), 400); await no(team('Bad', c1, a, a), 400); await no(team('Bad', c1, a, c2), 400);
+  const t1 = (await ok(team('One', c1, a, b))).id, t2 = (await ok(team('Two', c2, a, x))).id, t3 = (await ok(team('Three', c1, b, x))).id;
+  assert.equal((await a('GET', '/me')).teams.length, 2); assert.equal((await c1('GET', '/me')).teams.length, 2);
+
+  // Other teams stay hidden
+  await no(b('GET', '/teams/' + t2), 404); await no(c1('GET', '/teams/' + t2), 404); await no(client()('GET', '/teams/' + t1), 401);
+
+  // Only the team's coach and admins change the lists
+  const deb = { kind: 'debate', link: 'youtu.be/abc', motion: 'THW', comment: '' };
+  await no(a('POST', '/items', { ...deb, teams: [t1] })); await no(a('POST', '/skills', { name: 'S', teams: [t1] }));
+  await no(c1('POST', '/items', { ...deb, teams: [t1, t2] }), 404); await no(c1('POST', '/items', { ...deb, link: 'example.com', teams: [t1] }), 400);
+  await no(c1('POST', '/items', { kind: 'material', link: 'javascript:alert(1)', teams: [t1] }), 400);
+  await ok(c1('POST', '/items', { ...deb, teams: [t1, t3] })); await ok(c1('POST', '/items', { kind: 'material', link: 'example.com', teams: [t1] })); await ok(c1('POST', '/skills', { name: 'Rebuttal', teams: [t1] }));
+  let v = await ok(a('GET', '/teams/' + t1));
+  assert.equal(v.coach.name, 'C1'); assert.deepEqual(v.speakers.map(s => s.name), ['AA', 'BB']); assert.equal(v.manage, false);
+  const it = v.debates[0].id, sk = v.skills[0].id, done = (w, u) => w('PUT', `/items/${it}/done/${u.me.id}`, { date: '2026-01-02' }), lvl = (w, u) => w('PUT', `/skills/${sk}/levels/${u.me.id}`, { level: 3, note: 'n' });
+  await no(a('PATCH', '/items/' + it, deb)); await no(a('DELETE', '/items/' + it)); await no(a('DELETE', '/skills/' + sk)); await no(c2('DELETE', '/items/' + it), 404);
+
+  // Checkboxes: own, or coach for either speaker. Levels: own, or admin
+  await ok(done(a, a)); await no(done(a, b)); await ok(done(c1, b)); await no(done(x, x), 404); await no(done(c1, x), 404);
+  await ok(lvl(a, a)); await no(lvl(a, b)); await no(lvl(c1, a)); await ok(lvl(admin, b));
+  v = await ok(b('GET', '/teams/' + t1));
+  assert.deepEqual(v.debates[0].done, { [a.me.id]: '2026-01-02', [b.me.id]: '2026-01-02' }); assert.equal(v.skills[0].levels[a.me.id].level, 3);
+  assert.deepEqual((await b('GET', '/teams/' + t3)).debates[0].done, {}, 'progress is separate in each team');
+
+  // Control panel is for admins
+  for (const c of [a, c1]) { await no(c('GET', '/admin')); await no(c('POST', '/admin/teams', {})); await no(c('POST', `/admin/users/${admin.me.id}/reset`)); }
+  await no(admin('DELETE', '/admin/users/' + a.me.id), 400); await no(admin('PATCH', '/admin/users/' + a.me.id, { name: 'A', email: 'aa@x.org', role: 'coach' }), 400);
+  await no(admin('PATCH', '/admin/users/' + admin.me.id, { name: 'B', email: 'boss@x.org', role: 'coach' }), 400);
+
+  // Requests from other sites are refused; a reset signs the person out; wrong passwords are limited
+  await no(a('POST', '/logout', {}, { 'sec-fetch-site': 'cross-site' })); await no(a('POST', '/logout', {}, { 'Content-Type': 'text/plain' }));
+  await ok(admin('POST', `/admin/users/${b.me.id}/reset`)); await no(b('GET', '/me'), 401);
+  const s = await Promise.all(Array.from({ length: 12 }, () => client()('POST', '/login', { email: 'aa@x.org', password: 'wrong' }))); assert.equal(s.filter(r => r.status === 429).length, 2);
+
+  // Moving a speaker out removes access at once
+  await ok(admin('PATCH', '/admin/teams/' + t1, { name: 'One', coach: c2.me.id, speaker1: x.me.id, speaker2: b.me.id }));
+  await no(a('GET', '/teams/' + t1), 404); await no(c1('DELETE', '/items/' + it), 404); await ok(c2('DELETE', '/items/' + it));
+  await ok(admin('DELETE', '/admin/teams/' + t2)); await ok(admin('DELETE', '/admin/users/' + a.me.id));
+
+  // Sign-up
+  const join = async (name, role, extra) => { const c = client(), r = await c('POST', '/signup', { name, email: name + '@x.org', password: 'long-password-1', role, ...extra }); c.status = r.status; if (r.status === 200) c.me = (await c('GET', '/me')).user; return c; };
+  assert.equal((await join('evil', 'admin')).status, 400); assert.equal((await join('evil', 'coach', { email: 'nope' })).status, 400); assert.equal((await join('evil', 'coach', { password: 'short' })).status, 400);
+  const nc = await join('nc', 'coach'), p1 = await join('p1', 'speaker'), p2 = await join('p2', 'speaker');
+  assert.equal(nc.me.role, 'coach'); assert.equal((await join('p1', 'speaker', { email: 'P1@X.org' })).status, 400, 'email already used');
+
+  // Coaches form their own teams
+  const form = (w, name, e1, e2) => w('POST', '/teams', { name, email1: e1 + '@x.org', email2: e2 + '@x.org' });
+  await no(form(p1, 'T', 'p1', 'p2')); await no(form(nc, 'T', 'p1', 'nobody'), 400); await no(form(nc, 'T', 'p1', 'c1'), 400); await no(form(nc, 'T', 'p1', 'p1'), 400);
+  const nt = (await ok(form(nc, 'One', 'P1', 'p2'))).id; // another coach may already use that name
+  await no(form(nc, 'one', 'p1', 'p2'), 400);
+  v = await ok(p1('GET', '/teams/' + nt)); assert.equal(v.coach.name, 'nc'); assert.equal(v.speakers[1].email, undefined, 'speakers do not see emails');
+  assert.equal((await ok(nc('GET', '/teams/' + nt))).speakers[1].email, 'p2@x.org');
+  const change = w => w('PATCH', '/teams/' + nt, { name: 'New', email1: 'p1@x.org', email2: 'xx@x.org' });
+  await no(change(p1)); await no(change(c1), 404); await ok(change(nc)); await no(p2('GET', '/teams/' + nt), 404);
+  await no(p1('DELETE', '/teams/' + nt)); await no(c1('DELETE', '/teams/' + nt), 404); await ok(nc('DELETE', '/teams/' + nt));
+});
+
+test('Google sign-in', async () => {
+  // A stand-in for Google's token server. claims is what Google would say about the person.
+  let claims, sent; const http = require('node:http'), port = PORT + 1001, dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-g-'));
+  const google = http.createServer((q, r) => { let b = ''; q.on('data', c => b += c).on('end', () => { sent = new URLSearchParams(b); r.end(JSON.stringify({ id_token: 'x.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.x' })); }); }).listen(port, '127.0.0.1');
+  const P = PORT + 1000, root = `http://127.0.0.1:${P}`;
+  const s = spawn(process.execPath, ['server.js'], { cwd: __dirname, env: { ...env, PORT: P, DATA_DIR: dir2, GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', BASE_URL: root, GOOGLE_TOKEN_URL: `http://127.0.0.1:${port}/` }, stdio: ['ignore', 'pipe', 'ignore'] });
+  await new Promise(r => s.stdout.once('data', r));
+  try {
+    const browser = () => { const jar = {}; const go = async (method, url, data) => {
+      const r = await fetch(root + url, { method, redirect: 'manual', headers: { 'Content-Type': 'application/json', cookie: Object.entries(jar).map(c => c.join('=')).join('; ') }, body: data && JSON.stringify(data) });
+      for (const c of r.headers.getSetCookie()) { const [, k, v] = /^(\w+)=([^;]*)/.exec(c); if (v) jar[k] = v; else delete jar[k]; }
+      return { status: r.status, to: r.headers.get('location'), ...(url.startsWith('/api') ? await r.json() : {}) }; };
+      go.google = async (c, change = {}) => { const u = new URL((await go('GET', '/auth/google')).to).searchParams;
+        claims = { iss: 'https://accounts.google.com', aud: 'cid', exp: Date.now() / 1000 + 60, nonce: u.get('nonce'), sub: 's1', email: 'G@gmail.com', email_verified: true, name: 'Gee', ...c };
+        return (await go('GET', `/auth/google/callback?code=abc&state=${change.state || u.get('state')}${change.more || ''}`)).to; };
+      return go; };
+    const g = browser();
+    for (const c of [{ aud: 'other' }, { iss: 'https://evil.example' }, { exp: 1 }, { nonce: 'old' }, { email_verified: false }, { sub: '' }]) assert.equal(await g.google(c), '/#google-failed', JSON.stringify(c));
+    assert.equal(await g.google({}, { state: 'forged' }), '/#google-failed'); assert.equal(await browser()('GET', '/auth/google/callback?code=a&state=undefined').then(r => r.to), '/#google-failed');
+    assert.equal(await g.google({}, { more: '&error=access_denied' }), '/#google-cancelled');
+    // New account
+    assert.equal(await g.google({}), '/#google'); assert.equal(sent.get('client_secret'), 'sec'); assert.ok(sent.get('code_verifier'));
+    assert.equal((await g('GET', '/api/google')).existing, false); assert.equal((await g('POST', '/api/google', { name: 'Gee', role: 'admin' })).status, 400);
+    assert.equal((await g('POST', '/api/google', { name: 'Gee', role: 'coach' })).status, 200);
+    const me = (await g('GET', '/api/me')).user; assert.equal(me.email, 'g@gmail.com'); assert.equal(me.hasPassword, false);
+    assert.equal((await g('GET', '/api/google')).status, 410, 'works once');
+    assert.equal((await browser()('POST', '/api/login', { email: 'g@gmail.com', password: '' })).status, 401, 'no password sign-in without a password');
+    // Same person later, even after changing their Google email
+    const g2 = browser(); assert.equal(await g2.google({ email: 'new@gmail.com' }), '/'); assert.equal((await g2('GET', '/api/me')).user.id, me.id);
+    // An existing password account is connected only with its password
+    const p = browser(); await p('POST', '/api/signup', { name: 'P', email: 'p@gmail.com', password: 'long-password-1', role: 'speaker' });
+    const h = browser(); assert.equal(await h.google({ sub: 's2', email: 'p@gmail.com' }), '/#google'); assert.equal((await h('GET', '/api/google')).existing, true);
+    assert.equal((await h('POST', '/api/google', { password: 'wrong', name: 'x', role: 'coach' })).status, 401); assert.equal((await h('GET', '/api/me')).status, 401);
+    assert.equal((await h('POST', '/api/google', { password: 'long-password-1' })).status, 200); assert.equal((await h('GET', '/api/me')).user.role, 'speaker');
+    assert.equal(await browser().google({ sub: 's2' }), '/');
+  } finally { s.kill(); google.close(); fs.rmSync(dir2, { recursive: true, force: true }); }
+  assert.equal((await client()('GET', '/config')).google, false, 'off unless it is set up');
+});
+
+test('a version 1.0 database is upgraded without losing data', () => {
+  const { DatabaseSync } = require('node:sqlite'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-old-'));
+  const o = new DatabaseSync(path.join(d, 'tracker.db'));
+  o.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL, role TEXT NOT NULL, password TEXT NOT NULL, must_change INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE teams (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, coach_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT);
+    CREATE TABLE skills (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, name TEXT NOT NULL);
+    INSERT INTO users VALUES (1, 'oldadmin', 'Old', 'admin', 'x', 0); INSERT INTO teams VALUES (5, 'A', 1); INSERT INTO skills VALUES (9, 5, 'S');`);
+  o.close();
+  for (let i = 0; i < 2; i++) assert.match(execFileSync(process.execPath, ['create-admin.js', 'oldadmin'], { cwd: __dirname, env: { ...env, DATA_DIR: d } }).toString(), /Password reset/);
+  const n = new DatabaseSync(path.join(d, 'tracker.db'));
+  assert.equal(n.prepare('SELECT t.name FROM skills s JOIN teams t ON t.id = s.team_id').get().name, 'A');
+  n.exec("INSERT INTO teams (name, coach_id) VALUES ('A', 1)"); n.exec('DELETE FROM teams WHERE id = 5');
+  assert.equal(n.prepare('SELECT count(*) c FROM skills').get().c, 0, 'links between tables still work'); n.close();
+  fs.rmSync(d, { recursive: true, force: true });
+});

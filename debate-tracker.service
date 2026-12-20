@@ -1,0 +1,18 @@
+[Unit]
+Description=Debate tracker
+After=network.target
+
+[Service]
+User=debate
+WorkingDirectory=/opt/debate-tracker
+ExecStart=/usr/bin/node server.js
+Environment=TRUST_PROXY=1
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/debate-tracker/data
+
+[Install]
+WantedBy=multi-user.target

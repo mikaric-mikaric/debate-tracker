@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Debate tracker</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<script src="/lang.js"></script>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/style.css">
+</head><body>
+<nav id="nav" hidden><div class="in">
+<strong class="brand"><img src="/logo.svg" alt="" width="40" height="40">Debate tracker</strong>
+<div class="lang"></div>
+<label id="pick" hidden><span class="sr" data-t="Team">Team</span><select id="team"></select></label>
+<a id="panel" href="#admin" hidden data-t="Control panel">Control panel</a>
+<span id="me"></span>
+<button id="new-team" class="mini" data-t="Create team" hidden>Create team</button><button type="button" class="mini theme">Dark theme</button><button id="remind" class="mini" data-t="Email reminders" hidden>Email reminders</button><button id="pw" class="mini" data-t="Change password">Change password</button><button id="out" class="mini" data-t="Sign out">Sign out</button>
+</div></nav>
+<div id="login-tools"><div class="lang"></div><button type="button" class="theme">Dark theme</button></div>
+<div id="notice" hidden><div class="in"><p id="notice-text"></p><button id="notice-send" class="mini" data-t="Send the link again">Send the link again</button></div></div>
+<div id="view"><p class="in">Loading…</p></div>
+<footer><img src="/logo.svg" alt="" width="72" height="72"><strong>Debate tracker</strong><p data-t="Made by D. B. M.">Made by D. B. M.</p></footer>
+<dialog id="dlg" aria-labelledby="dt"><form id="form" novalidate><h2 id="dt"></h2><p id="dtext"></p><div id="fields"></div><p id="err" role="alert"></p>
+<div class="row"><button type="button" id="cancel" data-t="Cancel">Cancel</button><button class="main" id="save">Save</button></div></form></dialog>
+<div id="toast" role="status" hidden><span id="tmsg"></span><button id="undo" data-t="Undo">Undo</button></div>
+<noscript><p class="in">This page needs JavaScript.</p></noscript>
+<script src="/look.js"></script>
+<script src="/app.js"></script>
+</body></html>

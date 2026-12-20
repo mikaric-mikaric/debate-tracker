@@ -1,0 +1,186 @@
+'use strict';
+const { DatabaseSync } = require('node:sqlite');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+try { process.loadEnvFile(path.join(__dirname, '.env')); } catch (e) { if (e.code && e.code !== 'ENOENT') throw e; } // optional settings file
+process.umask(0o077); // database files are readable by this user only
+const dir = process.env.DATA_DIR || path.join(__dirname, 'data');
+fs.mkdirSync(dir, { recursive: true });
+const db = new DatabaseSync(path.join(dir, 'tracker.db'));
+
+db.exec(`
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+PRAGMA busy_timeout = 5000;
+
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL UNIQUE COLLATE NOCASE, -- the email address people sign in with
+  name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('admin','coach','speaker')),
+  password TEXT NOT NULL,
+  must_change INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS teams (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  coach_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT
+);
+-- Exactly two places per team. One person can hold a place in many teams.
+CREATE TABLE IF NOT EXISTS team_speakers (
+  team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  slot INTEGER NOT NULL CHECK (slot IN (1,2)),
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  PRIMARY KEY (team_id, slot),
+  UNIQUE (team_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS skills (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  name TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS skill_levels (
+  skill_id INTEGER NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  level INTEGER CHECK (level BETWEEN 1 AND 5),
+  note TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (skill_id, user_id)
+);
+-- Debates to watch and learning materials
+CREATE TABLE IF NOT EXISTS items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('debate','material')),
+  link TEXT NOT NULL,
+  motion TEXT NOT NULL DEFAULT '',
+  comment TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS completions (
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  PRIMARY KEY (item_id, user_id)
+);
+-- Transcripts. The recording itself is deleted once it has been transcribed.
+CREATE TABLE IF NOT EXISTS speeches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  motion TEXT NOT NULL DEFAULT '',
+  position TEXT NOT NULL DEFAULT '',
+  language TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL CHECK (status IN ('uploading','queued','running','done','failed')),
+  error TEXT NOT NULL DEFAULT '',
+  seconds INTEGER,
+  transcript TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS speeches_team ON speeches(team_id);
+CREATE INDEX IF NOT EXISTS skills_team ON skills(team_id);
+CREATE INDEX IF NOT EXISTS items_team ON items(team_id);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+`);
+
+// Version 1.0 allowed each team name only once in the whole site. Coaches now name their own teams, so that rule is removed.
+if (/UNIQUE/.test(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'teams'").get().sql)) {
+  db.exec(`PRAGMA foreign_keys = OFF;
+    BEGIN;
+    CREATE TABLE teams_new (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      coach_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT
+    );
+    INSERT INTO teams_new SELECT id, name, coach_id FROM teams;
+    DROP TABLE teams;
+    ALTER TABLE teams_new RENAME TO teams;
+    COMMIT;
+    PRAGMA foreign_keys = ON;`);
+}
+
+const cache = new Map();
+const q = sql => { if (!cache.has(sql)) cache.set(sql, db.prepare(sql)); return cache.get(sql); };
+const get = (sql, ...a) => q(sql).get(...a);
+const all = (sql, ...a) => q(sql).all(...a);
+const run = (sql, ...a) => q(sql).run(...a);
+function tx(fn) {
+  db.exec('BEGIN IMMEDIATE');
+  try { const r = fn(); db.exec('COMMIT'); return r; }
+  catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
+const COST = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+const scrypt = (pw, salt) => new Promise((ok, no) =>
+  crypto.scrypt(String(pw).normalize('NFKC'), salt, 32, COST, (e, k) => e ? no(e) : ok(k)));
+async function hashPassword(pw) {
+  const salt = crypto.randomBytes(16);
+  return salt.toString('hex') + ':' + (await scrypt(pw, salt)).toString('hex');
+}
+async function checkPassword(pw, stored) {
+  if (!stored) return false; // accounts that only use Google have no password
+  const [salt, key] = stored.split(':');
+  return crypto.timingSafeEqual(await scrypt(pw, Buffer.from(salt, 'hex')), Buffer.from(key, 'hex'));
+}
+// No look-alike characters, because people will read these aloud or retype them
+function tempPassword() {
+  const c = 'abcdefghjkmnpqrstuvwxyz23456789';
+  return Array.from({ length: 14 }, () => c[crypto.randomInt(c.length)]).join('');
+}
+
+// Version 1.1 and older had no Google sign-in. google_sub is Google's permanent ID for an account.
+if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'google_sub')) db.exec('ALTER TABLE users ADD COLUMN google_sub TEXT');
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_sub)');
+
+// Version 1.2 and older had no Debate Directory records. directory holds a speaker's own choice of profile.
+if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'directory')) db.exec('ALTER TABLE users ADD COLUMN directory TEXT');
+db.exec(`CREATE TABLE IF NOT EXISTS directory_records (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  version TEXT NOT NULL,
+  json TEXT NOT NULL,
+  refresh INTEGER NOT NULL DEFAULT 0
+)`);
+// refresh: 0 = saved, 1 = an update was asked for, 2 = the last update failed. Version 1.3 did not have it.
+if (!db.prepare('PRAGMA table_info(directory_records)').all().some(c => c.name === 'refresh')) db.exec('ALTER TABLE directory_records ADD COLUMN refresh INTEGER NOT NULL DEFAULT 0');
+
+// Version 1.6 and older had no due dates, speech comments or email.
+const addColumn = (table, name, type) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`); };
+addColumn('items', 'due', "TEXT NOT NULL DEFAULT ''");
+addColumn('users', 'verified', 'INTEGER NOT NULL DEFAULT 0'); // the person has shown that the email address is theirs
+addColumn('users', 'reminders', 'INTEGER NOT NULL DEFAULT 1');
+addColumn('users', 'lang', "TEXT NOT NULL DEFAULT ''"); // for emails; empty until the page has told us
+db.exec(`
+CREATE TABLE IF NOT EXISTS comments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  speech_id INTEGER NOT NULL REFERENCES speeches(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  paragraph INTEGER,                 -- empty for a comment on the whole speech
+  quote TEXT NOT NULL DEFAULT '',    -- the start of that paragraph, to find it again after the text is corrected
+  text TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  changed INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS comments_speech ON comments(speech_id);
+CREATE TABLE IF NOT EXISTS email_links (  -- password resets and email confirmations
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('reset','confirm')),
+  email TEXT NOT NULL,
+  expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reminders (  -- what has been sent
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  due TEXT NOT NULL,
+  PRIMARY KEY (item_id, user_id, due)
+);
+`);
+
+const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+$/;
+
+module.exports = { DATA_DIR: dir, EMAIL, get, all, run, tx, hashPassword, checkPassword, tempPassword };

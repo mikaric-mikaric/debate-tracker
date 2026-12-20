@@ -1,0 +1,6 @@
+# For speech transcription. av is pinned because faster-whisper 1.2.1 does not work with av 19.
+faster-whisper==1.2.1
+av==16.1.0
+ctranslate2==4.9.4
+onnxruntime==1.32.0
+tokenizers==0.23.3
