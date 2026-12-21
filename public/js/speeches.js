@@ -1,12 +1,30 @@
-import { state, $, api, confirmDelete, dialog, el, label, nice, toast, tr, you } from './core.js';
+import {
+  state,
+  $,
+  api,
+  confirmDelete,
+  copyText,
+  dayOf,
+  deleteButton,
+  dialog,
+  editButton,
+  el,
+  label,
+  nice,
+  toast,
+  tr,
+} from './core.js';
 import { route } from './main.js';
+import { linkBox, sharedLink, shareChoices, visitorNote } from './shared.js';
+import { clock } from './timing.js';
+import { detailRows, detailValues } from './upload.js';
 
 /* ---------- speeches ---------- */
 // A speech belongs to its speaker. The Speeches tab groups them by tournament, newest first; a tournament lists its rounds.
 // Round, position and outround names are the same in every language, so they are never translated.
 // ROUNDS, POSITIONS, resultsFor and LANGUAGES are shared with the server, in public/rules.js.
-const { ROUNDS, POSITIONS, resultsFor, LANGUAGES, POINTS, MAX_UPLOAD_MB } = Rules;
-const PLACES = {
+const { ROUNDS } = Rules;
+export const PLACES = {
   1: '1st place',
   2: '2nd place',
   3: '3rd place',
@@ -14,16 +32,9 @@ const PLACES = {
   advanced: 'Advanced',
   eliminated: 'Eliminated',
 };
-const roundName = r => (/^[1-9]$/.test(r) ? tr`Round ${r}` : r || tr`No round`);
-const langName = c => {
-  try {
-    return new Intl.DisplayNames([Lang.locale()], { type: 'language' }).of(c);
-  } catch {
-    return c;
-  }
-};
-const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-export const talkOpen = new Map(); // full speeches (transcript, notes, comments) that were opened, by id // null: all tournaments; { t: key }: one tournament; { s: id }: one speech
+export const roundName = r => (/^[1-9]$/.test(r) ? tr`Round ${r}` : r || tr`No round`);
+export const talkOpen = new Map(); // full speeches (transcript, notes, comments) that were opened, by id
+// Where the tab is, in state.talkAt: null for all tournaments, { t: key } for one tournament, { s: id } for one speech
 export async function refreshTalks(list) {
   // Someone else may have changed an open speech (rev counts its comments, words change with a corrected transcript),
   // or the speech on the page was opened while it was being transcribed and is now ready
@@ -180,7 +191,9 @@ function tournamentList(list) {
             },
             el('b', { textContent: groupName(g) }),
             el('span', { textContent: g.key === 'practice' ? '' : g.date ? nice(g.date) : tr`No date` }),
-            el('small', { textContent: tr('{0} speeches', g.speeches.length) }),
+            el('small', {
+              textContent: g.speeches.length === 1 ? tr`1 speech` : tr('{0} speeches', g.speeches.length),
+            }),
           ),
         ),
       ),
@@ -242,14 +255,6 @@ function talkView(s, full) {
   const g = tournaments(state.cur.talks.speeches).find(x => x.key === keyOf(s)),
     title = (s.tournament || tr`Practice / no tournament`) + ', ' + roundName(s.round);
   const pace = s.seconds >= 30 ? ', ' + tr`${Math.round((s.words / s.seconds) * 60)} words per minute` : '';
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(full.transcript);
-      toast(tr`Transcript copied.`);
-    } catch {
-      toast(tr`Copying is blocked here. Select the text and copy it yourself.`);
-    }
-  };
   const note = (k, label, empty, write, edit) =>
     el(
       'section',
@@ -287,15 +292,7 @@ function talkView(s, full) {
       el('h2', { textContent: title }),
       el('p', {
         className: 'facts',
-        textContent: [
-          label(speakerOf(s)),
-          s.position,
-          s.result ? tr(PLACES[s.result]) : null,
-          s.points != null ? pointsText(s.points) : null,
-          s.tdate ? nice(s.tdate) : null,
-        ]
-          .filter(Boolean)
-          .join(' \u00b7 '),
+        textContent: [facts(s, { round: false }), s.tdate ? nice(s.tdate) : null].filter(Boolean).join(' \u00b7 '),
       }),
       s.motion ? el('p', { className: 'motion', textContent: s.motion }) : null,
       el('p', {
@@ -306,6 +303,7 @@ function talkView(s, full) {
       s.status === 'running'
         ? el('progress', { max: 1, value: s.progress || 0, ariaLabel: tr`Transcription progress` })
         : null,
+      full && (s.may.owner || full.share) ? shareLine(s, full) : null,
       el(
         'div',
         { className: 'acts' },
@@ -331,7 +329,14 @@ function talkView(s, full) {
               },
             })
           : null,
-        full ? el('button', { className: 'mini', id: 't-copy-' + s.id, textContent: tr`Copy`, onclick: copy }) : null,
+        full
+          ? el('button', {
+              className: 'mini',
+              id: 't-copy-' + s.id,
+              textContent: tr`Copy transcript`,
+              onclick: () => copyText(full.transcript, tr`Transcript copied.`),
+            })
+          : null,
         s.may.owner
           ? el('button', {
               className: 'mini',
@@ -360,6 +365,70 @@ function talkView(s, full) {
     ),
     ...(full ? talkBody(full) : []),
   ];
+}
+// Sharing outside the team: who can read it, whether visitors comment, and its link. The speaker (or an admin) changes it.
+function shareLine(s, full) {
+  const url = full.key ? sharedLink('speech', full.key) : '';
+  const say = !full.share
+    ? tr`Not shared. Only the team and coaches read it.`
+    : (full.share === 'public'
+        ? tr`Shared: anyone with the link can read the details and the transcript.`
+        : tr`Shared: people signed in to this site who have the link can read the details and the transcript.`) +
+      ' ' +
+      (full.guests ? tr`Visitors can comment.` : tr`Visitors cannot comment.`);
+  const set = body => async () => {
+    await api('PUT', `/speeches/${s.id}/share`, body);
+    await reopen(s.id);
+  };
+  return el(
+    'div',
+    { className: 'share-line', id: 'share-' + s.id },
+    el('p', { textContent: say }),
+    url ? linkBox('share-url-' + s.id, url) : null,
+    s.may.owner
+      ? el(
+          'div',
+          { className: 'acts' },
+          el('button', {
+            className: 'mini ed',
+            id: 't-share-' + s.id,
+            textContent: full.share ? tr`Change sharing` : tr`Share`,
+            onclick: () =>
+              dialog(
+                tr`Share this speech`,
+                [
+                  ['share', tr`Who can read it`, shareChoices(), full.share],
+                  [
+                    'guests',
+                    tr`Comments from visitors`,
+                    [
+                      ['', tr`Off`],
+                      ['1', tr`On: visitors can comment, also without an account`],
+                    ],
+                    full.guests ? '1' : '',
+                  ],
+                ],
+                v => set({ share: v.share, guests: !!v.guests })(),
+                {
+                  text: tr`A shared speech shows its details and the transcript, never the notes or your team's comments. Only people with the link find it.`,
+                },
+              ),
+          }),
+          full.key
+            ? el('button', {
+                className: 'mini',
+                id: 't-renew-' + s.id,
+                textContent: tr`New link`,
+                onclick: () =>
+                  dialog(tr`Make a new link?`, [], set({ share: full.share, guests: full.guests, renew: true }), {
+                    text: tr`The old link stops working. Send the new one to the people who should still read the speech.`,
+                    button: tr`New link`,
+                  }),
+              })
+            : null,
+        )
+      : null,
+  );
 }
 // Comments sit beside their paragraph on wide screens, so the transcript reads straight through. On phones they open under it.
 function talkBody(s) {
@@ -397,8 +466,7 @@ function talkBody(s) {
         'p',
         { className: 'by' },
         el('strong', { textContent: c.name + (c.user === state.me.id ? ' ' + tr`(you)` : '') }),
-        ' ' +
-          new Date(c.created).toLocaleDateString(Lang.locale(), { day: 'numeric', month: 'short', year: 'numeric' }),
+        ' ' + dayOf(c.created),
       ),
       c.paragraph !== null && general.includes(c)
         ? el('p', {
@@ -411,26 +479,24 @@ function talkBody(s) {
         ? el(
             'div',
             { className: 'acts' },
-            el('button', {
-              className: 'mini ed',
-              id: 'c-edit-' + c.id,
-              textContent: tr`Edit`,
-              ariaLabel: tr`Edit comment`,
-              onclick: () =>
+            editButton(
+              'c-edit-' + c.id,
+              '',
+              () =>
                 dialog(tr`Edit comment`, [['text', tr`Comment`, 'area', c.text]], v =>
                   save(() => api('PATCH', '/comments/' + c.id, v)),
                 ),
-            }),
-            el('button', {
-              className: 'mini',
-              id: 'c-del-' + c.id,
-              textContent: tr`Delete`,
-              ariaLabel: tr`Delete comment`,
-              onclick: () =>
+              tr`Edit comment`,
+            ),
+            deleteButton(
+              'c-del-' + c.id,
+              '',
+              () =>
                 confirmDelete(tr`Delete comment?`, tr`This cannot be undone.`, () =>
                   save(() => api('DELETE', '/comments/' + c.id)),
                 ),
-            }),
+              tr`Delete comment`,
+            ),
           )
         : null,
     );
@@ -492,91 +558,18 @@ function talkBody(s) {
         onclick: () => write(null),
       }),
     ),
+    s.share || s.visitors.length
+      ? el(
+          'section',
+          { className: 'whole visitors' },
+          el('h3', { textContent: tr`Comments from visitors` }),
+          s.visitors.length
+            ? el('ul', { className: 'notes' }, ...s.visitors.map(c => visitorNote(c, () => reopen(s.id))))
+            : el('p', { className: 'soft', textContent: tr`No comments from visitors yet.` }),
+        )
+      : null,
   ];
 }
-// The details form, used for uploading and for editing. The result offers only what fits the round.
-function detailRows(s = {}) {
-  const pick = (id, label, opts, v) =>
-    el(
-      'label',
-      {},
-      label,
-      el(
-        'select',
-        { id },
-        ...opts.map(([value, textContent]) => el('option', { value, textContent, selected: value === (v ?? '') })),
-      ),
-    );
-  const names = [...new Set(state.cur.talks.speeches.map(x => x.tournament).filter(Boolean))];
-  const tour = el('input', { id: 'd-tournament', type: 'text', autocomplete: 'off', value: s.tournament || '' });
-  tour.setAttribute('list', 'd-tournaments');
-  const date = el('input', { id: 'd-tdate', type: 'date', value: s.tdate || '' });
-  tour.onchange = () => {
-    // a known tournament brings its date along
-    const known = state.cur.talks.speeches
-      .filter(x => x.tournament === tour.value.trim() && x.tdate)
-      .sort((a, b) => (a.tdate < b.tdate ? 1 : -1))[0];
-    if (known && !date.value) date.value = known.tdate;
-  };
-  const round = pick('d-round', tr`Round`, [['', '\u2014'], ...ROUNDS.map(r => [r, roundName(r)])], s.round);
-  const result = el('select', { id: 'd-result' }),
-    fillResult = v => {
-      const r = round.querySelector('select').value,
-        list = resultsFor(r);
-      result.replaceChildren(
-        el('option', { value: '', textContent: r ? '\u2014' : tr`Choose the round first.` }),
-        ...list.map(x => el('option', { value: x, textContent: tr(PLACES[x]), selected: x === v })),
-      );
-      result.disabled = !r;
-    };
-  fillResult(s.result);
-  round.querySelector('select').onchange = () => fillResult(result.value);
-  return [
-    el(
-      'label',
-      {},
-      tr`Tournament`,
-      tour,
-      el('datalist', { id: 'd-tournaments' }, ...names.map(value => el('option', { value }))),
-    ),
-    el('label', {}, tr`Tournament date`, date),
-    el(
-      'div',
-      { className: 'pair' },
-      round,
-      pick('d-position', tr`Position`, [['', '\u2014'], ...POSITIONS.map(p => [p, p])], s.position),
-    ),
-    el(
-      'div',
-      { className: 'pair' },
-      el('label', {}, tr`Result`, result),
-      el(
-        'label',
-        {},
-        tr`Speaker points`,
-        el('input', {
-          id: 'd-points',
-          type: 'number',
-          min: POINTS.min,
-          max: POINTS.max,
-          step: 1,
-          inputMode: 'numeric',
-          value: s.points ?? '',
-        }),
-      ),
-    ),
-    el('label', {}, tr`Motion`, el('textarea', { id: 'd-motion', rows: 2, value: s.motion || '' })),
-  ];
-}
-const detailValues = () => ({
-  tournament: $('d-tournament').value,
-  tdate: $('d-tdate').value,
-  round: $('d-round').value,
-  position: $('d-position').value,
-  result: $('d-result').value,
-  points: $('d-points').value,
-  motion: $('d-motion').value,
-});
 function editDetails(s) {
   dialog(tr`Edit details`, [], async () => {
     await api('PATCH', '/speeches/' + s.id, { details: detailValues() });
@@ -584,137 +577,4 @@ function editDetails(s) {
   });
   $('fields').replaceChildren(...detailRows(s));
   $('d-tournament').focus();
-}
-
-/* ---------- upload: its own tab, built once so what is typed survives refreshes ---------- */
-export function upShell() {
-  const saved = (() => {
-    try {
-      return localStorage.getItem('speech-language') || '';
-    } catch {
-      return '';
-    }
-  })();
-  const who = state.cur.speakers.filter(s => s.id === state.me.id || state.cur.manage); // speakers upload their own; coaches and admins upload for either
-  const form = el(
-    'form',
-    { id: 'up-form', noValidate: true },
-    el(
-      'label',
-      {},
-      tr`Recording (audio or video, one speech)`,
-      el('input', { id: 'up-file', type: 'file', accept: 'audio/*,video/*' }),
-    ),
-    who.length > 1
-      ? el(
-          'label',
-          {},
-          tr`Speaker`,
-          el('select', { id: 'up-user' }, ...who.map(s => el('option', { value: s.id, textContent: you(s) }))),
-        )
-      : null,
-    el(
-      'label',
-      {},
-      tr`Language spoken`,
-      el(
-        'select',
-        { id: 'up-lang' },
-        ...[['', tr`Detect automatically`], ...LANGUAGES.map(c => [c, langName(c)])].map(([value, textContent]) =>
-          el('option', { value, textContent, selected: value === saved }),
-        ),
-      ),
-    ),
-    el('h3', { textContent: tr`Details of the speech` }),
-    el('p', { className: 'soft', textContent: tr`All optional. You can add or change them later.` }),
-    el('div', { id: 'up-details' }),
-    el('label', { id: 'up-self-l' }, tr`Self-study notes`, el('textarea', { id: 'up-self', rows: 3 })),
-    el('label', { id: 'up-coach-l' }, tr`Coach feedback`, el('textarea', { id: 'up-coach', rows: 3 })),
-    el('p', { id: 'up-err', className: 'bad', role: 'alert' }),
-    el('button', { className: 'main', id: 'up-send', textContent: tr`Upload` }),
-  );
-  form.onsubmit = e => {
-    e.preventDefault();
-    upload();
-  };
-  $('upload').replaceChildren(
-    el('h2', { textContent: tr`Upload speech` }),
-    el('p', { className: 'soft', id: 'up-note' }),
-    form,
-  );
-  const notes = () => {
-    const u = +($('up-user')?.value || state.me.id);
-    $('up-self-l').hidden = !(u === state.me.id || state.me.role === 'admin');
-    $('up-coach-l').hidden = !state.cur.manage;
-  };
-  $('up-user')?.addEventListener('change', notes);
-  notes();
-}
-export function drawUpload() {
-  const t = state.cur.talks;
-  if (!t) return;
-  $('up-note').textContent = t.ready
-    ? tr`Recordings are transcribed on this server and then deleted. Your team can read the transcripts and leave feedback.`
-    : tr`Transcription is not set up on this server yet.` +
-      (state.me.role === 'admin' ? ' ' + tr`The README explains how.` : '');
-  if (!$('d-tournament')) $('up-details').replaceChildren(...detailRows()); // after the speeches are loaded, for the list of tournaments
-  for (const x of $('up-form').elements) if (x.id !== 'd-result') x.disabled = !t.ready;
-  if (!t.ready) $('d-result').disabled = true;
-}
-async function upload() {
-  const team = state.cur.id,
-    file = $('up-file').files[0],
-    send = $('up-send'),
-    err = $('up-err'),
-    u = $('up-user')?.value;
-  err.textContent = '';
-  try {
-    if (!file) throw new Error(tr`Choose a recording.`);
-    if (file.size > MAX_UPLOAD_MB * 1024 * 1024)
-      throw new Error(tr`This file is larger than 200 MB. Use an audio file instead of a video.`);
-    send.disabled = true;
-    const lang = $('up-lang').value;
-    try {
-      localStorage.setItem('speech-language', lang);
-    } catch {}
-    const notes = {
-      ...($('up-self-l').hidden ? {} : { self: $('up-self').value }),
-      ...($('up-coach-l').hidden ? {} : { coach: $('up-coach').value }),
-    };
-    const { id } = await api('POST', `/teams/${team}/speeches`, {
-      ...detailValues(),
-      ...notes,
-      language: lang,
-      ...(u ? { user: +u } : {}),
-    });
-    send.textContent = tr`Uploading\u2026`;
-    let r;
-    try {
-      r = await fetch(`/api/speeches/${id}/audio`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: file,
-      });
-    } catch {}
-    if (!r?.ok) {
-      api('DELETE', '/speeches/' + id).catch(() => {});
-      throw new Error(
-        r?.status === 413
-          ? tr`The server refused this file because it is too large.`
-          : Lang.error((await r?.json().catch(() => null))?.error || '') || tr`The upload was interrupted. Try again.`,
-      );
-    }
-    toast(tr`Uploaded. The transcript is usually ready within a few minutes.`);
-    if (state.cur?.id === team) {
-      upShell();
-      state.tab = 'speeches';
-      state.talkAt = null;
-      await route();
-    }
-  } catch (e) {
-    err.textContent = e.message;
-  } finally {
-    send.disabled = false;
-    send.textContent = tr`Upload`;
-  }
 }

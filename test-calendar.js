@@ -54,14 +54,16 @@ async function signIn(username, temp) {
   c.me = (await c('GET', '/me')).user;
   return c;
 }
-const ok = async p => {
+// The optional last argument says what is being checked; a failure shows it with the server's answer
+const why = (...a) => a.filter(Boolean).join(': ');
+const ok = async (p, what) => {
     const r = await p;
-    assert.equal(r.status, 200, r.error);
+    assert.equal(r.status, 200, why(what, r.error));
     return r;
   },
-  no = async (p, s = 403) => {
+  no = async (p, s = 403, what) => {
     const r = await p;
-    assert.equal(r.status, s, r.error);
+    assert.equal(r.status, s, why(what, r.error));
     return r;
   };
 

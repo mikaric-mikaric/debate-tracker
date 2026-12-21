@@ -2,6 +2,7 @@
 // person's name in the header (#profile).
 import { state, $, api, dialog, el, toast, tr } from './core.js';
 import { route } from './main.js';
+import { linkBox, sharedLink } from './shared.js';
 
 // Messages for the address Google sends the person back to after connecting
 export const googleBack = hash =>
@@ -146,7 +147,7 @@ function remindersPart() {
 function calendarPart() {
   const what =
     state.me.role === 'coach'
-      ? tr`Your teams' due dates that are not done by both speakers, and their planned tournaments.`
+      ? tr`Your teams' due dates that not every speaker has done, and their planned tournaments.`
       : tr`Your due dates that you have not ticked off, and your planned tournaments.`;
   const toggle = (method, done) =>
     async function () {
@@ -172,14 +173,7 @@ function calendarPart() {
       }),
     ];
   const url = `${location.origin}/cal/${state.me.calendar}.ics`,
-    google = 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(url.replace(/^https?:/, 'webcal:')),
-    field = el('input', {
-      type: 'text',
-      id: 'pf-cal-url',
-      readOnly: true,
-      value: url,
-      onfocus: e => e.target.select(),
-    });
+    google = 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(url.replace(/^https?:/, 'webcal:'));
   return [
     note(what),
     el('a', {
@@ -190,25 +184,7 @@ function calendarPart() {
       rel: 'noopener',
       textContent: tr`Add to Google Calendar`,
     }),
-    el(
-      'form',
-      { className: 'pf-row', onsubmit: e => e.preventDefault() },
-      el('label', {}, tr`Calendar link, for other calendar apps`, field),
-      el('button', {
-        className: 'main',
-        id: 'pf-cal-copy',
-        type: 'button',
-        textContent: tr`Copy`,
-        onclick: async () => {
-          try {
-            await navigator.clipboard.writeText(url);
-            toast(tr`Link copied.`);
-          } catch {
-            toast(tr`Copying is blocked here. Select the text and copy it yourself.`);
-          }
-        },
-      }),
-    ),
+    linkBox('pf-cal-url', url, tr`Calendar link, for other calendar apps`),
     note(
       tr`Anyone with this link can see these events. Turning it off stops the link from working; remove the calendar in Google Calendar too.`,
     ),
@@ -217,6 +193,45 @@ function calendarPart() {
       id: 'pf-cal-off',
       textContent: tr`Turn off the calendar link`,
       onclick: toggle('DELETE', tr`The calendar link is turned off.`),
+    }),
+  ];
+}
+
+// A coach's page of shared debates, materials and files. It gets its link when they first share something.
+function libraryPart() {
+  if (!state.me.library)
+    return [
+      note(
+        tr`Nothing shared yet. When you share a debate, material or reference file outside the team, it shows on your own page, and its link is here.`,
+      ),
+    ];
+  return [
+    note(tr`Everything you share outside your teams is on this page. Send its link to whoever should see it.`),
+    el('a', {
+      className: 'button main',
+      id: 'pf-lib-open',
+      href: '#shared/library/' + state.me.library,
+      textContent: tr`Open your page`,
+    }),
+    linkBox('pf-lib-url', sharedLink('library', state.me.library)),
+    el('button', {
+      className: 'mini',
+      id: 'pf-lib-new',
+      textContent: tr`New link`,
+      onclick: () =>
+        dialog(
+          tr`Make a new link?`,
+          [],
+          async () => {
+            await api('POST', '/me/library');
+            toast(tr`The new link is ready. The old one no longer works.`);
+            await refresh();
+          },
+          {
+            text: tr`The old link stops working. Send the new one to the people who should still see your shared materials.`,
+            button: tr`New link`,
+          },
+        ),
     }),
   ];
 }
@@ -235,6 +250,7 @@ export function profileView() {
         ? section(tr`Email reminders`, note(tr`An email the day before something is due.`), ...remindersPart())
         : null,
       ['speaker', 'coach'].includes(state.me.role) ? section(tr`Google Calendar`, ...calendarPart()) : null,
+      state.me.role !== 'speaker' ? section(tr`Shared materials`, ...libraryPart()) : null,
     ),
   );
 }

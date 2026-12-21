@@ -13,6 +13,24 @@ const Rules = (() => {
   const POINTS = { min: 50, max: 100 }; // speaker points
   const LEVEL = { min: 1, max: 10 }; // skill levels
   const MAX_UPLOAD_MB = 200; // the largest recording
-  return { ROUNDS, POSITIONS, resultsFor, LANGUAGES, POINTS, LEVEL, MAX_UPLOAD_MB };
+  // How many pupils: a team from 1 (Lincoln-Douglas) to 5 (World Schools), a group of students from 5 to 30
+  const SIZE = { team: { min: 1, max: 5 }, group: { min: 5, max: 30 } };
+  // Reference files: what kinds, and the largest
+  const REF_TYPES = { pdf: 'application/pdf', md: 'text/markdown', txt: 'text/plain' };
+  const MAX_REF_MB = 20;
+  // Sharing outside the team: not shared, anyone with the link, or only people signed in to this site
+  const SHARE = ['', 'public', 'users'];
+  // The motion bank. Categories and levels are short codes, and the page translates their names. Formats are the same in
+  // every language; 'any' is a motion for any format. A team or group holds at most max motions, and one import adds at most import.
+  // prettier-ignore
+  const MOTION = {
+    categories: ['economics', 'politics', 'ir', 'philosophy', 'ethics', 'social', 'science', 'education', 'gender', 'religion', 'environment', 'culture', 'law', 'sport', 'other'],
+    levels: ['novice', 'intermediate', 'open'],
+    formats: ['any', 'BP', 'WSDC', 'AP', 'LD', 'PF'],
+    max: 2000,
+    import: 500,
+  };
+  // prettier-ignore
+  return { ROUNDS, POSITIONS, resultsFor, LANGUAGES, POINTS, LEVEL, MAX_UPLOAD_MB, SIZE, REF_TYPES, MAX_REF_MB, SHARE, MOTION };
 })();
 if (typeof module !== 'undefined') module.exports = Rules;

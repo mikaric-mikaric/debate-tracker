@@ -148,6 +148,7 @@ test('email, due dates and feedback', async () => {
     await ok(client()('POST', '/confirm', { token: token(first) }));
     await no(a('POST', '/confirm', { token: token(first) }), 410);
     assert.equal((await a('GET', '/me')).user.verified, true);
+    await ok(a('POST', '/me/confirm')); // already confirmed: no email, which the count below checks
     await ok(b('POST', '/me/confirm'));
     const third = await next(5);
     await no(b('POST', '/confirm', { token: token(second) }), 410);

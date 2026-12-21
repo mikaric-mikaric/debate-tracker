@@ -7,8 +7,11 @@ const fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
 
+// Each test file has its own range of ports, as they run at the same time. This one also uses 4900 to 5899 for
+// the servers that single tests start: always inside that range, so they never meet test-directory.js at 5900.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-')),
   PORT = 3900 + (process.pid % 1000),
+  extra = n => 4900 + ((process.pid + n) % 1000),
   base = `http://127.0.0.1:${PORT}/api`;
 const env = {
   ...process.env,
@@ -76,12 +79,17 @@ test('roles and teams', async () => {
   ];
   const team = (name, coach, s1, s2) =>
     admin('POST', '/admin/teams', { name, coach: coach.me.id, speaker1: s1.me.id, speaker2: s2.me.id });
-  const ok = async p => {
+  // The optional last argument says what is being checked; a failure shows it with the server's answer
+  const why = (...a) => a.filter(Boolean).join(': ');
+  const ok = async (p, what) => {
       const r = await p;
-      assert.equal(r.status, 200, r.error);
+      assert.equal(r.status, 200, why(what, r.error));
       return r;
     },
-    no = async (p, s = 403) => assert.equal((await p).status, s);
+    no = async (p, s = 403, what) => {
+      const r = await p;
+      assert.equal(r.status, s, why(what, r.error));
+    };
 
   // Teams need one coach and two different speakers; people can be in several
   await no(team('Bad', a, b, x), 400);
@@ -298,18 +306,22 @@ test('Google sign-in', async () => {
   // A stand-in for Google's token server. claims is what Google would say about the person.
   let claims, sent;
   const http = require('node:http'),
-    port = PORT + 1001,
+    port = extra(1),
     dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-g-'));
   const google = http
     .createServer((q, r) => {
       let b = '';
       q.on('data', c => (b += c)).on('end', () => {
         sent = new URLSearchParams(b);
+        if (claims.refuse) {
+          r.statusCode = 400;
+          return r.end(JSON.stringify({ error: 'invalid_grant', error_description: 'Bad code' }));
+        }
         r.end(JSON.stringify({ id_token: 'x.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.x' }));
       });
     })
     .listen(port, '127.0.0.1');
-  const P = PORT + 1000,
+  const P = extra(0),
     root = `http://127.0.0.1:${P}`;
   const s = spawn(process.execPath, ['server.js'], {
     cwd: __dirname,
@@ -374,6 +386,8 @@ test('Google sign-in', async () => {
       { nonce: 'old' },
       { email_verified: false },
       { sub: '' },
+      { email: 'not-an-address' },
+      { refuse: true },
     ])
       assert.equal(await g.google(c), '/#google-failed', JSON.stringify(c));
     assert.equal(await g.google({}, { state: 'forged' }), '/#google-failed');
@@ -413,6 +427,23 @@ test('Google sign-in', async () => {
     assert.equal((await h('POST', '/api/google', { password: 'long-password-1' })).status, 200);
     assert.equal((await h('GET', '/api/me')).user.role, 'speaker');
     assert.equal(await browser().google({ sub: 's2' }), '/');
+    // Another Google account with the same email does not take it over, and wrong passwords are limited here too
+    const other = browser();
+    assert.equal(await other.google({ sub: 's3', email: 'p@gmail.com' }), '/#google');
+    const r = await other('POST', '/api/google', { password: 'long-password-1' });
+    assert.equal(r.status, 400);
+    assert.match(r.error, /^That email is already connected to a different Google account/);
+    await browser()('POST', '/api/signup', {
+      name: 'Q',
+      email: 'q@gmail.com',
+      password: 'long-password-1',
+      role: 'speaker',
+    });
+    const guess = browser();
+    assert.equal(await guess.google({ sub: 's4', email: 'q@gmail.com' }), '/#google');
+    for (let i = 0; i < 10; i++)
+      assert.equal((await guess('POST', '/api/google', { password: 'wrong' + i })).status, 401);
+    assert.equal((await guess('POST', '/api/google', { password: 'long-password-1' })).status, 429);
     // An admin's reset disconnects Google. The person can connect it again with the new password.
     const made = execFileSync(process.execPath, ['create-admin.js', 'root@x.org'], {
         cwd: __dirname,
@@ -465,6 +496,15 @@ test('Google sign-in', async () => {
     assert.equal(await g.google({ sub: 's1', email: 'G@gmail.com' }, {}, '/auth/google/link'), '/#google-connected');
     assert.equal((await g('GET', '/api/me')).user.google, true);
     assert.equal(await browser().google({ sub: 's1' }), '/', 'Google signs in again');
+    // Someone who is deleted while connecting Google gets nothing
+    const d = browser();
+    await d('POST', '/api/signup', { name: 'D', email: 'd@gmail.com', password: 'long-password-1', role: 'speaker' });
+    const gone = (await d('GET', '/api/me')).user.id,
+      st = new URL((await d('GET', '/auth/google/link')).to).searchParams;
+    assert.equal((await boss('DELETE', '/api/admin/users/' + gone)).status, 200);
+    claims = { ...claims, nonce: st.get('nonce'), sub: 's7', email: 'd@gmail.com' };
+    assert.equal((await d('GET', `/auth/google/callback?code=abc&state=${st.get('state')}`)).to, '/');
+    assert.ok(!(await boss('GET', '/api/admin')).users.some(u => u.email === 'd@gmail.com'));
     // Changing one's own name
     assert.equal((await g('PUT', '/api/me/name', { name: '' })).status, 400);
     assert.equal((await g('PUT', '/api/me/name', { name: 'x'.repeat(101) })).status, 400);
@@ -481,7 +521,7 @@ test('Google sign-in', async () => {
 
 test('first admin, visitor addresses, page files and create-admin', async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-f-')),
-    P = PORT + 1002,
+    P = extra(2),
     root = `http://127.0.0.1:${P}`;
   let s, said;
   const start = async more => {
@@ -589,7 +629,7 @@ test('first admin, visitor addresses, page files and create-admin', async () => 
 
 test('privacy policy and terms are public, filled in, and describe only what this site uses', async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-l-')),
-    P = PORT + 1003,
+    P = extra(3),
     root = `http://127.0.0.1:${P}`;
   const s = spawn(process.execPath, ['server.js'], {
     cwd: __dirname,
@@ -746,7 +786,7 @@ test('speeches from version 1.12 move from teams to speakers', () => {
     ],
   );
   assert.equal(n.prepare('SELECT count(*) c FROM comments').get().c, 1, 'comments are kept');
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 5, 'all numbered upgrades ran');
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 9, 'all numbered upgrades ran');
   assert.deepEqual(
     n
       .prepare('SELECT words FROM speeches ORDER BY id')
@@ -775,7 +815,7 @@ test('numbered database upgrades run once, and a newer database is refused', () 
     });
   load(); // a new, empty database gets every step
   let n = open();
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 5);
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 9);
   // A database from 1.13.3 has the tables but no step number yet, so step 1 changes nothing and step 2 adds the word counts
   n.exec(`PRAGMA user_version = 0; ALTER TABLE speeches DROP COLUMN words;
     INSERT INTO users (id, username, name, role, password) VALUES (1, 'a@x.org', 'A', 'speaker', 'x');
@@ -784,7 +824,7 @@ test('numbered database upgrades run once, and a newer database is refused', () 
   load();
   load();
   n = open();
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 5);
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 9);
   assert.ok(n.prepare("SELECT 1 FROM sqlite_master WHERE name = 'default_skills'").get());
   assert.deepEqual(
     n
@@ -803,7 +843,7 @@ test('numbered database upgrades run once, and a newer database is refused', () 
   load();
   load();
   n = open();
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 5);
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 9);
   assert.deepEqual(
     n
       .prepare('SELECT user_id, level, note FROM skill_levels ORDER BY user_id')

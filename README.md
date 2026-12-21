@@ -6,22 +6,40 @@ A website for debate teams. It needs Node.js 22.13 or newer. Speech transcriptio
 
 | | Speaker | Coach | Admin |
 |---|---|---|---|
-| See the team: coach, both speakers, skills, debates, materials | Own teams | Own teams | All teams |
-| Tick debates and materials | Own boxes | Both speakers' boxes | Anyone's |
+| See the team: coach, its speakers, skills, debates, materials | Own teams (in a group: only themselves) | Own teams and groups | All |
+| Tick debates and materials | Own boxes | Every speaker's boxes | Anyone's |
 | Set skill levels and notes | Own | No | Anyone's |
-| Read speeches | Own and current partners' | Current pupils' | Everyone's |
+| Read speeches | Own and current teammates' (not in a group) | Current pupils' | Everyone's |
 | Upload speeches, change their tournament details | Own | Current pupils' | Everyone's |
 | Write the self-study note / the coach feedback | Self-study note, own | Coach feedback, current pupils' | Both, everyone's |
 | Correct a transcript, delete a speech | Own | No | Everyone's |
+| Share a speech outside the team | Own | No | Everyone's |
+| Delete visitors' comments on a speech | Own speeches' | Current pupils' speeches' | All |
 | Comment on paragraphs of a speech | Speeches they can read | Speeches they can read | All |
 | Add, edit, delete skills, debates, materials | No | Own teams | All teams |
-| Create teams, replace speakers, delete teams | No | Own teams | All teams |
+| See reference files | Those released to them | All in own teams | All |
+| Add, schedule, delete reference files | No | Own teams | All teams |
+| Add, import, edit, delete motions in the motion bank | No | Own teams | All teams |
+| Mark motions as practised | Own (in a group, sees only their own marks) | Every speaker's | Anyone's |
+| Share debates, materials and files on a page of their own | No | Own teams | All teams (on the team coach's page) |
+| Create teams and groups, replace speakers, delete them | No | Own teams | All teams |
 | Add planned tournaments to the calendar | Own, and optionally the partner's | Current pupils' | Everyone's |
 | Change or delete a planned tournament | Own | Current pupils' | Everyone's |
 | Set the default skills for new teams | No | No | Yes |
 | Manage accounts | No | No | Yes |
 
-Each team has one coach and two speakers. A coach can have many teams, and a speaker can be in many teams. Progress and skill levels are separate in each team. An admin can also be a team's coach.
+Each team has one coach and from 1 to 5 speakers, so it fits every format from Lincoln-Douglas (one speaker) to World Schools (up to five). A coach can have many teams, and a speaker can be in many teams. Progress and skill levels are separate in each team. An admin can also be a team's coach.
+
+In a team of two, each speaker sees "You" and "Partner". In a larger team, the others are shown by name. When a speaker adds a planned tournament, **Also add it to my teammates' calendars** adds it for everyone else in the team.
+
+## Groups
+
+A group is like a team for a class: one coach and from 5 to 30 students. Whether it is a team or a group is chosen when it is created, and it stays that way.
+
+- A group has no skills. Everything else works as in a team: debates to watch, learning materials, due dates, reference files, speeches and the calendar.
+- The coach adds a debate or material once, and every student in the group gets it. In the add dialog, **Add to these teams and groups** adds the same thing to several teams and groups at once.
+- Each student sees only themselves: their own ticks, progress, speeches and planned tournaments. They see how many students the group has, but not their names. Students in a group do not read each other's speeches.
+- The coach sees one progress bar for the whole group, and each student's bar under **By student**. Each debate or material shows how many have finished it; opening it shows everyone's box.
 
 New teams start with the **default skills**, which an admin sets in the control panel and can put in order. Each team gets its own copy: its coach can change or delete those skills, and later changes to the default list do not change teams that already exist. The list is empty until an admin fills it.
 
@@ -41,6 +59,40 @@ Click your name at the top of the page to open your profile. There you can:
 
   Google Calendar reads the link by itself, usually every few hours, so changes show up there later. Anyone with the link can read these events. **Turn off the calendar link** stops it; connecting again makes a new link. An admin's **Reset password** turns it off too. The link is `/cal/<secret>.ics`; Google can only read it if the site is reachable on the internet.
 
+## References
+
+Each team and group page has a **References** tab, where the coach adds PDF, Markdown (`.md`) and text (`.txt`) files of up to 20 MB, with a title and a description. For each file, the coach chooses when pupils see it:
+
+- **At once**: leave both settings empty.
+- **From a date and time**: the file appears then, in the coach's own time zone.
+- **Only after they finish** a chosen debate or material of that team: each pupil sees the file once they have ticked it off. If they clear the tick, the file is hidden again. If that debate or material is deleted, the file stays hidden until the coach chooses again.
+- Both: from the date and time, and only for those who have finished.
+
+The coach sees every file, when it appears and how many pupils see it now; pupils see only the files released to them, never the plan. A file can go to several teams and groups at once, unless it waits for a debate or material. PDFs open in the browser; Markdown and text files are shown on the page, and every file can be downloaded. Files are kept in the database, so the backups hold them too.
+
+## Motion bank
+
+Each team and group page has a **Motions** tab: motions to practise with, kept for that team or group. Everyone in it sees them.
+
+- Each motion has its text, and optionally an info slide (up to 3000 characters) and a source, such as "WUDC 2025, Round 3". It also has a category (economics, politics, international relations and so on), a level (novice, intermediate or open) and a format (any, BP, WSDC, AP, LD or PF).
+- The coach adds a motion with **Add motion**, also to several teams and groups at once, and changes or deletes it later. **Import** takes many motions at once, one per line, with the same category, level and format for all of them: up to 500 at a time. Empty lines are skipped, and so are motions the team already has, whatever their capital letters. A team or group holds at most 2000 motions.
+- The list can be filtered by category, level and format, and searched. The newest motions are at the top. Each motion's info slide is folded under it.
+- **Random motion** picks one of the motions that the filters show, never the same one twice in a row, and shows it large with its info slide. **Prepare** on a motion shows that one. Under it is a countdown of 15 or 30 minutes, with **Start**, **Pause** and **Reset**. It keeps time by the clock, so it stays right when the page is in the background.
+- Each pupil ticks the motions they practised. The coach and admins can tick them for any pupil. In a team, everyone sees everyone's ticks; in a group, each student sees only their own, and the coach sees how many have practised each motion.
+
+## Sharing outside the team
+
+Speeches, debates, materials and reference files are seen only by the team, unless someone shares them. Each can be shared in one of two ways:
+
+- **Anyone with the link**: people without an account can open it too.
+- **Only people signed in to this site, with the link**: anyone with an account here, of any role, after signing in. Others see a page that asks them to sign in, and come back to the shared page once they have.
+
+Links have a long secret part, so only people who were given them find them. Nothing shared is listed anywhere on the site.
+
+**Speeches.** Open a speech in the **Speeches** tab and choose **Share**. Only its speaker (or an admin) can share it. A shared speech shows the speaker's name, the speech's details and the transcript, never the self-study notes, the coach's feedback or the team's comments. **Comments from visitors** lets people who read it comment: guests who are not signed in type a name, and people who are signed in comment under their own name. Their comments show under the speech for everyone who can read it, and in the team under **Comments from visitors**. The speaker, their coach and admins can delete any of them; a signed-in visitor can delete their own. One address (or one account) can add 10 comments in 15 minutes, and a speech takes 300 at most. **New link** stops the old link; choosing **Only the team** stops sharing.
+
+**Materials.** When a coach adds or edits a debate, material or reference file, **Also share it outside the team** puts it on the coach's own page of shared materials. The page's link is on the coach's profile, under **Shared materials**, once something is shared. A thing added to several teams shows once. Due dates are never shown. A shared reference file shows from its date and time, if it has one; waiting for a debate or material applies to pupils only. On the page, people who are not signed in see how many more things signing in would show. **New link** on the profile stops the old link.
+
 ## Calendar
 
 Each team page has a **Calendar** tab. Everyone in the team sees the same calendar. It shows two months side by side; the third column has the arrows, month and year to move to other months, the legend, and the list of what is on the day you click. On phones the three are stacked.
@@ -48,13 +100,32 @@ Each team page has a **Calendar** tab. Everyone in the team sees the same calend
 - **Tournaments**, by colour: recorded speeches and a Debate Directory entry (green), recorded speeches only (orange), Debate Directory only (blue), or planned (outline). A tournament from recorded speeches and one from Debate Directory are counted as the same when the speeches are dated on its first day or up to 3 days later. A tournament is shown on its first day.
 - **Planned tournaments** are added with **Add planned tournament**: a name, a first day and an optional last day (31 days at most). A speaker adds them for themselves; the box **Also add it to my partner's calendar** is ticked at first and adds the same tournament for the other speaker. Coaches and admins choose the speaker. Once a recorded or Debate Directory tournament falls within a plan's days (or within 3 days of its first day), the plan is no longer shown.
 - **Practice speeches** (no tournament) on the day they were uploaded, **due dates** of debates and materials, the days they were **completed**, and **skill level changes**. Level changes are saved from version 1.16 on; earlier ones are not known.
-- The legend's boxes hide or show each kind, and the tabs above it show both speakers or only one.
+- The legend's boxes hide or show each kind, and the tabs above it show everyone or only one speaker. A group's coach chooses a student from a list.
 
 Speeches belong to the speaker, not to a team. When a speaker moves to another team, their new partner and new coach see all their earlier speeches, and the old ones no longer do. Deleting a team keeps its speakers' speeches.
 
+## Speech timer
+
+Each team and group page has a **Timer** tab for practice rounds. Choose a format, and the timer goes through its speeches in order:
+
+| Format | Speeches | Points of information |
+|---|---|---|
+| British Parliamentary | PM, LO, DPM, DLO, MG, MO, GW, OW, 7 minutes each | From 1:00 to 6:00 |
+| World Schools | Three speakers for each side, Proposition first, 8 minutes each; then the Opposition reply and the Proposition reply, 4 minutes | From 1:00 to 7:00, none in replies |
+| Asian Parliamentary | PM, LO, DPM, DLO, GW, OW, 7 minutes each; then the Opposition reply and the Government reply, 4 minutes | From 1:00 to 6:00, none in replies |
+| Lincoln-Douglas | AC 6, CX 3, NC 7, CX 3, 1AR 4, NR 6, 2AR 3 minutes; 4 minutes of prep time for each side | None |
+| Public Forum | Constructives 4, crossfire 3, rebuttals 4, crossfire 3, summaries 3, grand crossfire 3, final focus 2 minutes, Pro first; 3 minutes of prep time for each team | None |
+| Custom | One speech of 1 to 60 minutes, with or without a protected first and last minute | Between the protected minutes |
+
+- The clock counts up, and shows the time left under it. In formats with points of information, it shows whether they are allowed or it is protected time. The last 30 seconds are in the hot colour, and the whole box changes colour once time is up.
+- Bells: one when protected time ends and one when it starts again, two at the end of the speech, and three when the 15 seconds of grace are over. **Mute bells** turns them off in this browser. The bells are made by the browser itself, with no sound files.
+- Prep time counts down for each side, with its own **Start**. Only one side prepares at a time. Two bells ring when a side has used it all.
+- Keys: Space starts and pauses, N goes to the next speech and P to the previous one. They do nothing while you type in a box.
+- The time is taken from the computer's clock, so it stays right when the tab is in the background. The timer keeps running while you look at other tabs of the same team, and stops when the page is closed or reloaded. Nothing is saved on the server.
+
 ## Accounts
 
-Anyone who can open the site can sign up with a name, email and password, as a speaker or a coach. Nobody can sign up as an admin. A coach then creates a team by entering the email addresses of two speakers who already have accounts. Speakers do not have to accept.
+Anyone who can open the site can sign up with a name, email and password, as a speaker or a coach. Nobody can sign up as an admin. A coach then creates a team or a group by entering the email addresses of its speakers, one per line. They need accounts first. Speakers do not have to accept.
 
 Without email (see below), the app cannot check that an address belongs to the person who signs up, so coaches should confirm addresses with their pupils. An admin then resets forgotten passwords in the control panel.
 
@@ -256,7 +327,7 @@ Recordings can be up to 200 MB and 30 minutes (`TRANSCRIBE_MAX_MINUTES`). They a
 
 ## Update from an older version
 
-Stop the app, make a backup, replace all files except the `data`, `backups` and `venv` folders and `.env`, and start it again. Version 1.14 adds a `lib` folder and a `public/js` folder; `public/app.js` is no longer used and can be deleted. Version 1.16 doubles existing skill levels once, for the new scale from 1 to 10. With the Linux service, versions before 1.10 have no `backups` folder: create it as shown in Run it with Node, copy the service file again, and run `sudo systemctl daemon-reload`. With Docker, run `docker compose up -d --build`. Accounts with a username from version 1.0 keep working: type the username in the Email box. An admin can change it to an email in the control panel.
+Stop the app, make a backup, replace all files except the `data`, `backups` and `venv` folders and `.env`, and start it again. Versions 1.23 and 1.24 upgrade the database by themselves the first time they start: existing teams keep their two speakers and everything else, and can then grow to five, and nothing is shared until someone shares it. They need no new folders or settings. Version 1.14 adds a `lib` folder and a `public/js` folder; `public/app.js` is no longer used and can be deleted. Version 1.16 doubles existing skill levels once, for the new scale from 1 to 10. With the Linux service, versions before 1.10 have no `backups` folder: create it as shown in Run it with Node, copy the service file again, and run `sudo systemctl daemon-reload`. With Docker, run `docker compose up -d --build`. Accounts with a username from version 1.0 keep working: type the username in the Email box. An admin can change it to an email in the control panel.
 
 ## Backup
 
@@ -293,7 +364,7 @@ Run `create-admin.js` again with the same email. It prints a new temporary passw
 
 ## Tests
 
-`npm test` checks the permissions, sign-in, email, speeches, the calendar, backups and database upgrades against a temporary database, and some small functions on their own (`test-units.js`). It needs no packages.
+`npm test` checks the permissions, sign-in, email, speeches, the calendar, backups, database upgrades, team and group sizes and reference files (`test-groups.js`), sharing and visitors' comments (`test-share.js`), the motion bank (`test-motions.js`), answers the browser may keep and the limits on uploads and request sizes (`test-security.js`), email and reminders through a stand-in mail server (`test-smtp.js`), the control panel, `create-admin.js` and how the server answers bad requests (`test-admin.js`) against a temporary database, and some small functions on their own, such as the speech timer's formats and bells (`test-units.js`). It needs no packages.
 
 The other checks use tools that `npm install` puts in `node_modules`. The app itself does not need them.
 
@@ -321,6 +392,9 @@ The app needs no packages and has no build step. The browser loads the files in 
 | `lib/records.js` | Competition records from Debate Directory |
 | `lib/admin.js` | The control panel |
 | `lib/calendar.js` | The calendar, and planned tournaments |
+| `lib/refs.js` | Reference files, and when pupils see them |
+| `lib/motions.js` | The motion bank, and the motions each pupil practised |
+| `lib/share.js` | Sharing speeches and materials outside the team, and visitors' comments |
 | `lib/feed.js` | The calendar link for Google Calendar and other calendar apps (`/cal/<secret>.ics`) |
 | `lib/access.js` | Who may see and change what |
 | `lib/sessions.js` | Sessions, limits on wrong passwords, links sent by email |
@@ -328,13 +402,20 @@ The app needs no packages and has no build step. The browser loads the files in 
 | `lib/pages.js` | The files in `public/`, and the privacy policy and terms |
 | `db.js` | The database, and its upgrades |
 | `public/js/main.js` | The page starts here: it loads the other parts and shows the right page |
-| `public/js/core.js` | Shared by all parts of the page: what it shows, the dialog, messages, talking to the server |
-| `public/js/auth.js`, `team.js`, `speeches.js`, `records.js`, `calendar.js`, `admin.js`, `profile.js` | The sign-in pages, the team page, speeches, competition records, the calendar, the control panel, the profile page |
+| `public/js/core.js` | Shared by all parts of the page: what it shows, the dialog, messages, talking to the server, dates, and adding something to several teams |
+| `public/js/auth.js`, `team.js`, `training.js`, `speeches.js`, `upload.js`, `records.js`, `calendar.js`, `refs.js`, `shared.js`, `admin.js`, `profile.js` | The sign-in pages, the team page and its row of tabs, the Training tab, speeches, the Upload speech tab, competition records, the calendar, reference files, the pages that open from a shared link, the control panel, the profile page |
+| `public/js/ticks.js`, `files.js` | The boxes speakers tick on debates, materials and motions; reference files, as the References tab and the shared page show them |
+| `public/js/markdown.js` | Markdown read into plain blocks, which `files.js` draws as text; tested without a browser |
+| `public/js/motions.js` | The Motions tab: filters, a random motion with its preparation countdown, and the list |
 | `public/js/calgrid.js` | The calendar's months and which marks go on which day; tested without a browser |
-| `public/rules.js` | Rounds, positions, results, languages, speaker points, skill levels and the largest upload. The page and the server both use it |
+| `public/js/timer.js` | The Timer tab: the clock, its buttons and keys, prep time and the bells |
+| `public/js/timing.js` | The timer's formats, when points of information are allowed and when the bells ring; tested without a browser |
+| `public/rules.js` | Rounds, positions, results, languages, speaker points, skill levels, team and group sizes, reference file types, the motion bank's categories, levels and formats, and the largest uploads. The page and the server both use it |
 | `public/lang.js` | The translations |
 | `tools/load-test.js` | The load test |
 
 Each file in `lib/` has a list of `routes`. A route is `{ method, path, access, handle, body }`: `path` is a pattern for the address, `access` is `public`, `temp`, `user` or `admin`, and `handle({ req, res, user, params, data })` gives what is sent back. `params` holds the parts of the address that the pattern matched, and `data` the JSON that the browser sent. `body` is optional: `long` allows a longer request, and `file` takes a file instead of JSON. `server.js` explains these in more detail.
+
+A `GET` answer from `/api/` carries an `ETag`, a code made from its contents, with `Cache-Control: private, no-cache`. The page asks for the team every 20 seconds, so the browser keeps its last copy and the server answers `304 Not Modified` when nothing changed. Errors, the control panel and downloads are never kept (`no-store`), and signing out empties what the browser kept.
 
 To change the database, add a step at the end of `UPGRADES` in `db.js`. Each step runs once on every database, in order. Never change an old step.

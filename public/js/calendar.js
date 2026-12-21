@@ -1,5 +1,24 @@
 // The Calendar tab: two months side by side, and a third column with the way to other months, the legend and the chosen day.
-import { state, $, api, confirmDelete, dialog, el, nice, short, toast, today, tr, word } from './core.js';
+import {
+  state,
+  $,
+  api,
+  confirmDelete,
+  deleteButton,
+  dialog,
+  editButton,
+  el,
+  isGroup,
+  kept,
+  pad,
+  nice,
+  pair,
+  short,
+  toast,
+  today,
+  tr,
+  word,
+} from './core.js';
 import { KINDS, lastDay, marks, monthCells, monthOf, shift } from './calgrid.js';
 
 let first = null,
@@ -10,19 +29,8 @@ let first = null,
   loading = 0;
 // Whether the legend is folded away. Kept in this browser, like the theme and the language.
 const FOLD = 'legend';
-const folded = () => {
-  try {
-    return localStorage.getItem(FOLD) === 'hidden';
-  } catch {
-    return false;
-  }
-};
-const fold = off => {
-  try {
-    if (off) localStorage.setItem(FOLD, 'hidden');
-    else localStorage.removeItem(FOLD);
-  } catch {}
-};
+const folded = () => kept.get(FOLD) === 'hidden';
+const fold = off => kept.set(FOLD, off ? 'hidden' : null);
 const hide = new Set();
 // Dictionary keys for the legend, translated where they are used
 const NAMES = {
@@ -63,11 +71,10 @@ const names = ids => ids.map(nameOf).filter(Boolean).join(', ');
 function goneFrom(t) {
   const me = state.me.id,
     self = state.cur.speakers.some(s => s.id === me);
-  if (!self) return tr`"${t.name}" will be deleted from the calendar of ${names(t.speakers)}.`;
+  if (t.speakers.length === 1 && t.speakers[0] === me) return tr`"${t.name}" will be deleted from your calendar.`;
+  if (!self || !pair()) return tr`"${t.name}" will be deleted from the calendar of ${names(t.speakers)}.`;
   if (t.speakers.length > 1) return tr`"${t.name}" will be deleted from both your calendars.`;
-  return t.speakers[0] === me
-    ? tr`"${t.name}" will be deleted from your calendar.`
-    : tr`"${t.name}" will be deleted from your partner's calendar.`;
+  return tr`"${t.name}" will be deleted from your partner's calendar.`;
 }
 const canPlan = () => state.cur.manage || state.cur.speakers.some(s => s.id === state.me.id);
 
@@ -172,7 +179,7 @@ function side(days) {
     'select',
     { id: 'cal-month', ariaLabel: tr`Month`, onchange: e => go(`${first.slice(0, 4)}-${e.target.value}`) },
     ...Array.from({ length: 12 }, (_, i) => {
-      const m = String(i + 1).padStart(2, '0');
+      const m = pad(i + 1);
       return el('option', {
         value: m,
         textContent: new Date(Date.UTC(2024, i, 15)).toLocaleDateString(Lang.locale(), {
@@ -189,21 +196,47 @@ function side(days) {
   );
   pickM.value = first.slice(5);
   pickY.value = String(year);
-  const speakers = el(
-    'div',
-    { className: 'tabs', role: 'group', ariaLabel: tr`Whose events` },
-    ...[['both', tr`Both speakers`], ...yourselfFirst().map(s => [s.id, short(s)])].map(([v, textContent]) =>
-      el('button', {
-        id: 'cal-who-' + v,
-        textContent,
-        ariaPressed: String(who === v),
-        onclick: () => {
-          who = v;
-          paint();
-        },
-      }),
-    ),
-  );
+  // Whose events: everyone, or one speaker. A team of up to five gets a tab each; a group's coach chooses from a list.
+  // A speaker on their own needs neither.
+  const whose = [
+    ['both', state.cur.speakers.length === 2 ? tr`Both speakers` : tr`Everyone`],
+    ...yourselfFirst().map(s => [s.id, short(s)]),
+  ];
+  const speakers =
+    state.cur.speakers.length < 2
+      ? null
+      : state.cur.speakers.length > 5
+        ? el(
+            'label',
+            { className: 'whose' },
+            tr`Whose events`,
+            el(
+              'select',
+              {
+                id: 'cal-who',
+                onchange: e => {
+                  who = e.target.value === 'both' ? 'both' : +e.target.value;
+                  paint();
+                },
+              },
+              ...whose.map(([v, textContent]) => el('option', { value: v, textContent, selected: who === v })),
+            ),
+          )
+        : el(
+            'div',
+            { className: 'tabs', role: 'group', ariaLabel: tr`Whose events` },
+            ...whose.map(([v, textContent]) =>
+              el('button', {
+                id: 'cal-who-' + v,
+                textContent,
+                ariaPressed: String(who === v),
+                onclick: () => {
+                  who = v;
+                  paint();
+                },
+              }),
+            ),
+          );
   const kinds = KINDS.filter(k => data.directory || !['both', 'directory'].includes(k)),
     off = kinds.filter(k => hide.has(k)).length,
     small = folded();
@@ -327,24 +360,17 @@ function detail(x) {
         ? el(
             'div',
             { className: 'acts' },
-            el('button', {
-              className: 'mini ed',
-              id: 'plan-e-' + t.plan,
-              textContent: tr`Edit`,
-              ariaLabel: tr`Edit ${t.name}`,
-              onclick: () => editPlan(t),
-            }),
-            el('button', {
-              className: 'mini',
-              id: 'plan-d-' + t.plan,
-              textContent: tr`Delete`,
-              ariaLabel: tr`Delete ${t.name}`,
-              onclick: () =>
-                confirmDelete(tr`Delete planned tournament?`, goneFrom(t), async () => {
+            editButton('plan-e-' + t.plan, t.name, () => editPlan(t)),
+            deleteButton('plan-d-' + t.plan, t.name, () =>
+              confirmDelete(
+                tr`Delete planned tournament?`,
+                goneFrom(t) + ' ' + tr`This cannot be undone.`,
+                async () => {
                   await api('DELETE', '/plans/' + t.plan);
                   await drawCalendar(true);
-                }),
-            }),
+                },
+              ),
+            ),
           )
         : null,
     ];
@@ -398,7 +424,11 @@ function editPlan(t) {
             ...state.cur.speakers.map(s => el('option', { value: s.id, textContent: s.name })),
           )
         : null;
-  const partner = t ? null : el('input', { type: 'checkbox', id: 'p-partner', checked: true });
+  // The same tournament for the rest of the team: not when editing, not in a group, and not for a speaker on their own
+  const partner =
+    t || isGroup() || state.cur.speakers.length < 2
+      ? null
+      : el('input', { type: 'checkbox', id: 'p-partner', checked: true });
   dialog(t ? tr`Edit planned tournament` : tr`Add planned tournament`, [], async () => {
     const v = { name: name.value, start: start.value, end: end.value };
     if (t) await api('PATCH', '/plans/' + t.plan, v);
@@ -406,7 +436,7 @@ function editPlan(t) {
       await api('POST', `/teams/${state.cur.id}/plans`, {
         ...v,
         user: pick ? Number(pick.value) : state.me.id,
-        partner: partner.checked,
+        partner: !!partner?.checked,
       });
     if (v.start && /^\d{4}-\d\d-\d\d$/.test(v.start)) {
       first = monthOf(v.start);
@@ -426,7 +456,14 @@ function editPlan(t) {
             { className: 'tick' },
             partner,
             el('span', {
-              textContent: pick ? tr`Also add it for the other speaker` : tr`Also add it to my partner's calendar`,
+              textContent:
+                state.cur.speakers.length > 2
+                  ? pick
+                    ? tr`Also add it for the other speakers`
+                    : tr`Also add it to my teammates' calendars`
+                  : pick
+                    ? tr`Also add it for the other speaker`
+                    : tr`Also add it to my partner's calendar`,
             }),
           )
         : null,

@@ -114,6 +114,19 @@ test('every text has a translation', () => {
     assert.notEqual(error('sr-Latn', k), k, k);
   }
 });
+test("the speech timer's formats, speeches and sides", async () => {
+  const { FORMATS, custom } = await import(
+    require('node:url').pathToFileURL(path.join(__dirname, 'public/js/timing.js')).href
+  );
+  for (const f of [...FORMATS, custom(5, true)]) {
+    for (const k of [f.name, ...f.speeches.map(s => s.name), ...(f.prep?.sides || [])])
+      assert.ok(Object.hasOwn(SR, k), `No translation for: ${k}`);
+    assert.ok(
+      f.speeches.every(s => !Object.hasOwn(SR, s.role)),
+      'role abbreviations are not translated',
+    );
+  }
+});
 test('Cyrillic', () => {
   assert.equal(cyrillic('Ljubav, NJEGOŠ, džep, đak, ćevap, Šuma'), 'Љубав, ЊЕГОШ, џеп, ђак, ћевап, Шума');
   assert.equal(text('sr-Cyrl', 'Sent to {0}.', ['ana@x.org']), 'Послато на ana@x.org.');

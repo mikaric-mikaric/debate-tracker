@@ -18,7 +18,6 @@ const Lang = (() => {
     'Dark theme': 'Tamna tema',
     'Light theme': 'Svetla tema',
     'Loading…': 'Učitavanje…',
-    'This page needs JavaScript.': 'Ovoj stranici je potreban [[JavaScript]].',
     'Sign in': 'Prijavi se',
     'Sign out': 'Odjavi se',
     Email: 'Imejl',
@@ -80,11 +79,6 @@ const Lang = (() => {
     'A new link is on its way to {0}. Check your spam folder too.':
       'Novi link stiže na {0}. Proveri i neželjenu poštu.',
     'Email reminders': 'Podsetnici',
-    'Email me the day before something is due': 'Pošalji mi imejl dan pre roka',
-    Yes: 'Da',
-    No: 'Ne',
-    'Reminders go to {0}.': 'Podsetnici stižu na {0}.',
-    'Reminders start once you confirm {0}.': 'Podsetnici počinju kada potvrdiš adresu {0}.',
     'Google sign-in did not work. Try again, or use your email and password.':
       'Prijava preko [[Google]] naloga nije uspela. Pokušaj ponovo ili koristi imejl i lozinku.',
     'Google sign-in was cancelled.': 'Prijava preko [[Google]] naloga je otkazana.',
@@ -100,24 +94,16 @@ const Lang = (() => {
     Teams: 'Timovi',
     'Open a team': 'Otvori tim',
     'No team yet': 'Još nema tima',
-    'Ask your two pupils to create speaker accounts. Then create a team with their email addresses.':
-      'Zamoli svoja dva učenika da naprave naloge govornika. Zatim napravi tim sa njihovim imejl adresama.',
     'Give your coach the email you signed up with: {0}. Your team shows up here once they add you.':
       'Daj treneru imejl sa kojim je napravljen nalog: {0}. Tim će se pojaviti ovde kada te trener doda.',
-    'Create team': 'Napravi tim',
     'Edit team': 'Izmeni tim',
     'Delete team': 'Obriši tim',
     'Delete team?': 'Obrisati tim?',
     'Team name': 'Ime tima',
-    "First pupil's email": 'Imejl prvog učenika',
-    "Second pupil's email": 'Imejl drugog učenika',
     'If you replace a pupil, they lose access to this team. Their progress comes back if you add them again.':
       'Ako zameniš učenika, on gubi pristup ovom timu. Njegov napredak se vraća ako ga ponovo dodaš.',
-    'Both pupils need a speaker account first.': 'Oba učenika prvo moraju da imaju nalog govornika.',
-    '"{0}" and all its skills, debates, materials, speeches and progress will be deleted. This cannot be undone.':
-      'Biće obrisan tim „{0}“ sa svim veštinama, debatama, materijalima, govorima i napretkom. Ovo ne može da se poništi.',
-    '"{0}" and all its skills, debates, materials, speeches and progress will be deleted. The people stay. This cannot be undone.':
-      'Biće obrisan tim „{0}“ sa svim veštinama, debatama, materijalima, govorima i napretkom. Nalozi ostaju. Ovo ne može da se poništi.',
+    '"{0}" and all its skills, debates, materials, motions, reference files and progress will be deleted. The speakers keep their accounts and speeches. This cannot be undone.':
+      'Biće obrisan tim „{0}“ sa svim veštinama, debatama, materijalima, tezama, literaturom i napretkom. Govornici zadržavaju naloge i govore. Ovo ne može da se poništi.',
     '(you)': '(ti)',
     You: 'Ti',
     Partner: 'Partner',
@@ -127,7 +113,6 @@ const Lang = (() => {
     Speakers: 'Govornici',
     View: 'Prikaz',
     Training: 'Trening',
-    'Speech history': 'Govori',
     'Competition record': 'Takmičenja',
 
     // Skills, debates and materials
@@ -162,7 +147,6 @@ const Lang = (() => {
     'Not watched': 'Nije odgledano',
     'Watched by {0}.': 'Odgledano: {0}.',
     'No debates yet. Your coach adds them.': 'Još nema debata. Dodaje ih trener.',
-    'No debates yet. Both speakers will see what you add.': 'Još nema debata. Oba govornika vide ono što dodaš.',
     'Learning materials': 'Materijali za učenje',
     'Filter materials': 'Filtriraj materijale',
     'Add material': 'Dodaj materijal',
@@ -174,7 +158,6 @@ const Lang = (() => {
     'Not completed': 'Nije završeno',
     'Completed by {0}.': 'Završeno: {0}.',
     'No materials yet. Your coach adds them.': 'Još nema materijala. Dodaje ih trener.',
-    'No materials yet. Both speakers will see what you add.': 'Još nema materijala. Oba govornika vide ono što dodaš.',
     All: 'Sve',
     'Left for {0}': 'Preostalo: {0}',
     'Left for you': 'Preostalo tebi',
@@ -294,18 +277,11 @@ const Lang = (() => {
 
     // Speeches and feedback
     'Upload speech': 'Dodaj govor',
-    'Edit speech': 'Izmeni govor',
     'Delete speech?': 'Obrisati govor?',
-    'Filter speeches': 'Filtriraj govore',
     'Recordings are transcribed on this server and then deleted. Your team can read the transcripts and leave feedback.':
       'Snimci se na ovom serveru pretvaraju u tekst, a zatim brišu. Tvoj tim može da čita transkripte i ostavlja komentare.',
     'Transcription is not set up on this server yet.': 'Pretvaranje govora u tekst još nije podešeno na ovom serveru.',
     'The README explains how.': 'Uputstvo je u fajlu [[README]].',
-    'No speeches here yet.': 'Ovde još nema govora.',
-    'No speeches yet. Speakers can upload a recording of a speech and get its text.':
-      'Još nema govora. Govornici mogu da dodaju snimak i dobiju njegov tekst.',
-    'No motion yet': 'Još nema teze',
-    'No position yet': 'još nema pozicije',
     'Uploading…': 'Slanje…',
     'Waiting to be transcribed…': 'Čeka na red…',
     'Transcribing… {0}%': 'Pretvaranje u tekst… {0}%',
@@ -313,10 +289,8 @@ const Lang = (() => {
     '{0} words per minute': n => '{0} ' + plural(n, 'reč', 'reči', 'reči') + ' u minutu',
     '1 comment': '1 komentar',
     '{0} comments': n => '{0} ' + plural(n, 'komentar', 'komentara', 'komentara'),
-    'Read transcript': 'Pročitaj transkript',
-    'Hide transcript': 'Sakrij transkript',
     Transcript: 'Transkript',
-    Copy: 'Kopiraj',
+    'Copy transcript': 'Kopiraj transkript',
     'Transcript copied.': 'Transkript je kopiran.',
     'Copying is blocked here. Select the text and copy it yourself.':
       'Kopiranje je ovde blokirano. Označi tekst i kopiraj ga ručno.',
@@ -336,7 +310,6 @@ const Lang = (() => {
     'No feedback yet.': 'Još nema komentara.',
     'Add feedback': 'Dodaj komentar',
     Position: 'Pozicija',
-    'Date of the speech': 'Datum govora',
     'Language spoken': 'Jezik govora',
     'Detect automatically': 'Prepoznaj automatski',
     'Choose a recording.': 'Izaberi snimak.',
@@ -345,7 +318,6 @@ const Lang = (() => {
     Upload: 'Pošalji',
     'The server refused this file because it is too large.': 'Server je odbio fajl jer je prevelik.',
     'The upload was interrupted. Try again.': 'Slanje je prekinuto. Pokušaj ponovo.',
-    'You can fill in the motion and position now or later.': 'Tezu i poziciju možeš da uneseš sada ili kasnije.',
     'Recording (audio or video, one speech)': 'Snimak (audio ili video, jedan govor)',
     'Prime Minister': 'Premijer',
     'Leader of Opposition': 'Vođa opozicije',
@@ -364,6 +336,7 @@ const Lang = (() => {
     'All tournaments': 'Svi turniri',
     'Practice / no tournament': 'Trening / bez turnira',
     'No date': 'Bez datuma',
+    '1 speech': '1 govor',
     '{0} speeches': n => '{0} ' + plural(n, 'govor', 'govora', 'govora'),
     'Back to {0}': 'Nazad: {0}',
     'Round {0}': 'Runda {0}',
@@ -401,8 +374,6 @@ const Lang = (() => {
     'Control panel': 'Kontrolna tabla',
     People: 'Ljudi',
     'Choose…': 'Izaberi…',
-    'First speaker': 'Prvi govornik',
-    'Second speaker': 'Drugi govornik',
     Done: 'Gotovo',
     'Edit person': 'Izmeni osobu',
     'Add person': 'Dodaj osobu',
@@ -412,10 +383,6 @@ const Lang = (() => {
     '(not confirmed)': '(nije potvrđeno)',
     'Email: {0}\nTemporary password: {1}\n\nGive these to {2}. The password is shown only once, and they choose their own when they sign in.':
       'Imejl: {0}\nPrivremena lozinka: {1}\n\nOve podatke daj osobi: {2}. Lozinka se prikazuje samo jednom, a pri prvoj prijavi se bira nova.',
-    'No teams yet. Each team has one coach and two speakers.':
-      'Još nema timova. Svaki tim ima jednog trenera i dva govornika.',
-    'Add a coach and two speakers below, then create a team.':
-      'Prvo ispod dodaj trenera i dva govornika, pa napravi tim.',
     'Email is on.': 'Imejl je uključen.',
     'Default skills': 'Podrazumevane veštine',
     'Add default skill': 'Dodaj podrazumevanu veštinu',
@@ -447,8 +414,6 @@ const Lang = (() => {
     'Delete person?': 'Obrisati osobu?',
     'The account of {0} and their levels, speeches, comments and completion dates will be deleted. This cannot be undone.':
       'Nalog {0} biće obrisan, zajedno sa nivoima, govorima, komentarima i datumima. Ovo ne može da se poništi.',
-    'For each speaker, type their email, or start typing a name and pick it from the list.':
-      'Za svakog govornika upiši imejl ili počni da kucaš ime i izaberi ga sa liste.',
     'Made by D. B. M.': 'Izrada: [[D. B. M.]]',
     'Version number: {0}': 'Broj verzije: {0}',
     // Profile
@@ -485,8 +450,6 @@ const Lang = (() => {
     'Turn off': 'Isključi',
     'Google Calendar': '[[Google Calendar]]',
     'Connect Google Calendar': 'Poveži [[Google Calendar]]',
-    "Your teams' due dates that are not done by both speakers, and their planned tournaments.":
-      'Rokovi tvojih timova koje oba govornika još nisu završila, i njihovi planirani turniri.',
     'Your due dates that you have not ticked off, and your planned tournaments.':
       'Tvoji rokovi koje još nisi označio/la, i tvoji planirani turniri.',
     'Google Calendar updates it by itself, usually every few hours, so changes show up there later.':
@@ -495,6 +458,7 @@ const Lang = (() => {
       'Link kalendara je napravljen. Sada ga dodaj u [[Google Calendar]].',
     'Add to Google Calendar': 'Dodaj u [[Google Calendar]]',
     'Calendar link, for other calendar apps': 'Link kalendara, za druge aplikacije za kalendar',
+    'Copy link': 'Kopiraj link',
     'Link copied.': 'Link je kopiran.',
     'Anyone with this link can see these events. Turning it off stops the link from working; remove the calendar in Google Calendar too.':
       'Ko god ima ovaj link vidi ove događaje. Isključivanje prekida link; ukloni kalendar i iz [[Google Calendar]]-a.',
@@ -567,6 +531,305 @@ const Lang = (() => {
     'Last day (optional)': 'Poslednji dan (nije obavezno)',
     'Also add it for the other speaker': 'Dodaj i drugom govorniku',
     "Also add it to my partner's calendar": 'Dodaj i u kalendar partnera',
+
+    // Teams of 1 to 5 speakers, and groups of 5 to 30 students (version 1.23)
+    'Create team or group': 'Napravi tim ili grupu',
+    'Edit group': 'Izmeni grupu',
+    'Delete group': 'Obriši grupu',
+    'Delete group?': 'Obrisati grupu?',
+    Kind: 'Vrsta',
+    'Group name': 'Ime grupe',
+    'Team: 1 to 5 speakers, with skills': 'Tim: od 1 do 5 govornika, sa veštinama',
+    'Group: 5 to 30 students, without skills': 'Grupa: od 5 do 30 učenika, bez veština',
+    "Pupils' emails, one per line": 'Imejlovi učenika, jedan po redu',
+    'Each pupil needs a speaker account first. A team has 1 to 5 speakers, for formats from Lincoln-Douglas to World Schools. A group has 5 to 30 students who all get the same debates, materials and reference files.':
+      'Svaki učenik prvo mora da ima nalog govornika. Tim ima od 1 do 5 govornika, za formate od [[Lincoln-Douglas]] do [[World Schools]]. Grupa ima od 5 do 30 učenika koji svi dobijaju iste debate, materijale i literaturu.',
+    'Ask your pupils to create speaker accounts. Then create a team (1 to 5 speakers) or a group (5 to 30 students) with their email addresses.':
+      'Zamoli učenike da naprave naloge govornika. Zatim napravi tim (od 1 do 5 govornika) ili grupu (od 5 do 30 učenika) sa njihovim imejl adresama.',
+    'Speakers, one per line': 'Govornici, jedan po redu',
+    'Find a speaker to add': 'Pronađi govornika za dodavanje',
+    "A team has 1 to 5 speakers, and a group 5 to 30 students. Type each speaker's email on its own line, or find them by name below.":
+      'Tim ima od 1 do 5 govornika, a grupa od 5 do 30 učenika. Upiši imejl svakog govornika u poseban red ili ga pronađi po imenu ispod.',
+    'No teams yet. Each team has one coach and 1 to 5 speakers; each group has one coach and 5 to 30 students.':
+      'Još nema timova. Svaki tim ima jednog trenera i od 1 do 5 govornika; svaka grupa ima jednog trenera i od 5 do 30 učenika.',
+    'Add a coach and at least one speaker below, then create a team.':
+      'Dodaj trenera i bar jednog govornika ispod, pa napravi tim.',
+    '(group)': '(grupa)',
+    '{0} (group)': '{0} (grupa)',
+    '{0} students': n => '{0} ' + plural(n, 'učenik', 'učenika', 'učenika'),
+    Students: 'Učenici',
+    Everyone: 'Svi',
+    'Also add it for the other speakers': 'Dodaj i ostalim govornicima',
+    "Also add it to my teammates' calendars": 'Dodaj i u kalendare ostalih iz tima',
+    "Your teams' due dates that not every speaker has done, and their planned tournaments.":
+      'Rokovi tvojih timova koje nisu završili svi govornici, i njihovi planirani turniri.',
+    'Done by everyone': 'Svi završili',
+    'Not done by everyone': 'Nisu svi završili',
+    'By student': 'Po učenicima',
+    'Done by {0} of {1}': 'Završilo: {0} od {1}',
+    '{0} of {1} still to do': 'Još nije završilo: {0} od {1}',
+    'Nothing finished yet.': 'Još ništa nije završeno.',
+    'Nothing finished by everyone yet.': 'Još ništa nisu završili svi.',
+    'No debates yet. Everyone here will see what you add.': 'Još nema debata. Svi ovde vide ono što dodaš.',
+    'No materials yet. Everyone here will see what you add.': 'Još nema materijala. Svi ovde vide ono što dodaš.',
+    'Add to these teams and groups': 'Dodaj ovim timovima i grupama',
+    '"{0}" and the levels and notes for it will be deleted. This cannot be undone.':
+      '„{0}“ biće obrisana, zajedno sa nivoima i beleškama za nju. Ovo se ne može poništiti.',
+    '"{0}" and its completion dates will be deleted for everyone. This cannot be undone.':
+      '„{0}“ biće obrisano, zajedno sa datumima završetka za sve. Ovo se ne može poništiti.',
+    '"{0}" and all its debates, materials, motions, reference files and progress will be deleted. The students keep their accounts and speeches. This cannot be undone.':
+      'Biće obrisana grupa „{0}“ sa svim debatama, materijalima, tezama, literaturom i napretkom. Učenici zadržavaju naloge i govore. Ovo ne može da se poništi.',
+
+    // References: files from the coach (version 1.23)
+    References: 'Literatura',
+    'Add file': 'Dodaj fajl',
+    'Edit file': 'Izmeni fajl',
+    'Delete file?': 'Obrisati fajl?',
+    '"{0}" will be deleted from this team\'s references. This cannot be undone.':
+      '„{0}“ biće obrisan iz literature ovog tima. Ovo se ne može poništiti.',
+    '"{0}" will be deleted from this group\'s references. This cannot be undone.':
+      '„{0}“ biće obrisan iz literature ove grupe. Ovo se ne može poništiti.',
+    'PDF, Markdown and text files for your pupils. You choose when each one appears: at once, from a date and time, once each pupil finishes a debate or material, or both.':
+      '[[PDF]], [[Markdown]] i tekstualni fajlovi za tvoje učenike. Ti biraš kada se svaki pojavljuje: odmah, od određenog datuma i vremena, kada učenik završi debatu ili materijal, ili oboje.',
+    'Files from your coach. New ones appear here when your coach has planned them.':
+      'Fajlovi od trenera. Novi se pojavljuju ovde kada ih trener predvidi.',
+    'No files yet. Pupils see each file only from the moment you choose.':
+      'Još nema fajlova. Učenici vide svaki fajl tek od trenutka koji izabereš.',
+    'No files yet.': 'Još nema fajlova.',
+    '{0} KB': '{0} [[KB]]',
+    '{0} MB': '{0} [[MB]]',
+    'Everyone sees it.': 'Svi ga vide.',
+    'Appears on {0}. Nobody sees it yet.': 'Pojavljuje se {0}. Još ga niko ne vidi.',
+    '{0} of {1} see it now.': 'Sada ga vidi: {0} od {1}.',
+    'From {0}, each pupil sees it once they finish {1}.': 'Od {0}, svaki učenik ga vidi kada završi {1}.',
+    'Each pupil sees it once they finish {0}.': 'Svaki učenik ga vidi kada završi {0}.',
+    'Hidden: the debate or material it waited for was deleted. Edit it to choose when it appears.':
+      'Skriveno: debata ili materijal koji je čekao je obrisan. Izmeni ga da izabereš kada se pojavljuje.',
+    Open: 'Otvori',
+    'Open {0}': 'Otvori: {0}',
+    Read: 'Čitaj',
+    'Read {0}': 'Čitaj: {0}',
+    Close: 'Zatvori',
+    'Close {0}': 'Zatvori: {0}',
+    Download: 'Preuzmi',
+    'Download {0}': 'Preuzmi: {0}',
+    'Debate: {0}': 'Debata: {0}',
+    'Material: {0}': 'Materijal: {0}',
+    'No, only the time counts': 'Ne, važi samo vreme',
+    'Choose a file to add.': 'Izaberi fajl za dodavanje.',
+    'File (PDF, Markdown or text, up to 20 MB)': 'Fajl ([[PDF]], [[Markdown]] ili tekst, do 20 [[MB]])',
+    'Title (optional)': 'Naslov (nije obavezno)',
+    'Without one, the file name is used.': 'Bez naslova se koristi ime fajla.',
+    'Description (optional)': 'Opis (nije obavezno)',
+    'When pupils see it': 'Kada ga učenici vide',
+    'From this date and time (optional)': 'Od ovog datuma i vremena (nije obavezno)',
+    'Empty: from now.': 'Prazno: od sada.',
+    'Only after they finish (optional)': 'Tek kada završe (nije obavezno)',
+    'Each pupil sees the file once they tick off this debate or material.':
+      'Svaki učenik vidi fajl kada označi ovu debatu ili materijal kao završen.',
+    Title: 'Naslov',
+    Description: 'Opis',
+    Text: 'Tekst',
+
+    // Sharing outside the team (version 1.24)
+    'Only the team': 'Samo tim',
+    'Anyone with the link': 'Svako ko ima link',
+    'Only people signed in to this site, with the link': 'Samo prijavljeni na ovom sajtu, preko linka',
+    'Also share it outside the team': 'Podeli i van tima',
+    'Shared files show on your page of shared materials from their date and time. Waiting for a debate or material is only for pupils.':
+      'Podeljeni fajlovi se pojavljuju na tvojoj stranici podeljenih materijala od svog datuma i vremena. Čekanje na debatu ili materijal važi samo za učenike.',
+    'On your shared page, for anyone with the link.': 'Na tvojoj stranici za deljenje, za svakoga ko ima link.',
+    'On your shared page, for people signed in to this site.':
+      'Na tvojoj stranici za deljenje, za prijavljene na ovom sajtu.',
+    'Shared materials': 'Podeljeni materijali',
+    'Nothing shared yet. When you share a debate, material or reference file outside the team, it shows on your own page, and its link is here.':
+      'Još ništa nije podeljeno. Kada podeliš debatu, materijal ili fajl iz literature van tima, pojavljuje se na tvojoj stranici, a njen link je ovde.',
+    'Everything you share outside your teams is on this page. Send its link to whoever should see it.':
+      'Sve što deliš van svojih timova je na ovoj stranici. Pošalji njen link onima koji treba da je vide.',
+    'Open your page': 'Otvori svoju stranicu',
+    'New link': 'Novi link',
+    'Make a new link?': 'Napraviti novi link?',
+    'The new link is ready. The old one no longer works.': 'Novi link je spreman. Stari više ne radi.',
+    'The old link stops working. Send the new one to the people who should still see your shared materials.':
+      'Stari link prestaje da radi. Pošalji novi onima koji i dalje treba da vide tvoje podeljene materijale.',
+    'The old link stops working. Send the new one to the people who should still read the speech.':
+      'Stari link prestaje da radi. Pošalji novi onima koji i dalje treba da čitaju govor.',
+    'This is shared only with people signed in to this site.': 'Ovo je podeljeno samo sa prijavljenima na ovom sajtu.',
+    'This link does not work. It may have been turned off or replaced.':
+      'Ovaj link ne radi. Možda je isključen ili zamenjen novim.',
+    'Shared speech': 'Podeljeni govor',
+    'Leave a comment': 'Ostavi komentar',
+    'Your name': 'Tvoje ime',
+    'Your name and comment are shown to everyone who can read this speech.':
+      'Tvoje ime i komentar vide svi koji mogu da čitaju ovaj govor.',
+    'Your comment is added.': 'Komentar je dodat.',
+    'Shared with people signed in to this site.': 'Podeljeno sa prijavljenima na ovom sajtu.',
+    'Shared with anyone who has the link.': 'Podeljeno sa svima koji imaju link.',
+    'You can also open it in your team.': 'Možeš ga otvoriti i u svom timu.',
+    'Comments from visitors': 'Komentari posetilaca',
+    'No comments yet.': 'Još nema komentara.',
+    'Comments are turned off.': 'Komentari su isključeni.',
+    'No comments from visitors yet.': 'Još nema komentara posetilaca.',
+    guest: 'gost',
+    'Shared by {0}': 'Deli: {0}',
+    'Debates, materials and files that this coach shares.': 'Debate, materijali i fajlovi koje ovaj trener deli.',
+    'Signing in shows {0} more.': 'Kada se prijaviš, videćeš još {0}.',
+    'No debates shared.': 'Nema podeljenih debata.',
+    'No materials shared.': 'Nema podeljenih materijala.',
+    Files: 'Fajlovi',
+    'No files shared.': 'Nema podeljenih fajlova.',
+    'Not shared. Only the team and coaches read it.': 'Nije podeljeno. Čitaju ga samo tim i treneri.',
+    'Shared: anyone with the link can read the details and the transcript.':
+      'Podeljeno: svako ko ima link može da čita podatke i transkript.',
+    'Shared: people signed in to this site who have the link can read the details and the transcript.':
+      'Podeljeno: prijavljeni na ovom sajtu koji imaju link mogu da čitaju podatke i transkript.',
+    'Visitors can comment.': 'Posetioci mogu da komentarišu.',
+    'Visitors cannot comment.': 'Posetioci ne mogu da komentarišu.',
+    'Change sharing': 'Promeni deljenje',
+    Share: 'Podeli',
+    'Share this speech': 'Podeli ovaj govor',
+    'Who can read it': 'Ko može da ga čita',
+    Off: 'Isključeno',
+    'On: visitors can comment, also without an account': 'Uključeno: posetioci mogu da komentarišu, i bez naloga',
+    "A shared speech shows its details and the transcript, never the notes or your team's comments. Only people with the link find it.":
+      'Podeljeni govor prikazuje podatke i transkript, nikad beleške ni komentare tvog tima. Pronalaze ga samo oni koji imaju link.',
+
+    // Speech timer (version 1.25). Role abbreviations (PM, LO, AC, CX…) stay the same in every language.
+    Timer: 'Tajmer',
+    'Speech timer': 'Tajmer za govore',
+    Format: 'Format',
+    'British Parliamentary': 'Britanski parlamentarni format',
+    'World Schools': 'Format svetskih škola',
+    'Asian Parliamentary': 'Azijski parlamentarni format',
+    'Lincoln-Douglas': 'Linkoln-Daglas',
+    'Public Forum': 'Javni forum',
+    Custom: 'Po izboru',
+    Minutes: 'Broj minuta',
+    'Protected time in the first and last minute': 'Zaštićeno vreme u prvom i poslednjem minutu',
+    'Mute bells': 'Utišaj zvona',
+    'This browser cannot play the bells.': 'Ovaj pregledač ne može da pusti zvona.',
+    'Speeches in this format': 'Govori u ovom formatu',
+    'Speech {0} of {1}': 'Govor {0} od {1}',
+    '{0} left': 'Ostalo: {0}',
+    '{0} over': 'Prekoračeno: {0}',
+    'POIs allowed': 'Pitanja ([[POI]]) dozvoljena',
+    'Protected time': 'Zaštićeno vreme',
+    'No POIs in this speech': 'U ovom govoru nema pitanja ([[POI]])',
+    'Grace period': 'Dodatno vreme',
+    'Time is up': 'Vreme je isteklo',
+    Start: 'Pokreni',
+    Pause: 'Pauziraj',
+    Reset: 'Vrati na početak',
+    'Previous speech': 'Prethodni govor',
+    'Next speech': 'Sledeći govor',
+    'Prep time': 'Vreme za pripremu',
+    'Start prep time: {0}': 'Pokreni vreme za pripremu: {0}',
+    'Pause prep time: {0}': 'Pauziraj vreme za pripremu: {0}',
+    'Reset prep time': 'Vrati vreme za pripremu',
+    'One bell when protected time ends and when it starts again, two bells at the end of the speech, three bells when the 15 seconds of grace are over.':
+      'Jedno zvono kada se zaštićeno vreme završi i kada ponovo počne, dva zvona na kraju govora, tri zvona kada isteknu i dodatnih 15 sekundi.',
+    'Two bells at the end of the speech, three bells when the 15 seconds of grace are over.':
+      'Dva zvona na kraju govora, tri zvona kada isteknu i dodatnih 15 sekundi.',
+    'Keys: Space starts and pauses, N goes to the next speech, P to the previous one.':
+      'Tasteri: razmaknica pokreće i pauzira, N vodi na sledeći govor, P na prethodni.',
+    'First Proposition speaker': 'Prvi govornik propozicije',
+    'First Opposition speaker': 'Prvi govornik opozicije',
+    'Second Proposition speaker': 'Drugi govornik propozicije',
+    'Second Opposition speaker': 'Drugi govornik opozicije',
+    'Third Proposition speaker': 'Treći govornik propozicije',
+    'Third Opposition speaker': 'Treći govornik opozicije',
+    'Opposition reply': 'Replika opozicije',
+    'Proposition reply': 'Replika propozicije',
+    'Government reply': 'Replika vlade',
+    Affirmative: 'Afirmacija',
+    Negative: 'Negacija',
+    'Affirmative constructive': 'Konstruktivni govor afirmacije',
+    'Cross-examination': 'Unakrsno ispitivanje',
+    'Negative constructive': 'Konstruktivni govor negacije',
+    'First affirmative rebuttal': 'Prvo pobijanje afirmacije',
+    'Negative rebuttal': 'Pobijanje negacije',
+    'Second affirmative rebuttal': 'Drugo pobijanje afirmacije',
+    Pro: 'Za',
+    Con: 'Protiv',
+    'Pro constructive': 'Konstruktivni govor strane za',
+    'Con constructive': 'Konstruktivni govor strane protiv',
+    Crossfire: 'Unakrsna razmena',
+    'Pro rebuttal': 'Pobijanje strane za',
+    'Con rebuttal': 'Pobijanje strane protiv',
+    'Pro summary': 'Rezime strane za',
+    'Con summary': 'Rezime strane protiv',
+    'Grand crossfire': 'Velika unakrsna razmena',
+    'Pro final focus': 'Završni fokus strane za',
+    'Con final focus': 'Završni fokus strane protiv',
+    Speech: 'Govor',
+    // (end of speech timer)
+
+    // Motion bank (version 1.26)
+    Motions: 'Teze',
+    'Add motion': 'Dodaj tezu',
+    'Edit motion': 'Izmeni tezu',
+    'Delete motion?': 'Obrisati tezu?',
+    '"{0}" and its practised marks will be deleted. This cannot be undone.':
+      'Teza „{0}“ i oznake vežbanja za nju biće obrisane. Ovo ne može da se poništi.',
+    Import: 'Uvezi',
+    'Import motions': 'Uvezi teze',
+    'Motions, one per line': 'Teze, svaka u svom redu',
+    'Paste up to {0} motions, one per line. They all get the same category, level and format. Empty lines, and motions already in the bank, are skipped.':
+      'Nalepi do {0} teza, svaku u svom redu. Sve dobijaju istu kategoriju, nivo i format. Prazni redovi i teze koje su već u bazi se preskaču.',
+    '{0} added.': 'Dodato: {0}.',
+    '{0} added, {1} skipped as already there.': 'Dodato: {0}. Preskočeno jer već postoje: {1}.',
+    'Info slide': 'Info slajd',
+    'Info slide (optional)': 'Info slajd (nije obavezno)',
+    Category: 'Kategorija',
+    Level: 'Nivo',
+    Source: 'Izvor',
+    'Source, such as a tournament and round (optional)': 'Izvor, na primer turnir i runda (nije obavezno)',
+    'All categories': 'Sve kategorije',
+    'All levels': 'Svi nivoi',
+    'All formats': 'Svi formati',
+    'Any format': 'Bilo koji format',
+    'Filter motions': 'Filtriraj teze',
+    'Search motions': 'Pretraži teze',
+    'Showing {0} of {1}': 'Prikazano: {0} od {1}',
+    'Show more': 'Prikaži još',
+    'Random motion': 'Nasumična teza',
+    'Motion to prepare': 'Teza za pripremu',
+    'Preparation time': 'Vreme za pripremu',
+    '{0} minutes': n => '{0} ' + plural(n, 'minut', 'minuta', 'minuta'),
+    Resume: 'Nastavi',
+    'Time is up.': 'Vreme je isteklo.',
+    Prepare: 'Pripremi',
+    'Prepare {0}': 'Pripremi: {0}',
+    'Marked as practised.': 'Označeno kao uvežbano.',
+    'Marked as practised for {0}.': 'Označeno kao uvežbano: {0}.',
+    'Practised {0}': 'Uvežbano {0}',
+    'Not practised': 'Nije uvežbano',
+    'Practised by {0} of {1}': 'Uvežbalo: {0} od {1}',
+    'No motions match.': 'Nijedna teza ne odgovara.',
+    'No motions yet. Add them one by one, or import a list.': 'Još nema teza. Dodaj ih jednu po jednu ili uvezi listu.',
+    'No motions yet. Your coach adds them.': 'Još nema teza. Dodaje ih tvoj trener.',
+    'Motions for practice, with their info slides. Everyone here sees them, and each pupil marks the ones they practised.':
+      'Teze za vežbanje, sa info slajdovima. Svi ovde ih vide, a svaki učenik označava one koje je uvežbao.',
+    'Motions from your coach. Pick one at random, prepare it against the clock, then mark it as practised.':
+      'Teze od tvog trenera. Izaberi jednu nasumično, pripremi je uz štopericu, pa je označi kao uvežbanu.',
+    Politics: 'Politika',
+    'International relations': 'Međunarodni odnosi',
+    Ethics: 'Etika',
+    'Social policy': 'Socijalna politika',
+    'Science and technology': 'Nauka i tehnologija',
+    Gender: 'Rodna pitanja',
+    'Culture and media': 'Kultura i mediji',
+    'Law and justice': 'Pravo i pravda',
+    Other: 'Ostalo',
+    Novice: 'Početni nivo',
+    Intermediate: 'Srednji nivo',
+    'Open level': 'Otvoreni nivo',
+
+    // (end of motion bank)
+
+    // Progress report (version 1.27)
+
+    // (end of progress report)
   };
 
   // Messages from the server. They arrive in English and are translated on the page.
@@ -594,9 +857,7 @@ const Lang = (() => {
     'The transcription stopped unexpectedly. Upload the recording again, or ask an admin to check the server log.':
       'Pretvaranje u tekst je neočekivano prekinuto. Pošalji snimak ponovo ili zamoli administratora da proveri serverski dnevnik.',
     'Choose at least one team.': 'Izaberi bar jedan tim.',
-    'Choose two different speakers.': 'Izaberi dva različita govornika.',
     'The coach must have the coach or admin role.': 'Trener mora da ima ulogu trenera ili administratora.',
-    'Both speakers must have the speaker role.': 'Oba govornika moraju da imaju ulogu govornika.',
     'This coach already has a team with that name.': 'Ovaj trener već ima tim sa tim imenom.',
     'Too many emails without an account. Try again in 15 minutes.':
       'Previše imejlova bez naloga. Pokušaj ponovo za 15 minuta.',
@@ -667,6 +928,51 @@ const Lang = (() => {
     'A tournament can last 31 days at most.': 'Turnir može da traje najviše 31 dan.',
     'There are too many planned tournaments. Delete some old ones first.':
       'Ima previše planiranih turnira. Prvo obriši neke stare.',
+    'Choose team or group.': 'Izaberi tim ili grupu.',
+    'A team has from 1 to 5 speakers.': 'Tim ima od 1 do 5 govornika.',
+    'A group has from 5 to 30 students.': 'Grupa ima od 5 do 30 učenika.',
+    'The same pupil is listed twice.': 'Isti učenik je naveden dva puta.',
+    'Every pupil must have the speaker role.': 'Svaki učenik mora da ima ulogu govornika.',
+    'Groups have no skills.': 'Grupe nemaju veštine.',
+    'This file is larger than 20 MB.': 'Fajl je veći od 20 [[MB]].',
+    'Choose a PDF, Markdown (.md) or text (.txt) file.':
+      'Izaberi [[PDF]], [[Markdown (.md)]] ili tekstualni ([[.txt]]) fajl.',
+    'The file name is too long.': 'Ime fajla je predugačko.',
+    'This file is not a PDF.': 'Ovaj fajl nije [[PDF]].',
+    'This text file could not be read. Save it as UTF-8 text and try again.':
+      'Ovaj tekstualni fajl nije mogao da se pročita. Sačuvaj ga kao [[UTF-8]] tekst i pokušaj ponovo.',
+    'Choose the file again.': 'Izaberi fajl ponovo.',
+    'A file that waits for a debate or material can be added to one team at a time.':
+      'Fajl koji čeka debatu ili materijal može se dodati samo jednom timu odjednom.',
+    'Choose a debate or material from this team.': 'Izaberi debatu ili materijal iz ovog tima.',
+    'This team has too many reference files. Delete some first.':
+      'Ovaj tim ima previše fajlova u literaturi. Prvo obriši neke.',
+    'Choose who can see it.': 'Izaberi ko može da vidi.',
+    'Sign in to see this.': 'Prijavi se da vidiš ovo.',
+    'Comments are turned off for this speech.': 'Komentari su isključeni za ovaj govor.',
+    'Too many comments. Try again in 15 minutes.': 'Previše komentara. Pokušaj ponovo za 15 minuta.',
+    'Too many files were uploaded without being added to a team. Try again tomorrow.':
+      'Previše fajlova je otpremljeno, a nisu dodati nijednom timu. Pokušaj ponovo sutra.',
+    'Wait until your other uploads have finished.': 'Sačekaj da se završe ostala otpremanja.',
+
+    // Speech timer (version 1.25)
+
+    // (end of speech timer)
+
+    // Motion bank (version 1.26)
+    'Choose a category.': 'Izaberi kategoriju.',
+    'Choose a level.': 'Izaberi nivo.',
+    'Choose a format.': 'Izaberi format.',
+    'Paste at least one motion.': 'Nalepi bar jednu tezu.',
+    'Import at most {0} motions at a time.': 'Uvezi najviše {0} teza odjednom.',
+    'A team or group can have at most {0} motions. Delete some first.':
+      'Tim ili grupa može da ima najviše {0} teza. Prvo obriši neke.',
+
+    // (end of motion bank)
+
+    // Progress report (version 1.27)
+
+    // (end of progress report)
   };
   Object.assign(SR, ERRORS);
 

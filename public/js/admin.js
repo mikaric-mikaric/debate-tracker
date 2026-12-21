@@ -1,5 +1,6 @@
 import { state, $, and, api, confirmDelete, dialog, el, toast, tr, you } from './core.js';
 import { boot, reload } from './main.js';
+import { KINDS, goneWithTeam } from './team.js';
 
 /* ---------- control panel ---------- */
 const ROLES = [
@@ -30,30 +31,44 @@ export function adminView({ users, teams: ts, skills }) {
   const coaches = users.filter(u => u.role !== 'speaker').sort((a, b) => (a.role === 'admin') - (b.role === 'admin')),
     speakers = users.filter(u => u.role === 'speaker');
   const opt = l => [['', tr`Choose…`], ...l.map(u => [u.id, `${u.name} (${u.email})`])];
-  // Speakers: typed as an email, or picked from the list as "Name (email)". A whole name that only one speaker has works too.
-  const shown = u => `${u.name} (${u.email})`,
-    pick = { suggest: speakers.map(shown) };
+  // Speakers: one per line, as an email, as "Name (email)", or as a whole name that only one speaker has.
+  // Typing a name in the box under the list and choosing it from the suggestions adds a line.
+  const shown = u => `${u.name} (${u.email})`;
   const who = v => {
     v = v.trim();
     const named = speakers.filter(u => u.name.toLowerCase() === v.toLowerCase());
     return speakers.find(u => shown(u) === v)?.email || (named.length === 1 ? named[0].email : v);
   };
-  const adminTeam = t =>
+  const adminTeam = t => {
     dialog(
-      t ? tr`Edit team` : tr`Create team`,
+      !t ? tr`Create team or group` : t.kind === 'group' ? tr`Edit group` : tr`Edit team`,
       [
-        ['name', tr`Team name`, 'text', t?.name],
+        ...(t ? [] : [['kind', tr`Kind`, KINDS(), 'team']]),
+        ['name', t?.kind === 'group' ? tr`Group name` : tr`Team name`, 'text', t?.name],
         ['coach', tr`Coach`, opt(coaches), t?.coach.id],
-        ['speaker1', tr`First speaker`, pick, t && shown(t.speakers[0])],
-        ['speaker2', tr`Second speaker`, pick, t && shown(t.speakers[1])],
+        ['speakers', tr`Speakers, one per line`, 'area', t?.speakers.map(shown).join('\n')],
+        ['find', tr`Find a speaker to add`, { suggest: speakers.map(shown) }, ''],
       ],
       async v => {
-        v = { ...v, speaker1: who(v.speaker1), speaker2: who(v.speaker2) };
-        await (t ? api('PATCH', '/admin/teams/' + t.id, v) : api('POST', '/admin/teams', v));
+        const list = v.speakers.split('\n').map(who).filter(Boolean);
+        const body = { kind: v.kind, name: v.name, coach: v.coach, speakers: list };
+        await (t ? api('PATCH', '/admin/teams/' + t.id, body) : api('POST', '/admin/teams', body));
         await reload();
       },
-      { text: tr`For each speaker, type their email, or start typing a name and pick it from the list.` },
+      {
+        text: tr`A team has 1 to 5 speakers, and a group 5 to 30 students. Type each speaker's email on its own line, or find them by name below.`,
+      },
     );
+    // A speaker chosen from the suggestions goes onto the list, and the box is emptied for the next one
+    $('f-find').addEventListener('change', e => {
+      const v = e.target.value.trim();
+      if (!speakers.some(u => shown(u) === v)) return;
+      const box = $('f-speakers'),
+        lines = box.value.split('\n').filter(l => l.trim());
+      if (!lines.includes(v)) box.value = [...lines, v].join('\n');
+      e.target.value = '';
+    });
+  };
   const showPassword = (u, pw) =>
     dialog(tr`Temporary password`, [], () => {}, {
       single: true,
@@ -75,7 +90,7 @@ export function adminView({ users, teams: ts, skills }) {
         if (r.password) showPassword(v, r.password);
       },
     );
-  const enough = coaches.length && speakers.length > 1;
+  const enough = coaches.length && speakers.length > 0;
   // Default skills. After a change the panel is drawn again, so the button that was used gets the focus back.
   const again = async (fn, focus) => {
     try {
@@ -163,7 +178,7 @@ export function adminView({ users, teams: ts, skills }) {
           el('button', {
             className: 'main',
             id: 'add-team',
-            textContent: tr`Create team`,
+            textContent: tr`Create team or group`,
             disabled: !enough,
             onclick: () => adminTeam(),
           }),
@@ -172,8 +187,8 @@ export function adminView({ users, teams: ts, skills }) {
           ? el('p', {
               className: 'empty',
               textContent: enough
-                ? tr`No teams yet. Each team has one coach and two speakers.`
-                : tr`Add a coach and two speakers below, then create a team.`,
+                ? tr`No teams yet. Each team has one coach and 1 to 5 speakers; each group has one coach and 5 to 30 students.`
+                : tr`Add a coach and at least one speaker below, then create a team.`,
             })
           : table(
               [tr`Team`, tr`Coach`, tr`Speakers`, ''],
@@ -181,16 +196,25 @@ export function adminView({ users, teams: ts, skills }) {
                 el(
                   'tr',
                   {},
-                  cell('', el('a', { href: '#team-' + t.id, textContent: t.name })),
+                  cell(
+                    '',
+                    el('a', { href: '#team-' + t.id, textContent: t.name }),
+                    t.kind === 'group' ? ' ' + tr`(group)` : null,
+                  ),
                   cell(tr`Coach`, t.coach.name),
-                  cell(tr`Speakers`, t.speakers.map(s => s.name).join(and())),
+                  cell(
+                    tr`Speakers`,
+                    t.kind === 'group'
+                      ? tr('{0} students', t.size)
+                      : t.speakers.map(s => s.name).join(t.size > 2 ? ', ' : and()),
+                  ),
                   cell(
                     '',
                     btn(tr`Edit`, t.name, () => adminTeam(t)),
                     btn(tr`Delete`, t.name, () =>
                       confirmDelete(
-                        tr`Delete team?`,
-                        tr`"${t.name}" and all its skills, debates, materials, speeches and progress will be deleted. The people stay. This cannot be undone.`,
+                        t.kind === 'group' ? tr`Delete group?` : tr`Delete team?`,
+                        goneWithTeam(t),
                         async () => {
                           await api('DELETE', '/admin/teams/' + t.id);
                           await reload();

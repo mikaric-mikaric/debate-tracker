@@ -25,7 +25,8 @@ const { EMAIL, get, run, tx, hashPassword, tempPassword } = require('./db');
     hash = await hashPassword(pw);
   if (old) {
     tx(() => {
-      run('UPDATE users SET password = ?, must_change = 1, google_sub = NULL WHERE id = ?', hash, old.id);
+      // As in the control panel's reset: Google and the calendar link go too, in case someone else controls them
+      run('UPDATE users SET password = ?, must_change = 1, google_sub = NULL, feed = NULL WHERE id = ?', hash, old.id);
       run('DELETE FROM sessions WHERE user_id = ?', old.id);
       run("DELETE FROM email_links WHERE user_id = ? AND kind = 'reset'", old.id);
     });

@@ -1,4 +1,4 @@
-import { state, $, api, dec, dialog, el, label, ms, nice, tr } from './core.js';
+import { state, $, api, dateTime, dec, dialog, el, label, ms, nice, tr } from './core.js';
 import { act, poll, route } from './main.js';
 
 /* ---------- competition record (Debate Directory) ---------- */
@@ -212,9 +212,7 @@ function recordCard(s, speaks, ratings, max) {
           },
         })
       : null;
-  const when = r.fetched
-    ? tr`Saved ${new Date(r.fetched).toLocaleString(Lang.locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}.`
-    : '';
+  const when = r.fetched ? tr`Saved ${dateTime(r.fetched)}.` : '';
   const savedWhen = () =>
     el('p', {
       className: 'soft',

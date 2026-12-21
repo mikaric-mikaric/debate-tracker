@@ -317,6 +317,104 @@ const UPGRADES = [
     addColumn('users', 'feed', 'TEXT');
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_feed ON users(feed)');
   },
+  // 6 (1.23.0): a team has from 1 to 5 speakers, and a group from 5 to 30 students (a group has no skills). Coaches add
+  // reference files (PDF, Markdown, text) that pupils see from a set time, or once they finish a debate or material.
+  () => {
+    addColumn('teams', 'kind', "TEXT NOT NULL DEFAULT 'team' CHECK (kind IN ('team','group'))");
+    if (/IN \(1,\s*2\)/.test(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'team_speakers'").get().sql))
+      db.exec(`
+    CREATE TABLE team_speakers_new (
+      team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+      slot INTEGER NOT NULL CHECK (slot BETWEEN 1 AND 30),
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      PRIMARY KEY (team_id, slot),
+      UNIQUE (team_id, user_id)
+    );
+    INSERT INTO team_speakers_new SELECT team_id, slot, user_id FROM team_speakers;
+    DROP TABLE team_speakers;
+    ALTER TABLE team_speakers_new RENAME TO team_speakers;
+    `);
+    db.exec(`
+    CREATE INDEX IF NOT EXISTS team_speakers_user ON team_speakers(user_id);
+    CREATE TABLE IF NOT EXISTS ref_files (  -- the files themselves, kept in the database so backups hold them too
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,  -- who uploaded it
+      name TEXT NOT NULL,
+      type TEXT NOT NULL CHECK (type IN ('pdf','md','txt')),
+      size INTEGER NOT NULL,
+      data BLOB NOT NULL,
+      uploaded INTEGER NOT NULL          -- when, in milliseconds
+    );
+    CREATE TABLE IF NOT EXISTS refs (     -- a file in one team's References tab, and when its pupils see it
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+      file_id INTEGER NOT NULL REFERENCES ref_files(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      at INTEGER,                        -- seen from this moment, in milliseconds; empty: no time set
+      item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,  -- seen by each pupil once they tick off this debate or material
+      after INTEGER NOT NULL DEFAULT 0,  -- 1 when it waits for an item, so it stays hidden if that item is deleted
+      created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS refs_team ON refs(team_id);
+    CREATE INDEX IF NOT EXISTS refs_file ON refs(file_id);
+  `);
+  },
+  // 7 (1.24.0): sharing outside the team. A speaker can share a speech with anyone who has its link, or only with people
+  // signed in to this site, and let visitors comment. A coach can share debates, materials and reference files the same
+  // way, on one page of their own. share is '' (not shared), 'public' or 'users' (signed-in people only).
+  () => {
+    addColumn('speeches', 'share', "TEXT NOT NULL DEFAULT ''");
+    addColumn('speeches', 'share_key', 'TEXT'); // the secret part of the speech's link
+    addColumn('speeches', 'guests', 'INTEGER NOT NULL DEFAULT 0'); // 1: visitors may comment
+    addColumn('items', 'share', "TEXT NOT NULL DEFAULT ''");
+    addColumn('refs', 'share', "TEXT NOT NULL DEFAULT ''");
+    addColumn('users', 'library', 'TEXT'); // the secret part of a coach's page of shared materials
+    db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS speeches_share ON speeches(share_key);
+    CREATE UNIQUE INDEX IF NOT EXISTS users_library ON users(library);
+    CREATE TABLE IF NOT EXISTS visitor_comments (  -- comments on a shared speech from outside its team
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      speech_id INTEGER NOT NULL REFERENCES speeches(id) ON DELETE CASCADE,
+      user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,  -- empty for a guest who is not signed in
+      name TEXT NOT NULL,
+      text TEXT NOT NULL,
+      created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS visitor_comments_speech ON visitor_comments(speech_id);
+  `);
+  },
+  // 8 (1.26.0): a motion bank in each team and group, and each pupil's marks for the motions they practised
+  () => {
+    db.exec(`
+    CREATE TABLE IF NOT EXISTS motions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+      text TEXT NOT NULL,
+      info TEXT NOT NULL DEFAULT '',          -- the info slide, if the motion has one
+      category TEXT NOT NULL DEFAULT 'other', -- codes from MOTION in public/rules.js
+      level TEXT NOT NULL DEFAULT 'open',
+      format TEXT NOT NULL DEFAULT 'any',
+      source TEXT NOT NULL DEFAULT '',        -- where it was set, such as a tournament and round
+      created INTEGER NOT NULL                -- when, in milliseconds
+    );
+    CREATE INDEX IF NOT EXISTS motions_team ON motions(team_id);
+    CREATE TABLE IF NOT EXISTS motion_practice (  -- a pupil practised this motion on this day
+      motion_id INTEGER NOT NULL REFERENCES motions(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      date TEXT NOT NULL,
+      PRIMARY KEY (motion_id, user_id)
+    );
+  `);
+  },
+  // 9 (after 1.26.0): indexes for lookups that read a whole table before: a coach's teams (their page of shared materials, the
+  // calendar), the reference files waiting for a debate or material, and the files one person uploaded
+  () =>
+    db.exec(`
+    CREATE INDEX IF NOT EXISTS teams_coach ON teams(coach_id);
+    CREATE INDEX IF NOT EXISTS refs_item ON refs(item_id);
+    CREATE INDEX IF NOT EXISTS ref_files_user ON ref_files(user_id);
+  `),
 ];
 const version = () => db.prepare('PRAGMA user_version').get().user_version;
 if (version() > UPGRADES.length)

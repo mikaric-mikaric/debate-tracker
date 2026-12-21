@@ -88,8 +88,7 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   await signIn(coach, 'coach@x.org', 'long-password-1');
   await coach.locator('#first-team').click();
   await coach.locator('#f-name').fill('Lions');
-  await coach.locator('#f-email1').fill('ana@x.org');
-  await coach.locator('#f-email2').fill('ben@x.org');
+  await coach.locator('#f-emails').fill('ana@x.org\nben@x.org'); // one per line; a team has 1 to 5
   await coach.locator('#save').click();
   // A team page opens on Upload speech, the first tab
   assert.equal(await coach.locator('.views button').first().getAttribute('id'), 'view-upload');

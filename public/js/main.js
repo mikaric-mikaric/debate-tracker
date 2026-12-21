@@ -1,11 +1,12 @@
 // The start of the page: it loads the other parts, then shows the right page.
-import { state, $, api, dialog, el, toast, tr } from './core.js';
+import { state, $, api, el, toast, tr } from './core.js';
 import { firstPassword, googleFinish, linkHash, linkPage, login } from './auth.js';
-import { draw, shell } from './team.js';
+import { draw, editTeam, shell } from './team.js';
 import { waitForRecords } from './records.js';
 import { refreshTalks } from './speeches.js';
 import { adminView } from './admin.js';
 import { googleBack, profileView } from './profile.js';
+import { sharedHash, sharedView } from './shared.js';
 
 /* ---------- routing ---------- */
 export async function boot() {
@@ -24,11 +25,21 @@ export async function boot() {
   if (failed) history.replaceState(null, '', location.pathname);
   const back = googleBack(location.hash);
   if (back) history.replaceState(null, '', '#profile');
+  // A shared speech or page of materials opens for everyone; signing in from it comes back to it, also through Google
+  try {
+    const was = sessionStorage.getItem('after-sign-in');
+    sessionStorage.removeItem('after-sign-in');
+    if (was && !sharedHash() && !failed && !back && /^#shared\//.test(was)) history.replaceState(null, '', was);
+  } catch {}
   try {
     const r = await api('GET', '/me');
     state.me = r.user;
     state.teams = r.teams;
   } catch (e) {
+    if (e.status === 401 && sharedHash()) {
+      state.me = null;
+      return sharedView(sharedHash());
+    }
     return login(e.status === 401 ? failed : e.message);
   }
   if (state.me.mustChange) return firstPassword();
@@ -59,7 +70,7 @@ document.addEventListener('lang', async () => {
   }
   if (focus?.closest('.lang')) focus.focus();
 });
-function nav() {
+export function nav() {
   state.again = null;
   $('nav').hidden = false;
   $('notice').hidden = !state.config.mail || state.me.verified || !state.me.email.includes('@');
@@ -81,8 +92,15 @@ function nav() {
 $('team').onchange = e => {
   if (e.target.value) location.hash = 'team-' + e.target.value;
 };
-addEventListener('hashchange', () => (linkHash() ? boot() : state.me && !state.me.mustChange && route()));
+addEventListener('hashchange', () =>
+  linkHash() || (sharedHash() && !state.me) ? boot() : state.me && !state.me.mustChange && route(),
+);
 export async function route() {
+  if (sharedHash()) {
+    state.cur = null;
+    nav();
+    return sharedView(sharedHash());
+  }
   const mine = ++state.seq,
     id = +(/^#team-(\d+)$/.exec(location.hash)?.[1] || 0);
   if (location.hash === '#profile') {
@@ -116,14 +134,14 @@ export async function route() {
           className: 'empty',
           textContent:
             state.me.role === 'coach'
-              ? tr`Ask your two pupils to create speaker accounts. Then create a team with their email addresses.`
+              ? tr`Ask your pupils to create speaker accounts. Then create a team (1 to 5 speakers) or a group (5 to 30 students) with their email addresses.`
               : tr`Give your coach the email you signed up with: ${state.me.email}. Your team shows up here once they add you.`,
         }),
         state.me.role === 'coach'
           ? el('button', {
               className: 'main',
               id: 'first-team',
-              textContent: tr`Create team`,
+              textContent: tr`Create team or group`,
               onclick: () => editTeam(),
             })
           : null,
@@ -141,6 +159,14 @@ export async function route() {
       await refreshTalks(d.talks.speeches);
       if (mine !== state.seq) return;
     } else d.talks = state.cur?.id === d.id ? state.cur.talks : null;
+    if (state.tab === 'references') {
+      d.refs = (await api('GET', `/teams/${t.id}/references`)).refs;
+      if (mine !== state.seq) return;
+    } else d.refs = state.cur?.id === d.id ? state.cur.refs : null;
+    if (state.tab === 'motions') {
+      d.motions = (await api('GET', `/teams/${t.id}/motions`)).motions;
+      if (mine !== state.seq) return;
+    } else d.motions = state.cur?.id === d.id ? state.cur.motions : null;
     state.cur = d;
     nav();
     if (fresh) shell();
@@ -155,28 +181,6 @@ export async function route() {
     toast(e.message);
   }
 }
-// For coaches. Admins use the control panel instead.
-export const editTeam = t =>
-  dialog(
-    t ? tr`Edit team` : tr`Create team`,
-    [
-      ['name', tr`Team name`, 'text', t?.name],
-      ['email1', tr`First pupil's email`, 'email', t?.speakers[0].email],
-      ['email2', tr`Second pupil's email`, 'email', t?.speakers[1].email],
-    ],
-    async v => {
-      const r = await (t ? api('PATCH', '/teams/' + t.id, v) : api('POST', '/teams', v));
-      state.teams = (await api('GET', '/me')).teams;
-      state.cur = null;
-      history.replaceState(null, '', '#team-' + r.id);
-      await route();
-    },
-    {
-      text: t
-        ? tr`If you replace a pupil, they lose access to this team. Their progress comes back if you add them again.`
-        : tr`Both pupils need a speaker account first.`,
-    },
-  );
 $('new-team').onclick = () => editTeam();
 export const reload = async () => {
   if (state.me?.role === 'admin' || location.hash === '#admin') {
@@ -185,16 +189,19 @@ export const reload = async () => {
   }
   await route();
 };
-// Pick up changes made by teammates
+// Pick up changes made by teammates: every 20 seconds while the page is in view, and when the window comes back into focus
+let polled = 0;
 export async function poll() {
   if (
     document.hidden ||
     !state.me ||
     state.me.mustChange ||
     $('dlg').open ||
-    ['#admin', '#profile'].includes(location.hash)
+    ['#admin', '#profile'].includes(location.hash) ||
+    sharedHash()
   )
     return;
+  polled = Date.now();
   const mine = state.seq;
   try {
     const r = await api('GET', '/me');
@@ -212,7 +219,7 @@ export async function poll() {
   } catch {}
 }
 setInterval(poll, 20000);
-addEventListener('focus', poll);
+addEventListener('focus', () => Date.now() - polled > 5000 && poll()); // not again right after a refresh
 export const act = async (fn, after) => {
   try {
     await fn();

@@ -23,3 +23,11 @@ CLAUDE.md
 
 # Test coverage report
 coverage/
+
+# More secrets and saved zips
+.env.*
+!.env.example
+*.pem
+*.key
+*.zip
+versions/

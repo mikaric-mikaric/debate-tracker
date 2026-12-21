@@ -22,15 +22,35 @@ export const el = (t, p = {}, ...k) => {
   return e;
 };
 let submit = null,
-  toastTimer;
+  toastTimer,
+  opener = null, // what had focus when the dialog opened, and the part of the page it was in
+  home = null;
+// Settings kept in this browser, like the theme. A browser that blocks storage simply does not keep them.
+export const kept = {
+  get: k => {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set: (k, v) => {
+    try {
+      if (v == null) localStorage.removeItem(k);
+      else localStorage.setItem(k, v);
+    } catch {}
+  },
+};
 
 export async function api(method, url, data) {
   let r;
   try {
+    // A file (a recording, a reference file) goes as it is; everything else as JSON
+    const file = data instanceof Blob;
     r = await fetch('/api' + url, {
       method,
-      headers: { 'Content-Type': 'application/json' },
-      body: method === 'GET' ? undefined : JSON.stringify(data || {}),
+      headers: { 'Content-Type': file ? 'application/octet-stream' : 'application/json' },
+      body: method === 'GET' ? undefined : file ? data : JSON.stringify(data || {}),
     });
   } catch {
     throw new Error(tr`Could not reach the server. Check your connection and try again.`);
@@ -57,15 +77,55 @@ export function toast(m, undo) {
   toastTimer = setTimeout(() => ($('toast').hidden = true), 8000);
 }
 
-/* ---------- dialog: fields are [name, label, type, value], type is text, url, email, date, area, password, an option list, or 'teams' ---------- */
+export async function copyText(text, said) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(said);
+  } catch {
+    toast(tr`Copying is blocked here. Select the text and copy it yourself.`);
+  }
+}
+
+/* ---------- adding the same thing to several teams ---------- */
+// The teams (and, except for skills, groups) that the reader runs
+const runs = skills => state.teams.filter(t => t.manage && !(skills && t.kind === 'group'));
+// Ticked boxes, one for each of them; the open team is ticked at first
+export const teamBoxes = (skills, id) =>
+  runs(skills).length < 2
+    ? null
+    : el(
+        'fieldset',
+        { id },
+        el('legend', {
+          textContent:
+            skills || !runs().some(t => t.kind === 'group')
+              ? tr`Add to these teams`
+              : tr`Add to these teams and groups`,
+        }),
+        ...runs(skills).map(x => {
+          const c = el('input', { type: 'checkbox', value: x.id, checked: x.id === state.cur?.id });
+          c.dataset.team = '';
+          return el('label', {}, c, x.kind === 'group' ? tr`${x.name} (group)` : x.name);
+        }),
+      );
+export const ticked = box => [...box.querySelectorAll('[data-team]:checked')].map(c => +c.value);
+// A dialog field for them, when the reader runs more than one
+export const teamField = skills => (runs(skills).length > 1 ? [['teams', '', skills ? 'only-teams' : 'teams']] : []);
+export const withTeams = v => ({ ...v, teams: v.teams || [state.cur.id] });
+
+/* ---------- dialog: fields are [name, label, type, value], type is text, url, email, date, area, password, an option list,
+'teams' (the teams and groups the reader runs) or 'only-teams' (without groups, for skills) ---------- */
+const picksTeams = t => t === 'teams' || t === 'only-teams';
 export function dialog(title, fields, fn, o = {}) {
   submit = async () => {
     const v = {};
-    for (const [n, , t] of fields)
-      v[n] =
-        t === 'teams' ? [...$('fields').querySelectorAll('[data-team]:checked')].map(c => +c.value) : $('f-' + n).value;
+    for (const [n, , t] of fields) v[n] = picksTeams(t) ? ticked($('fields')) : $('f-' + n).value;
     await fn(v);
   };
+  if (!$('dlg').open) {
+    opener = document.activeElement === document.body ? null : document.activeElement;
+    home = opener?.closest('section, main, header'); // found now, while the opener is still in the page
+  }
   $('dt').textContent = title;
   $('dtext').textContent = o.text || '';
   $('dtext').hidden = !o.text;
@@ -74,19 +134,7 @@ export function dialog(title, fields, fn, o = {}) {
   $('cancel').hidden = !!o.single;
   $('fields').replaceChildren(
     ...fields.map(([n, label, t, value]) => {
-      if (t === 'teams')
-        return el(
-          'fieldset',
-          {},
-          el('legend', { textContent: label }),
-          ...state.teams
-            .filter(x => x.manage)
-            .map(x => {
-              const c = el('input', { type: 'checkbox', value: x.id, checked: x.id === value });
-              c.dataset.team = '';
-              return el('label', {}, c, x.name);
-            }),
-        );
+      if (picksTeams(t)) return teamBoxes(t === 'only-teams', 'f-' + n);
       if (t?.suggest) {
         // type freely, or pick from a list that also matches what is typed
         const i = el('input', { type: 'text', id: 'f-' + n, autocomplete: 'off', spellcheck: false }),
@@ -98,7 +146,7 @@ export function dialog(title, fields, fn, o = {}) {
       const i = Array.isArray(t)
         ? el('select', {}, ...t.map(([value, textContent]) => el('option', { value, textContent })))
         : t === 'area'
-          ? el('textarea', { rows: 3 })
+          ? el('textarea', { rows: /^(emails|speakers)$/.test(n) ? 6 : 3 }) // lists of pupils get more room
           : el('input', {
               type: t === 'password' || t === 'date' ? t : 'text',
               inputMode: t === 'url' || t === 'email' ? t : 'text',
@@ -132,25 +180,62 @@ $('dlg').addEventListener('close', () => {
   submit = null;
   $('fields').replaceChildren();
   $('dtext').textContent = '';
+  const o = opener,
+    part = home;
+  opener = home = null;
+  // The browser gives focus back to what opened the dialog. When that was drawn again or deleted meanwhile,
+  // focus goes to the same button drawn again, else to the first button where it was, else to the page's heading.
+  setTimeout(() => {
+    const a = document.activeElement;
+    if (a && a !== document.body && a.isConnected && !$('dlg').contains(a)) return;
+    const to =
+      (o?.isConnected && o) ||
+      (o?.id && $(o.id)) ||
+      (part?.isConnected && part.querySelector('button:not([disabled]), a[href], input, select, textarea'));
+    if (to) return to.focus();
+    const h = $('view').querySelector('h1, h2');
+    if (h) {
+      h.tabIndex = -1;
+      h.focus();
+    }
+  });
 });
 export const confirmDelete = (title, text, fn) => dialog(title, [], fn, { text, button: tr`Delete` });
+// Edit and Delete beside one thing in a list. What they act on is in their names, for screen readers: "Edit: THW ban zoos".
+export const editButton = (id, what, onclick, ariaLabel = tr`Edit ${what}`) =>
+  el('button', { className: 'mini ed', id, textContent: tr`Edit`, ariaLabel, onclick });
+export const deleteButton = (id, what, onclick, ariaLabel = tr`Delete ${what}`) =>
+  el('button', { className: 'mini', id, textContent: tr`Delete`, ariaLabel, onclick });
 
-/* ---------- team page ---------- */
+/* ---------- dates ---------- */
+const DAY = { day: 'numeric', month: 'short', year: 'numeric' };
+export const pad = n => String(n).padStart(2, '0');
+// "21 Dec 2026", from a day (2026-12-21) or a moment (milliseconds)
 export const nice = v => {
   const [y, m, d] = v.split('-');
-  return new Date(y, m - 1, d).toLocaleDateString(Lang.locale(), { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(Lang.locale(), DAY);
 };
+export const dayOf = ms => new Date(ms).toLocaleDateString(Lang.locale(), DAY);
+// "21 Dec 2026, 18:30"
+export const dateTime = ms =>
+  new Date(ms).toLocaleString(Lang.locale(), { ...DAY, hour: '2-digit', minute: '2-digit' });
 export const today = () => {
   const d = new Date();
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+  return [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-');
 };
+
+/* ---------- people on a team page ---------- */
 export const you = p => p.name + (p.id === state.me.id ? ' ' + tr`(you)` : '');
-// On a team page, its two speakers see "You" and "Partner" in place of their names (the user's choice).
-// A coach or admin sees names. Speakers who have left the team keep their names.
+// On a team page, its speakers see "You" in place of their own name. In a team of two, the other one is "Partner" (the user's choice);
+// in a larger team, the others keep their names. A coach or admin sees names. Speakers who have left the team keep their names.
 const mates = () => state.cur?.speakers || [];
-const speaking = p => mates().some(s => s.id === state.me.id) && mates().some(s => s.id === p.id);
+const inside = () => mates().some(s => s.id === state.me.id);
+export const pair = () => mates().length === 2 && inside(); // the reader is one of a team's two speakers
+const speaking = p => inside() && mates().some(s => s.id === p.id) && (p.id === state.me.id || pair());
 export const label = p => (speaking(p) ? (p.id === state.me.id ? tr`You` : tr`Partner`) : you(p));
-// A first name, or the whole name when both speakers share the first name
+// A group's students; everyone else is in a team
+export const isGroup = () => state.cur?.kind === 'group';
+// A first name, or the whole name when two speakers share the first name
 export const firstName = p => {
   const f = n => n.trim().split(/\s+/)[0];
   return mates().filter(s => f(s.name) === f(p.name)).length > 1 ? p.name : f(p.name);

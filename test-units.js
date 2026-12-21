@@ -1,5 +1,6 @@
 'use strict';
-// Small functions on their own, without a server: the calendar's months and marks, and how tournaments are matched.
+// Small functions on their own, without a server: the calendar's months and marks, how tournaments are matched,
+// the speech timer's formats and bells, and how Markdown reference files are read.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'),
@@ -13,6 +14,8 @@ process.env.DIRECTORY = 'off'; // lib/calendar.js opens a database when it loads
 const { merge, addDays, daysBetween, dayOf } = require('./lib/calendar');
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const grid = () => import(pathToFileURL(path.join(__dirname, 'public/js/calgrid.js')).href);
+const timing = () => import(pathToFileURL(path.join(__dirname, 'public/js/timing.js')).href);
+const md = () => import(pathToFileURL(path.join(__dirname, 'public/js/markdown.js')).href);
 
 test('months: shifting, last days, and weeks that start on Monday', async () => {
   const { shift, lastDay, monthCells, daysFrom, monthOf } = await grid();
@@ -152,4 +155,162 @@ test('tournaments: recorded speeches meet Debate Directory, plans give way', () 
     ['planned', 'Plan 3', '2026-06-01'],
   ]);
   assert.equal(t[1].plan, 4);
+});
+
+test('speech timer: formats, their speeches and prep time', async () => {
+  const { FORMATS, formatById } = await timing();
+  const f = id => formatById(id),
+    roles = id => f(id).speeches.map(s => s.role),
+    minutes = id => f(id).speeches.map(s => s.length / 60);
+  assert.deepEqual(roles('bp'), ['PM', 'LO', 'DPM', 'DLO', 'MG', 'MO', 'GW', 'OW']);
+  assert.ok(f('bp').speeches.every(s => s.length === 420 && s.poi[0] === 60 && s.poi[1] === 360));
+  assert.deepEqual(
+    roles('ws'),
+    ['P1', 'O1', 'P2', 'O2', 'P3', 'O3', 'OR', 'PR'],
+    'sides alternate, Opposition replies first',
+  );
+  assert.deepEqual(minutes('ws'), [8, 8, 8, 8, 8, 8, 4, 4]);
+  assert.deepEqual(f('ws').speeches[0].poi, [60, 420]);
+  assert.equal(f('ws').speeches[6].poi, null, 'no points of information in a reply');
+  assert.deepEqual(roles('ap'), ['PM', 'LO', 'DPM', 'DLO', 'GW', 'OW', 'OR', 'GR']);
+  assert.deepEqual(minutes('ap'), [7, 7, 7, 7, 7, 7, 4, 4]);
+  assert.deepEqual(roles('ld'), ['AC', 'CX', 'NC', 'CX', '1AR', 'NR', '2AR']);
+  assert.deepEqual(minutes('ld'), [6, 3, 7, 3, 4, 6, 3]);
+  assert.deepEqual(f('ld').prep, { length: 240, sides: ['Affirmative', 'Negative'] });
+  assert.deepEqual(roles('pf'), ['PC', 'CC', 'CF', 'PR', 'CR', 'CF', 'PS', 'CS', 'GCF', 'PFF', 'CFF']);
+  assert.deepEqual(minutes('pf'), [4, 4, 3, 4, 4, 3, 3, 3, 3, 2, 2]);
+  assert.equal(f('pf').prep.length, 180);
+  assert.ok(
+    ['ld', 'pf'].every(id => f(id).speeches.every(s => !s.poi)),
+    'no points of information in LD and PF',
+  );
+  assert.equal(formatById('nonsense').id, 'bp', 'an unknown format falls back to the first');
+  assert.deepEqual(
+    FORMATS.map(x => x.id),
+    ['bp', 'ws', 'ap', 'ld', 'pf'],
+  );
+});
+
+test('speech timer: a custom speech', async () => {
+  const { custom, formatById } = await timing();
+  assert.deepEqual(custom(5, true).speeches[0], { role: '', name: 'Speech', length: 300, poi: [60, 240] });
+  assert.equal(custom(5, false).speeches[0].poi, null);
+  assert.equal(custom(5, false).pois, false);
+  assert.equal(custom(2, true).speeches[0].poi, null, 'two minutes leave no time between the protected minutes');
+  assert.deepEqual(custom(3, true).speeches[0].poi, [60, 120]);
+  assert.equal(custom(0, false).speeches[0].length, 60, 'at least one minute');
+  assert.equal(custom(99, false).speeches[0].length, 3600, 'at most an hour');
+  assert.equal(custom('abc', false).speeches[0].length, 60);
+  assert.equal(custom('7.4', false).speeches[0].length, 420);
+  assert.equal(formatById('custom', 10, true).speeches[0].length, 600);
+});
+
+test('speech timer: bells', async () => {
+  const { bells, bellsAfter, custom, formatById } = await timing();
+  const pm = formatById('bp').speeches[0],
+    reply = formatById('ws').speeches[7];
+  assert.deepEqual(bells(pm), [
+    { at: 60, count: 1 },
+    { at: 360, count: 1 },
+    { at: 420, count: 2 },
+    { at: 435, count: 3 },
+  ]);
+  assert.deepEqual(bells(reply), [
+    { at: 240, count: 2 },
+    { at: 255, count: 3 },
+  ]);
+  assert.deepEqual(bells(custom(1, false).speeches[0]), [
+    { at: 60, count: 2 },
+    { at: 75, count: 3 },
+  ]);
+  assert.deepEqual(
+    bellsAfter(pm, 60).map(b => b.at),
+    [360, 420, 435],
+    'a bell that has just rung is not rung again',
+  );
+  assert.deepEqual(
+    bellsAfter(pm, 59.9).map(b => b.at),
+    [60, 360, 420, 435],
+  );
+  assert.deepEqual(bellsAfter(pm, 435), []);
+});
+
+test('speech timer: protected time, points of information, grace and the last 30 seconds', async () => {
+  const { phase, formatById } = await timing();
+  const pm = formatById('bp').speeches[0],
+    ac = formatById('ld').speeches[0],
+    at = (s, t) => phase(s, t).phase;
+  assert.deepEqual(
+    [0, 59.9, 60, 200, 359.9, 360, 419.9, 420, 434.9, 435, 900].map(t => at(pm, t)),
+    ['protected', 'protected', 'open', 'open', 'open', 'protected', 'protected', 'grace', 'grace', 'over', 'over'],
+  );
+  assert.deepEqual(
+    [0, 359, 360, 374, 375].map(t => at(ac, t)),
+    ['speaking', 'speaking', 'grace', 'grace', 'over'],
+  );
+  assert.equal(phase(pm, 389).last, false);
+  assert.equal(phase(pm, 390).last, true, 'the last 30 seconds');
+  assert.equal(phase(pm, 419.5).last, true);
+  assert.equal(phase(pm, 420).last, false, 'after time is not the last 30 seconds');
+  assert.equal(phase(pm, 100).left, 320);
+  assert.equal(phase(pm, 430).left, -10);
+});
+
+test('speech timer: m:ss', async () => {
+  const { clock, remaining } = await timing();
+  assert.equal(clock(0), '0:00');
+  assert.equal(clock(59.99), '0:59');
+  assert.equal(clock(60), '1:00');
+  assert.equal(clock(425.7), '7:05');
+  assert.equal(clock(3600), '60:00');
+  assert.equal(clock(-3), '0:00');
+  assert.equal(clock(1 - 1e-12), '0:01', 'a rounding error just short of a second still counts it');
+  assert.equal(remaining(420), '7:00');
+  assert.equal(remaining(419.2), '7:00', 'the time left counts down whole seconds');
+  assert.equal(remaining(0.4), '0:01');
+  assert.equal(remaining(0), '0:00');
+  assert.equal(remaining(-5), '0:00');
+});
+
+test('markdown: bold, italic, code and web links inside a line', async () => {
+  const { inline } = await md();
+  assert.deepEqual(inline('plain words'), ['plain words']);
+  assert.deepEqual(inline('a **b** c'), ['a ', { t: 'strong', text: 'b' }, ' c']);
+  assert.deepEqual(inline('*one* and _two_'), [{ t: 'em', text: 'one' }, ' and ', { t: 'em', text: 'two' }]);
+  assert.deepEqual(inline('run `npm test`'), ['run ', { t: 'code', text: 'npm test' }]);
+  assert.deepEqual(inline('see [the site](https://example.com/a)'), [
+    'see ',
+    { t: 'a', href: 'https://example.com/a', text: 'the site' },
+  ]);
+  assert.deepEqual(inline('[x](javascript:alert(1))'), ['[x](javascript:alert(1))'], 'only web links become links');
+  assert.deepEqual(inline('snake_case_name and 2*3*4'), ['snake_case_name and 2*3*4'], 'inside words nothing changes');
+  assert.deepEqual(inline('<b>tag</b>'), ['<b>tag</b>'], 'HTML stays text');
+  assert.deepEqual(inline(''), ['']);
+});
+
+test('markdown: headings, paragraphs, lists, quotes, code and rules', async () => {
+  const { parse } = await md();
+  const t = s => [s];
+  assert.deepEqual(parse('\uFEFF# Title #\n\nOne\nline\n\n###### Six'), [
+    { t: 'h', level: 1, text: t('Title') },
+    { t: 'p', text: t('One line') },
+    { t: 'h', level: 6, text: t('Six') },
+  ]);
+  assert.deepEqual(parse('- a\n* b\n  goes on\n1. one\n2) two\nafter'), [
+    { t: 'ul', items: [t('a'), ['b', ' ', 'goes on']] },
+    { t: 'ol', items: [t('one'), t('two')] },
+    { t: 'p', text: t('after') },
+  ]);
+  assert.deepEqual(parse('> first\n> same\n>\n> second\n\nout'), [
+    { t: 'quote', paras: [t('first same'), t('second')] },
+    { t: 'p', text: t('out') },
+  ]);
+  assert.deepEqual(parse('```\n# not a heading\n  kept\n```\n---\n***'), [
+    { t: 'pre', text: '# not a heading\n  kept' },
+    { t: 'hr' },
+    { t: 'hr' },
+  ]);
+  assert.deepEqual(parse('~~~\nnever closed'), [{ t: 'pre', text: 'never closed' }], 'a code block runs to the end');
+  assert.deepEqual(parse('#no space\r\nnext'), [{ t: 'p', text: t('#no space next') }]);
+  assert.deepEqual(parse(''), []);
 });
