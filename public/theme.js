@@ -5,7 +5,8 @@
 const root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)'), KEY = 'theme';
 const device = () => dark.matches ? 'dark' : 'light', now = () => root.dataset.theme || device();
 const saved = () => { try { const t = localStorage.getItem(KEY); return t === 'light' || t === 'dark' ? t : null; } catch { return null; } };
-const label = () => { for (const b of document.querySelectorAll('.theme')) b.textContent = Lang.t(now() === 'dark' ? 'Light theme' : 'Dark theme'); };
+// The button is an icon of the theme it switches to: a sun in the dark theme, a moon in the light one. Its name is read out and shown on hover.
+const label = () => { for (const b of document.querySelectorAll('.theme')) { const to = now() === 'dark' ? 'light' : 'dark', name = Lang.t(to === 'light' ? 'Light theme' : 'Dark theme'); b.dataset.to = to; b.ariaLabel = name; b.title = name; } };
 function use(t) { if (t) root.dataset.theme = t; else delete root.dataset.theme; label(); }
 use(saved());
 document.addEventListener('DOMContentLoaded', label); document.addEventListener('lang', label);

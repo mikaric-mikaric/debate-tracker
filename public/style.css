@@ -43,11 +43,11 @@ header h1{animation:rise .7s var(--out) backwards}header .who{margin-top:22px;di
 @media(hover:hover){.views [aria-pressed=false]:hover{background-size:100% 6px}}
 
 #bench{background:var(--black);color:#fff;box-shadow:0 0 0 100vmax var(--black);clip-path:inset(0 -100vmax);padding:clamp(28px,4vw,52px) 0 clamp(44px,6vw,76px)}
-#bench,#lists,#record,#speeches,#upload,.panel{animation:settle .5s var(--out) backwards}#lists{animation-delay:.07s}
+#bench,#lists,#record,#speeches,#upload,#calendar,.panel{animation:settle .5s var(--out) backwards}#lists{animation-delay:.07s}
 #heads,#skills li{display:grid;grid-template-columns:minmax(0,1.1fr) repeat(2,minmax(0,1fr));gap:16px clamp(28px,4vw,56px)}
 #heads{padding-bottom:22px;align-items:end}#heads h3:first-child{font-size:clamp(27px,3.4vw,36px)}#skills li{padding:28px 0 22px;border-top:1px solid #8a8a8a}#skills li.none{display:block}
 #skills b{display:block;font-size:21px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}#skills .lv p{color:#d6d6d6;font-size:16px}#skills .lv .name{display:none;color:#fff;font-weight:700}
-.seg{display:flex;align-items:center;max-width:356px}.seg>button,.seg>i{flex:1;min-width:0;min-height:48px;height:48px;padding:0 2px;display:flex;align-items:center}.seg>*::before{content:"";flex:1;height:22px;background:#3d3d3d;transform-origin:left;transition:height .18s var(--out)}.seg>.on::before{background:var(--hot)}
+.seg{display:flex;align-items:center;max-width:440px}.seg>button,.seg>i{flex:1;min-width:0;min-height:48px;height:48px;padding:0 2px;display:flex;align-items:center}.seg>*::before{content:"";flex:1;height:22px;background:#3d3d3d;transform-origin:left;transition:height .18s var(--out)}.seg>.on::before{background:var(--hot)}
 @media(hover:hover){.seg>button:hover::before{height:34px}}.seg>span{flex:none;width:104px;white-space:nowrap;padding-left:14px;font-size:16px;font-weight:650}.seg>span::before{content:none}
 #bench .main{background-color:#fff;color:#0a0a0a;margin-top:18px}
 
@@ -82,7 +82,7 @@ footer{display:grid;justify-items:center;gap:18px;padding:clamp(48px,6vw,72px) 2
 
 /* Sign-in: the four teams of a British Parliamentary room */
 #login{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:url(grain.webp) 0 0/256px,url(ink.webp) 0 0/1100px,url(room.svg) center/cover var(--hot);background-blend-mode:multiply,multiply,normal;padding:40px 20px}#login form{width:min(480px,100%);background:var(--bg);border:3px solid #0a0a0a;padding:clamp(28px,6vw,48px);animation:settle .5s var(--out) backwards}#login h1{font-size:clamp(34px,8vw,46px);margin-bottom:28px}#login .main{width:100%;margin-top:32px;min-height:54px}#login .alt{width:100%;margin-top:14px;text-decoration:underline;text-underline-offset:5px}#login .google{display:block;margin-top:14px;padding:12px;min-height:54px;border:2px solid var(--ink);text-align:center;font-weight:650;text-decoration:none}#login .google:hover{background:var(--ink);color:var(--bg)}#login p{color:var(--soft)}
-#login-tools{display:none;position:relative;z-index:1;align-self:flex-end;height:48px;margin:16px 16px -64px;gap:12px}body:has(#login) #login-tools{display:flex}#login-tools .theme{background:#0a0a0a;color:#fff;border:2px solid #fff;padding:8px 18px}#login-tools .theme:hover{background:#fff;color:#0a0a0a;border-color:#0a0a0a}
+#login-tools{display:none;position:relative;z-index:1;align-self:flex-end;height:48px;margin:16px 16px -64px;gap:12px}body:has(#login) #login-tools{display:flex}
 dialog{width:min(600px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;border:3px solid var(--ink);padding:clamp(26px,5vw,44px);background:var(--bg);color:var(--ink)}dialog[open]{animation:drop .34s var(--out)}dialog::backdrop{background:#000000b8}dialog[open]::backdrop{animation:fade .25s}#dtext{margin-top:18px;white-space:pre-line}
 form label{display:block;font-weight:650;margin-top:24px}form label>input:not([type=checkbox]),form textarea,form select{display:block;width:100%;min-height:54px;margin-top:8px;padding:12px 14px;border:2px solid var(--ink);background-color:var(--bg);font-weight:450}form :is(input,textarea,select):focus-visible{outline:3px solid var(--hot);outline-offset:0}
 ::file-selector-button{font:inherit;font-weight:650;border:0;background:var(--ink);color:var(--bg);padding:4px 14px;margin-right:14px;cursor:pointer}
@@ -132,10 +132,10 @@ nav .home{display:flex;align-items:center;gap:14px;text-decoration:none;color:#f
    The rest grows a thousand times faster, so in one row the first group stays as narrow as it can, and alone in its row it fills it. */
 nav .top{flex:1 0 auto;display:flex;align-items:center;gap:12px 22px}nav .top .brand{margin-right:auto}
 nav .rest{flex:1000 1 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 26px}
-@media(max-width:760px){nav .rest{justify-content:flex-start;gap:4px 18px}nav .top{gap:12px}nav .lang{margin-left:0}}
-/* Narrow phones: the language letters get smaller and the theme button becomes a half-filled circle, so the first row still fits */
+@media(max-width:760px){nav .rest{justify-content:flex-start;gap:4px 18px}nav .top{gap:12px}nav .lang{margin-left:0}nav .theme{width:44px;height:44px}}
+/* Narrow phones: the language letters and the theme button get smaller, so the first row still fits */
 @media(max-width:480px){nav .in{padding-inline:16px}.brand{gap:8px;font-size:15px}.brand img{width:30px;height:30px}nav .lang{height:40px}nav .lang label,nav .lang>i,nav .lang svg{width:36px;height:36px}
-nav .theme{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;min-height:40px;padding:0;font-size:0;text-decoration:none}nav .theme::before{content:"";width:18px;height:18px;border:2px solid currentColor;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 0)}}
+nav .theme{width:40px;height:40px}nav .theme::before{width:22px;height:22px}}
 nav .home{flex:1 1 0;min-width:0;line-height:1.2}nav .home img{flex:none}nav:has(.home) .in{flex-wrap:nowrap}
 
 /* Speeches: newest three, then tournaments, then rounds. Each row is one big button. */
@@ -158,3 +158,34 @@ nav .home{flex:1 1 0;min-width:0;line-height:1.2}nav .home img{flex:none}nav:has
 /* The language and theme switches are one group, so they always stay side by side, between the site name and the person's options */
 nav .tools{flex:none;display:flex;align-items:center;gap:12px 22px}nav .lang{margin-left:0!important}
 @media(max-width:760px){nav .tools{gap:12px}}
+/* Icons are drawn with masks, so they take the colour of the text around them. Each one is a small picture in this file. */
+:root{--i-pen:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 21l1.3-5.3L15.6 4.4l4 4L8.3 19.7zM17 3l1.4-1.4 4 4L21 7z'/></svg>");--i-up:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l9 9h-6v11H9V11H3z'/></svg>");--i-down:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 22l-9-9h6V2h6v11h6z'/></svg>");--i-prev:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M2 12l9-9v6h11v6H11v6z'/></svg>");--i-next:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M22 12l-9 9v-6H2V9h11V3z'/></svg>");--i-sun:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='5'/><path d='M11 0h2v4h-2zM11 20h2v4h-2zM0 11h4v2H0zM20 11h4v2h-4zM3.5 4.9l1.4-1.4 2.8 2.8-1.4 1.4zM16.3 17.7l1.4-1.4 2.8 2.8-1.4 1.4zM3.5 19.1l2.8-2.8 1.4 1.4-2.8 2.8zM16.3 6.3l2.8-2.8 1.4 1.4-2.8 2.8z'/></svg>");--i-moon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M21 14.5A9.5 9.5 0 1 1 9.5 3a7.5 7.5 0 0 0 11.5 11.5z'/></svg>");--i-flag:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 1h3v22H4zM8 2h14l-4 6 4 6H8z'/></svg>");--i-plan:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M4 1h3v22H4zM8 2h14l-4 6 4 6H8zM10.5 4.5v7h7l-2.4-3.5 2.4-3.5z'/></svg>");--i-mic:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M9 1h6v12a3 3 0 0 1-6 0zM4 10h2.5v2a5.5 5.5 0 0 0 11 0v-2H20v2a8 8 0 0 1-6.7 7.9V23h-2.6v-3.1A8 8 0 0 1 4 12z'/></svg>");--i-clock:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22zm0 3.2a7.8 7.8 0 1 0 0 15.6 7.8 7.8 0 0 0 0-15.6z'/><path d='M10.6 6h2.8v5.2H17V14h-6.4z'/></svg>");--i-check:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M1 13l3.5-3.5 4.5 4.5L19.5 3.5 23 7 9 21z'/></svg>");--i-rise:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l11 19H1z'/></svg>");--i-fall:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 22L1 3h22z'/></svg>")}
+.ed::before,.arrow::before,.theme::before,.ev{content:"";background:currentColor;mask:var(--m) center/contain no-repeat}
+.ed::before{--m:var(--i-pen);display:inline-block;width:.95em;height:.95em;margin-right:.45em;vertical-align:-.12em}
+.arrow{display:inline-grid;place-items:center;text-decoration:none}.arrow::before{width:20px;height:20px}.arrow.up{--m:var(--i-up)}.arrow.down{--m:var(--i-down)}.arrow.prev{--m:var(--i-prev)}.arrow.next{--m:var(--i-next)}
+td .mini.arrow{width:40px;height:44px;margin-left:6px;padding:0;vertical-align:middle}td .mini.arrow+.mini.arrow{margin-left:2px}td .mini.arrow+.mini:not(.arrow){margin-left:16px}
+@media(hover:hover){.arrow:not(:disabled):hover::before{color:var(--hot)}}
+/* The theme switch: a box the size and style of the language switch, with the sun or moon of the theme it switches to */
+.theme{flex:none;display:grid;place-items:center;width:48px;height:48px;min-height:0;padding:0;border:2px solid #fff;background:#0a0a0a;color:#fff}.theme::before{--m:var(--i-moon);width:26px;height:26px;transition:transform .2s}.theme[data-to=light]::before{--m:var(--i-sun)}
+@media(hover:hover){.theme:hover::before{transform:translateY(-2px)}}#login-tools .theme:focus-visible{outline-color:#fff;outline-offset:4px}
+
+/* Calendar: two months, each a third of the width, and a third column with the way to other months, the legend and the chosen day */
+#calendar{--c-both:light-dark(#127a3a,#5bd68a);--c-recorded:var(--hot);--c-directory:light-dark(#1553b7,#6aa5ff);--c-due:light-dark(#6b2fb3,#c39bff);--c-up:light-dark(#127a3a,#5bd68a);--c-down:var(--bad)}
+.cal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px clamp(24px,3vw,48px);align-items:start}
+.month h3{margin-bottom:18px}.month h3::first-letter,.grid>span::first-letter{text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.grid>span{font-size:14px;color:var(--soft);text-align:center;padding-bottom:4px}
+.grid button{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:2px;min-height:0;aspect-ratio:1;padding:6px 2px;border:1px solid var(--faint);font-weight:650;font-variant-numeric:tabular-nums;line-height:1.2}
+.grid button.has{border-color:var(--line)}.grid .now b{background:var(--ink);color:var(--bg);padding:0 5px}.grid .on{box-shadow:inset 0 0 0 3px var(--hot)}
+@media(hover:hover){.grid button:hover{background:var(--faint)}}
+.marks{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px;min-height:14px}.marks small{font-size:12px;font-weight:700;line-height:1}
+.ev{display:inline-block;flex:none;width:16px;height:16px;background:var(--c,currentColor)}
+.ev.both{--m:var(--i-flag);--c:var(--c-both)}.ev.recorded{--m:var(--i-flag);--c:var(--c-recorded)}.ev.directory{--m:var(--i-flag);--c:var(--c-directory)}.ev.planned{--m:var(--i-plan)}
+.ev.practice{--m:var(--i-mic)}.ev.due{--m:var(--i-clock);--c:var(--c-due)}.ev.done{--m:var(--i-check);--c:var(--soft)}.ev.up{--m:var(--i-rise);--c:var(--c-up)}.ev.down{--m:var(--i-fall);--c:var(--c-down)}
+.cal-side{display:grid;gap:20px;align-content:start}.cal-side>h3{margin-top:12px}.cal-side>.main,.cal-side>.mini{justify-self:start}
+.cal-nav{display:flex;gap:8px;align-items:stretch}.cal-nav select{flex:1 1 auto;min-height:48px;padding:8px 10px;padding-right:34px!important;border:2px solid var(--ink);background-position:right 16px center,right 10px center}.cal-nav #cal-year{flex:0 0 96px}.cal-nav .arrow{flex:none;width:48px;border:2px solid var(--ink)}
+.legend li label{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-size:16px;line-height:1.3}.legend input[type=checkbox]{width:24px;height:24px}.legend input[type=checkbox]::before{width:15px;height:15px}.legend .ev{width:18px;height:18px}
+.day{border-top:3px solid var(--ink);padding-top:18px}.day h3{font-size:20px;margin-bottom:6px}.day h3::first-letter{text-transform:uppercase}.day li{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--line)}.day li:first-child{border-top:0}.day li .ev{margin-top:5px;width:18px;height:18px}.day li>div{flex:1}.day b{overflow-wrap:anywhere}.day .soft{font-size:15px}
+@media(max-width:1000px){.cal{grid-template-columns:repeat(2,minmax(0,1fr))}.cal-side{grid-column:1/-1}}
+@media(max-width:640px){.cal{grid-template-columns:minmax(0,1fr)}.grid button{padding:4px 1px}.marks small{font-size:11px}.ev{width:11px;height:11px}}
+/* With the Calendar there are five tabs; on narrow phones they get smaller so all five fit in one row */
+@media(max-width:560px){.views{gap:0 2px}.views button{min-width:min-content;padding:10px 4px;font-size:14px;letter-spacing:-.01em}}

@@ -286,7 +286,7 @@ test('speeches from version 1.12 move from teams to speakers', () => {
     { id: 7, position: 'PM', self_note: '', motion: 'THW', uploaded: Date.UTC(2026, 0, 2) }, { id: 8, position: 'GM', self_note: '', motion: '', uploaded: Date.UTC(2026, 0, 3) },
     { id: 9, position: '', self_note: 'Position: Whip-ish', motion: '', uploaded: Date.UTC(2026, 0, 4) }]);
   assert.equal(n.prepare('SELECT count(*) c FROM comments').get().c, 1, 'comments are kept');
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 3, 'all numbered upgrades ran');
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 4, 'all numbered upgrades ran');
   assert.deepEqual(n.prepare('SELECT words FROM speeches ORDER BY id').all().map(r => r.words), [1, 1, 1], 'word counts are filled in');
   n.exec('DELETE FROM teams WHERE id = 5'); assert.equal(n.prepare('SELECT count(*) c FROM speeches').get().c, 3, 'deleting a team keeps the speeches');
   n.exec('DELETE FROM speeches WHERE id = 7'); assert.equal(n.prepare('SELECT count(*) c FROM comments').get().c, 0, 'comments still go with their speech');
@@ -297,14 +297,25 @@ test('numbered database upgrades run once, and a newer database is refused', () 
   const { DatabaseSync } = require('node:sqlite'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-up-')), open = () => new DatabaseSync(path.join(d, 'tracker.db'));
   const load = () => execFileSync(process.execPath, ['-e', "require('./db')"], { cwd: __dirname, env: { ...env, DATA_DIR: d }, stdio: 'pipe' });
   load(); // a new, empty database gets every step
-  let n = open(); assert.equal(n.prepare('PRAGMA user_version').get().user_version, 3);
+  let n = open(); assert.equal(n.prepare('PRAGMA user_version').get().user_version, 4);
   // A database from 1.13.3 has the tables but no step number yet, so step 1 changes nothing and step 2 adds the word counts
   n.exec(`PRAGMA user_version = 0; ALTER TABLE speeches DROP COLUMN words;
     INSERT INTO users (id, username, name, role, password) VALUES (1, 'a@x.org', 'A', 'speaker', 'x');
     INSERT INTO speeches (user_id, uploaded, status, transcript) VALUES (1, 1, 'done', 'Three short words'), (1, 2, 'queued', '')`); n.close();
   load(); load();
-  n = open(); assert.equal(n.prepare('PRAGMA user_version').get().user_version, 3); assert.ok(n.prepare("SELECT 1 FROM sqlite_master WHERE name = 'default_skills'").get());
+  n = open(); assert.equal(n.prepare('PRAGMA user_version').get().user_version, 4); assert.ok(n.prepare("SELECT 1 FROM sqlite_master WHERE name = 'default_skills'").get());
   assert.deepEqual(n.prepare('SELECT words FROM speeches ORDER BY id').all().map(r => r.words), [3, 0]);
+  // Step 4 (1.16.0): levels from 1 to 5 are doubled, and notes stay. The new table takes levels up to 10, and no more.
+  n.exec(`PRAGMA user_version = 3; DROP TABLE skill_levels; DROP TABLE level_changes; DROP TABLE plans;
+    CREATE TABLE skill_levels (skill_id INTEGER NOT NULL REFERENCES skills(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, level INTEGER CHECK (level BETWEEN 1 AND 5), note TEXT NOT NULL DEFAULT '', PRIMARY KEY (skill_id, user_id));
+    INSERT INTO users (id, username, name, role, password) VALUES (2, 'c@x.org', 'C', 'coach', 'x'), (3, 'b@x.org', 'B', 'speaker', 'x');
+    INSERT INTO teams (id, name, coach_id) VALUES (1, 'T', 2); INSERT INTO skills (id, team_id, name) VALUES (1, 1, 'Rebuttal');
+    INSERT INTO skill_levels VALUES (1, 1, 3, 'Keep going'), (1, 3, NULL, 'Only a note')`); n.close();
+  load(); load();
+  n = open(); assert.equal(n.prepare('PRAGMA user_version').get().user_version, 4);
+  assert.deepEqual(n.prepare('SELECT user_id, level, note FROM skill_levels ORDER BY user_id').all().map(r => ({ ...r })), [{ user_id: 1, level: 6, note: 'Keep going' }, { user_id: 3, level: null, note: 'Only a note' }]);
+  n.exec('UPDATE skill_levels SET level = 10 WHERE user_id = 1'); assert.throws(() => n.exec('UPDATE skill_levels SET level = 11 WHERE user_id = 1'), /CHECK/);
+  assert.ok(n.prepare("SELECT 1 FROM sqlite_master WHERE name = 'plans'").get() && n.prepare("SELECT 1 FROM sqlite_master WHERE name = 'level_changes'").get());
   n.exec('PRAGMA user_version = 99'); n.close();
   assert.throws(load, e => /newer version/.test(e.stderr.toString()));
   fs.rmSync(d, { recursive: true, force: true });

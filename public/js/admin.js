@@ -6,7 +6,7 @@ const ROLES = [['speaker', 'Speaker'], ['coach', 'Coach'], ['admin', 'Admin']];
 export function adminView({ users, teams: ts, skills }) {
   const cell = (l, ...k) => { const c = el('td', {}, ...k); if (l) c.dataset.l = l; return c; };
   const table = (heads, rows) => el('table', {}, el('thead', {}, el('tr', {}, ...heads.map(h => el('th', { textContent: h })))), el('tbody', {}, ...rows));
-  const btn = (label, what, onclick) => el('button', { className: 'mini', textContent: label, ariaLabel: `${label} ${what}`, onclick });
+  const btn = (label, what, onclick) => el('button', { className: label === tr`Edit` ? 'mini ed' : 'mini', textContent: label, ariaLabel: `${label} ${what}`, onclick });
   const coaches = users.filter(u => u.role !== 'speaker').sort((a, b) => (a.role === 'admin') - (b.role === 'admin')), speakers = users.filter(u => u.role === 'speaker');
   const opt = l => [['', tr`Choose…`], ...l.map(u => [u.id, `${u.name} (${u.email})`])];
   // Speakers: typed as an email, or picked from the list as "Name (email)". A whole name that only one speaker has works too.
@@ -32,8 +32,8 @@ export function adminView({ users, teams: ts, skills }) {
     el('p', { className: 'soft', textContent: tr`Every new team starts with these skills, in this order. Coaches can then change them in their own team. Changing this list does not change teams that already exist.` }),
     !skills.length ? el('p', { className: 'empty', textContent: tr`No default skills yet. New teams start without skills.` })
       : table([tr`Skill`, ''], skills.map((d, i) => el('tr', {}, cell('', d.name),
-        cell('', el('button', { className: 'mini', id: 'dm-up-' + d.id, textContent: tr`Move up`, ariaLabel: tr`Move up ${d.name}`, disabled: i === 0, onclick: () => move(d, -1, i === 1 ? 'dm-down-' + d.id : 'dm-up-' + d.id) }),
-          el('button', { className: 'mini', id: 'dm-down-' + d.id, textContent: tr`Move down`, ariaLabel: tr`Move down ${d.name}`, disabled: i === skills.length - 1, onclick: () => move(d, 1, i === skills.length - 2 ? 'dm-up-' + d.id : 'dm-down-' + d.id) }),
+        cell('', el('button', { className: 'mini arrow up', id: 'dm-up-' + d.id, title: tr`Move up`, ariaLabel: tr`Move up ${d.name}`, disabled: i === 0, onclick: () => move(d, -1, i === 1 ? 'dm-down-' + d.id : 'dm-up-' + d.id) }),
+          el('button', { className: 'mini arrow down', id: 'dm-down-' + d.id, title: tr`Move down`, ariaLabel: tr`Move down ${d.name}`, disabled: i === skills.length - 1, onclick: () => move(d, 1, i === skills.length - 2 ? 'dm-up-' + d.id : 'dm-down-' + d.id) }),
           btn(tr`Edit`, d.name, () => editDefault(d)),
           btn(tr`Delete`, d.name, () => confirmDelete(tr`Delete default skill?`, tr`"${d.name}" will no longer be added to new teams. Teams that already have it keep it.`, async () => { await api('DELETE', '/admin/skills/' + d.id); await reload(); })))))));
   $('view').replaceChildren(el('main', { className: 'in panel' }, el('h1', { textContent: tr`Control panel` }),

@@ -38,6 +38,7 @@ test('every text has a translation', () => {
   const texts = templates(page); assert.ok(texts.length > 200 && texts.some(t => t.includes('{1}'))); texts.forEach(has);
   for (const m of page.matchAll(/\btr\('((?:[^'\\]|\\.)*)'/g)) has(m[1]);
   const lists = /const K = \{([^]*?)\n\};/.exec(page)[1]; for (const m of lists.replace(/kind: '\w+'/g, '').matchAll(STRING)) has(m[1]); // headings and labels of the two lists
+  for (const m of /const NAMES = \{([^]*?)\};/.exec(page)[1].matchAll(STRING)) has(m[1]); // the calendar's legend
   // Emails, and what the server says about a speech that failed
   let n = 0; const strings = s => { for (const m of s.matchAll(STRING)) if (/^[A-Z{].* /.test(m[1])) { has(m[1]); n++; } };
   const server = ['server.js', ...fs.readdirSync(path.join(__dirname, 'lib')).map(f => 'lib/' + f)].map(read).join('\n');
