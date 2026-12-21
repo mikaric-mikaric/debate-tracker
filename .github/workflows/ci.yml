@@ -1,0 +1,101 @@
+# Checks every push and pull request. The results show on GitHub under Actions, and as a tick or a cross next to each commit.
+# Jobs: lint (ESLint and Prettier), tests on each supported Node version, coverage, the browser tests, and the Docker image
+# with a real speech transcription. Actions are pinned to exact commits; Dependabot proposes updates (see dependabot.yml).
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch: # also lets you start it by hand from the Actions tab
+
+permissions:
+  contents: read
+
+# A newer push to the same branch stops the older run
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint and format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: ESLint and Prettier (run npm run format to fix)
+        run: npm run lint
+      - name: Known security problems in the dev tools
+        run: npm audit --audit-level=high
+
+  test:
+    name: Tests on Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.13', '22', '24'] # the oldest version the app supports, and the newest of each line
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test # needs no packages
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Tests with coverage (fails below the minimum set in package.json)
+        run: npm run coverage
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+
+  docker:
+    name: Docker image and speech transcription
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t debate-tracker .
+      - name: The app starts in the image and serves the page
+        run: |
+          docker run -d --name app -p 127.0.0.1:3000:3000 -e DIRECTORY=off debate-tracker
+          for i in $(seq 30); do curl -fsS http://127.0.0.1:3000/api/config && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3000/ | grep -q 'Debate tracker'
+      - name: Server log
+        if: always()
+        run: docker logs app
+      - name: A spoken sentence is transcribed (with the smallest model)
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends espeak-ng
+          espeak-ng -w "$RUNNER_TEMP/speech.wav" "This house would ban homework, because homework takes time away from sleep."
+          chmod 644 "$RUNNER_TEMP/speech.wav"
+          docker run --rm -e TRANSCRIBE_MODEL=tiny -v "$RUNNER_TEMP/speech.wav:/tmp/speech.wav:ro" debate-tracker \
+            venv/bin/python transcribe.py /tmp/speech.wav en | tee "$RUNNER_TEMP/out.txt"
+          tail -n 1 "$RUNNER_TEMP/out.txt" | python3 -c 'import json, sys; r = json.load(sys.stdin); assert r.get("text"), r; print("Transcript:", r["text"])'
