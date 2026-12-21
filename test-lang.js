@@ -34,16 +34,17 @@ const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), marks = s =>
 test('every text has a translation', () => {
   for (const [k, v] of Object.entries(SR)) assert.equal(marks(typeof v === 'function' ? v(1, 1) : v), marks(k), k);
   for (const f of ['index', 'privacy', 'terms']) for (const m of read(`public/${f}.html`).matchAll(/data-t="(.*?)"/g)) assert.ok(SR[m[1]], m[1]);
-  const page = read('public/app.js').replace(/(^|\s)\/\/ .*$/gm, ''), has = s => assert.ok(Object.hasOwn(SR, plain(s)), `No translation for: ${plain(s)}`);
+  const page = fs.readdirSync(path.join(__dirname, 'public/js')).map(f => read('public/js/' + f)).join('\n').replace(/(^|\s)\/\/ .*$/gm, ''), has = s => assert.ok(Object.hasOwn(SR, plain(s)), `No translation for: ${plain(s)}`);
   const texts = templates(page); assert.ok(texts.length > 200 && texts.some(t => t.includes('{1}'))); texts.forEach(has);
   for (const m of page.matchAll(/\btr\('((?:[^'\\]|\\.)*)'/g)) has(m[1]);
   const lists = /const K = \{([^]*?)\n\};/.exec(page)[1]; for (const m of lists.replace(/kind: '\w+'/g, '').matchAll(STRING)) has(m[1]); // headings and labels of the two lists
   // Emails, and what the server says about a speech that failed
   let n = 0; const strings = s => { for (const m of s.matchAll(STRING)) if (/^[A-Z{].* /.test(m[1])) { has(m[1]); n++; } };
-  for (const l of read('server.js').split('\n')) if (/\bpost\(u, |Lang\.text\(|result\.error \|\|/.test(l)) strings(l.replace(/log\(.*/, '').replace(/bad\([^]*?\)/g, '').replace(/run\("[^"]*"/, '').replace(/run\('[^']*'/, ''));
+  const server = ['server.js', ...fs.readdirSync(path.join(__dirname, 'lib')).map(f => 'lib/' + f)].map(read).join('\n');
+  for (const l of server.split('\n')) if (/\bpost\(u, |Lang\.text\(|result\.error \|\|/.test(l)) strings(l.replace(/log\(.*/, '').replace(/bad\([^]*?\)/g, '').replace(/run\("[^"]*"/, '').replace(/run\('[^']*'/, ''));
   strings(read('reminders.js').split('const { name, email, lang }')[1].split('catch (e)')[0]); assert.ok(n >= 12, String(n));
   for (const m of read('public/theme.js').matchAll(/'((?:Light|Dark) theme)'/g)) has(m[1]);
-  for (const m of (read('server.js') + read('transcribe.py')).matchAll(/(?:bad\(|new Fail\(\d+, |error=f?|Problem\()(?:'([^']*)'|`([^`]*)`|"([^"]*)")/g)) {
+  for (const m of (server + read('transcribe.py')).matchAll(/(?:bad\(|new Fail\(\d+, |error=f?|Problem\()(?:'([^']*)'|`([^`]*)`|"([^"]*)")/g)) {
     const k = (m[1] ?? m[2] ?? m[3]).replace(/\$?\{[^}]*\}/g, 'X'); assert.notEqual(error('sr-Latn', k), k, k);
   }
 });

@@ -226,7 +226,7 @@ Recordings can be up to 200 MB and 30 minutes (`TRANSCRIBE_MAX_MINUTES`). They a
 
 ## Update from an older version
 
-Stop the app, make a backup, replace all files except the `data`, `backups` and `venv` folders and `.env`, and start it again. With the Linux service, versions before 1.10 have no `backups` folder: create it as shown in Run it with Node, copy the service file again, and run `sudo systemctl daemon-reload`. With Docker, run `docker compose up -d --build`. Accounts with a username from version 1.0 keep working: type the username in the Email box. An admin can change it to an email in the control panel.
+Stop the app, make a backup, replace all files except the `data`, `backups` and `venv` folders and `.env`, and start it again. Version 1.14 adds a `lib` folder and a `public/js` folder; `public/app.js` is no longer used and can be deleted. With the Linux service, versions before 1.10 have no `backups` folder: create it as shown in Run it with Node, copy the service file again, and run `sudo systemctl daemon-reload`. With Docker, run `docker compose up -d --build`. Accounts with a username from version 1.0 keep working: type the username in the Email box. An admin can change it to an email in the control panel.
 
 ## Backup
 
@@ -263,4 +263,28 @@ Run `create-admin.js` again with the same email. It prints a new temporary passw
 
 ## Tests
 
-`npm test` checks the permissions against a temporary database.
+`npm test` checks the permissions, sign-in, email, speeches, backups and database upgrades against a temporary database. GitHub runs the same tests on every push and pull request, on Node.js 22.13, the newest 22 and 24 (see `.github/workflows/test.yml`). The results are in the repository's **Actions** tab, and as a tick or a cross next to each commit.
+
+## How the code is organised
+
+There are no packages to install and no build step. The browser loads the files in `public/` as they are.
+
+| Where | What |
+|---|---|
+| `server.js` | Starts the web server and sends each request to the right part |
+| `lib/accounts.js` | Sign-up, sign-in, passwords, email confirmation, personal settings |
+| `lib/google.js` | Sign in with Google |
+| `lib/teams.js` | Teams, skills, debates and materials |
+| `lib/speeches.js` | Speech uploads, the transcription queue, notes and comments |
+| `lib/records.js` | Competition records from Debate Directory |
+| `lib/admin.js` | The control panel |
+| `lib/access.js` | Who may see and change what |
+| `lib/sessions.js` | Sessions, limits on wrong passwords, links sent by email |
+| `lib/common.js` | Errors and checks of what people send |
+| `lib/pages.js` | The files in `public/`, and the privacy policy and terms |
+| `db.js` | The database, and its upgrades |
+| `public/js/main.js` | The page starts here: it loads the other parts and shows the right page |
+| `public/js/core.js` | Shared by all parts of the page: what it shows, the dialog, messages, talking to the server |
+| `public/js/auth.js`, `team.js`, `speeches.js`, `records.js`, `admin.js` | The sign-in pages, the team page, speeches, competition records, the control panel |
+
+To change the database, add a step at the end of `UPGRADES` in `db.js`. Each step runs once on every database, in order. Never change an old step.
