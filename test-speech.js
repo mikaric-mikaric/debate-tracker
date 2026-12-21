@@ -62,6 +62,9 @@ say({ progress: 0.5 }); setTimeout(() => say({ text: t + ' [' + (a[1] || 'auto')
     const seen = await b('GET', '/speeches/' + id);
     assert.deepEqual([seen.transcript, seen.self, seen.coach, seen.round, seen.position, seen.result, seen.points, seen.tournament, seen.tdate, seen.motion], ['Fixed', 'Work on rebuttal', 'Good weighing', 'QF', 'OW', 'advanced', 80, 'Belgrade Open', '2026-03-01', 'THW test']);
     assert.deepEqual(seen.may, { read: true, details: false, self: false, coach: false, owner: false });
+    // The list has the saved word count and each person's rights, but not the long texts
+    const inList = (await list(b)).find(s => s.id === id); assert.equal(inList.words, 1); assert.deepEqual(inList.may, seen.may);
+    assert.equal(inList.transcript, undefined); assert.equal(inList.self, undefined); assert.equal((await list(a)).find(s => s.id === id).may.owner, true);
     const change = { transcript: 'Fixed' };
 
     for (const [body, reason] of [['bad', /could not be read/], ['crash', /unexpectedly/]]) { const n = await create(a); await send(a, n, body); const r = await settled(n); assert.equal(r.status, 'failed'); assert.match(r.error, reason); }

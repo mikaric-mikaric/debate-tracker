@@ -17,144 +17,223 @@ const db = new DatabaseSync(path.join(dir, 'tracker.db'));
 
 db.exec(`
 PRAGMA journal_mode = WAL;
-PRAGMA foreign_keys = ON;
 PRAGMA busy_timeout = 5000;
-
-CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  username TEXT NOT NULL UNIQUE COLLATE NOCASE, -- the email address people sign in with
-  name TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('admin','coach','speaker')),
-  password TEXT NOT NULL,
-  must_change INTEGER NOT NULL DEFAULT 1
-);
-CREATE TABLE IF NOT EXISTS sessions (
-  token_hash TEXT PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  expires INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS teams (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL,
-  coach_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT
-);
--- Exactly two places per team. One person can hold a place in many teams.
-CREATE TABLE IF NOT EXISTS team_speakers (
-  team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-  slot INTEGER NOT NULL CHECK (slot IN (1,2)),
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  PRIMARY KEY (team_id, slot),
-  UNIQUE (team_id, user_id)
-);
-CREATE TABLE IF NOT EXISTS skills (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-  name TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS skill_levels (
-  skill_id INTEGER NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  level INTEGER CHECK (level BETWEEN 1 AND 5),
-  note TEXT NOT NULL DEFAULT '',
-  PRIMARY KEY (skill_id, user_id)
-);
--- Debates to watch and learning materials
-CREATE TABLE IF NOT EXISTS items (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-  kind TEXT NOT NULL CHECK (kind IN ('debate','material')),
-  link TEXT NOT NULL,
-  motion TEXT NOT NULL DEFAULT '',
-  comment TEXT NOT NULL DEFAULT ''
-);
-CREATE TABLE IF NOT EXISTS completions (
-  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  date TEXT NOT NULL,
-  PRIMARY KEY (item_id, user_id)
-);
--- Transcripts. The recording itself is deleted once it has been transcribed.
--- A speech belongs to its speaker, not to a team, so it follows them when they change teams.
-CREATE TABLE IF NOT EXISTS speeches (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  uploaded INTEGER NOT NULL,             -- when, in milliseconds
-  tournament TEXT NOT NULL DEFAULT '',   -- empty for practice
-  tournament_date TEXT NOT NULL DEFAULT '',
-  round TEXT NOT NULL DEFAULT '',        -- 1 to 9, or an outround such as QF
-  position TEXT NOT NULL DEFAULT '',     -- PM, DPM, LO, DLO, GM, GW, OM or OW
-  result TEXT NOT NULL DEFAULT '',       -- 1 to 4 in rounds 1 to 9; advanced or eliminated in outrounds
-  points INTEGER,                        -- speaker points, 50 to 100
-  motion TEXT NOT NULL DEFAULT '',
-  self_note TEXT NOT NULL DEFAULT '',    -- written by the speaker
-  coach_note TEXT NOT NULL DEFAULT '',   -- written by their coach
-  language TEXT NOT NULL DEFAULT '',
-  status TEXT NOT NULL CHECK (status IN ('uploading','queued','running','done','failed')),
-  error TEXT NOT NULL DEFAULT '',
-  seconds INTEGER,
-  transcript TEXT NOT NULL DEFAULT ''
-);
-CREATE INDEX IF NOT EXISTS skills_team ON skills(team_id);
-CREATE INDEX IF NOT EXISTS items_team ON items(team_id);
-CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 `);
 
-// Version 1.0 allowed each team name only once in the whole site. Coaches now name their own teams, so that rule is removed.
-if (/UNIQUE/.test(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'teams'").get().sql)) {
-  db.exec(`PRAGMA foreign_keys = OFF;
-    BEGIN;
-    CREATE TABLE teams_new (
+// How many words a transcript has. The server uses it too, whenever a transcript is saved.
+const words = t => (t.match(/[\p{L}\p{N}]+(?:['\u2019-][\p{L}\p{N}]+)*/gu) || []).length;
+const addColumn = (table, name, type) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`); };
+
+/* ---------- database upgrades ----------
+The database remembers how many of these steps it has had (PRAGMA user_version). Each step runs once, in order, in one transaction:
+if it fails, nothing of it is kept and the app does not start. To change the tables, add a new step at the end. Never change an old one,
+because databases that already had it would not get the change. */
+const UPGRADES = [
+  // 1: everything up to version 1.13.3. Before there were numbered steps, each change looked at the tables to see if it was needed,
+  // so this step works on a database from any older version, and on an empty one.
+  () => {
+    db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE COLLATE NOCASE, -- the email address people sign in with
+      name TEXT NOT NULL,
+      role TEXT NOT NULL CHECK (role IN ('admin','coach','speaker')),
+      password TEXT NOT NULL,
+      must_change INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS teams (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       coach_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT
     );
-    INSERT INTO teams_new SELECT id, name, coach_id FROM teams;
-    DROP TABLE teams;
-    ALTER TABLE teams_new RENAME TO teams;
-    COMMIT;
-    PRAGMA foreign_keys = ON;`);
-}
-
-// Version 1.12 and older kept speeches in a team, and deleted them with it. Now they belong to the speaker and have tournament details.
-// Old positions were written out, sometimes translated; they become short codes. Anything else written there moves to the speaker's note, so it is not lost.
-if (db.prepare('PRAGMA table_info(speeches)').all().some(c => c.name === 'team_id')) {
-  const { cyrillic } = require('./public/lang.js');
-  const CODES = { PM: ['Prime Minister', 'Premijer'], DPM: ['Deputy Prime Minister', 'Zamenik premijera'], LO: ['Leader of Opposition', 'Vođa opozicije'], DLO: ['Deputy Leader of Opposition', 'Zamenik vođe opozicije'],
-    GM: ['Member of Government', 'Član vlade'], OM: ['Member of Opposition', 'Član opozicije'], GW: ['Government Whip', 'Vip vlade'], OW: ['Opposition Whip', 'Vip opozicije'] };
-  const code = p => { const v = p.trim().toLowerCase(); return Object.keys(CODES).find(k => k.toLowerCase() === v || CODES[k].some(n => n.toLowerCase() === v || cyrillic(n).toLowerCase() === v)) || ''; };
-  db.exec(`PRAGMA foreign_keys = OFF;
-    BEGIN;
-    CREATE TABLE speeches_new (
+    -- Exactly two places per team. One person can hold a place in many teams.
+    CREATE TABLE IF NOT EXISTS team_speakers (
+      team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+      slot INTEGER NOT NULL CHECK (slot IN (1,2)),
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      PRIMARY KEY (team_id, slot),
+      UNIQUE (team_id, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS skills (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+      name TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS skill_levels (
+      skill_id INTEGER NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      level INTEGER CHECK (level BETWEEN 1 AND 5),
+      note TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (skill_id, user_id)
+    );
+    -- Debates to watch and learning materials
+    CREATE TABLE IF NOT EXISTS items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('debate','material')),
+      link TEXT NOT NULL,
+      motion TEXT NOT NULL DEFAULT '',
+      comment TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS completions (
+      item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      date TEXT NOT NULL,
+      PRIMARY KEY (item_id, user_id)
+    );
+    -- Transcripts. The recording itself is deleted once it has been transcribed.
+    -- A speech belongs to its speaker, not to a team, so it follows them when they change teams.
+    CREATE TABLE IF NOT EXISTS speeches (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      uploaded INTEGER NOT NULL,
-      tournament TEXT NOT NULL DEFAULT '',
+      uploaded INTEGER NOT NULL,             -- when, in milliseconds
+      tournament TEXT NOT NULL DEFAULT '',   -- empty for practice
       tournament_date TEXT NOT NULL DEFAULT '',
-      round TEXT NOT NULL DEFAULT '',
-      position TEXT NOT NULL DEFAULT '',
-      result TEXT NOT NULL DEFAULT '',
-      points INTEGER,
+      round TEXT NOT NULL DEFAULT '',        -- 1 to 9, or an outround such as QF
+      position TEXT NOT NULL DEFAULT '',     -- PM, DPM, LO, DLO, GM, GW, OM or OW
+      result TEXT NOT NULL DEFAULT '',       -- 1 to 4 in rounds 1 to 9; advanced or eliminated in outrounds
+      points INTEGER,                        -- speaker points, 50 to 100
       motion TEXT NOT NULL DEFAULT '',
-      self_note TEXT NOT NULL DEFAULT '',
-      coach_note TEXT NOT NULL DEFAULT '',
+      self_note TEXT NOT NULL DEFAULT '',    -- written by the speaker
+      coach_note TEXT NOT NULL DEFAULT '',   -- written by their coach
       language TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL CHECK (status IN ('uploading','queued','running','done','failed')),
       error TEXT NOT NULL DEFAULT '',
       seconds INTEGER,
       transcript TEXT NOT NULL DEFAULT ''
     );
-    INSERT INTO speeches_new (id, user_id, uploaded, position, motion, language, status, error, seconds, transcript)
-      SELECT id, user_id, coalesce(unixepoch(date), unixepoch()) * 1000, position, motion, language, status, error, seconds, transcript FROM speeches;
-    DROP TABLE speeches;
-    ALTER TABLE speeches_new RENAME TO speeches;
-    COMMIT;
-    PRAGMA foreign_keys = ON;`);
-  for (const r of db.prepare("SELECT id, position FROM speeches WHERE position <> ''").all()) {
-    const c = code(r.position);
-    db.prepare("UPDATE speeches SET position = ?, self_note = CASE WHEN ? = '' THEN 'Position: ' || ? ELSE self_note END WHERE id = ?").run(c, c, r.position, r.id);
-  }
+    CREATE INDEX IF NOT EXISTS skills_team ON skills(team_id);
+    CREATE INDEX IF NOT EXISTS items_team ON items(team_id);
+    CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+    `);
+
+    // Version 1.0 allowed each team name only once in the whole site. Coaches now name their own teams, so that rule is removed.
+    if (/UNIQUE/.test(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'teams'").get().sql)) {
+      db.exec(`
+        CREATE TABLE teams_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          coach_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT
+        );
+        INSERT INTO teams_new SELECT id, name, coach_id FROM teams;
+        DROP TABLE teams;
+        ALTER TABLE teams_new RENAME TO teams;
+      `);
+    }
+
+    // Version 1.12 and older kept speeches in a team, and deleted them with it. Now they belong to the speaker and have tournament details.
+    // Old positions were written out, sometimes translated; they become short codes. Anything else written there moves to the speaker's note, so it is not lost.
+    if (db.prepare('PRAGMA table_info(speeches)').all().some(c => c.name === 'team_id')) {
+      const { cyrillic } = require('./public/lang.js');
+      const CODES = { PM: ['Prime Minister', 'Premijer'], DPM: ['Deputy Prime Minister', 'Zamenik premijera'], LO: ['Leader of Opposition', 'Vođa opozicije'], DLO: ['Deputy Leader of Opposition', 'Zamenik vođe opozicije'],
+        GM: ['Member of Government', 'Član vlade'], OM: ['Member of Opposition', 'Član opozicije'], GW: ['Government Whip', 'Vip vlade'], OW: ['Opposition Whip', 'Vip opozicije'] };
+      const code = p => { const v = p.trim().toLowerCase(); return Object.keys(CODES).find(k => k.toLowerCase() === v || CODES[k].some(n => n.toLowerCase() === v || cyrillic(n).toLowerCase() === v)) || ''; };
+      db.exec(`
+        CREATE TABLE speeches_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          uploaded INTEGER NOT NULL,
+          tournament TEXT NOT NULL DEFAULT '',
+          tournament_date TEXT NOT NULL DEFAULT '',
+          round TEXT NOT NULL DEFAULT '',
+          position TEXT NOT NULL DEFAULT '',
+          result TEXT NOT NULL DEFAULT '',
+          points INTEGER,
+          motion TEXT NOT NULL DEFAULT '',
+          self_note TEXT NOT NULL DEFAULT '',
+          coach_note TEXT NOT NULL DEFAULT '',
+          language TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL CHECK (status IN ('uploading','queued','running','done','failed')),
+          error TEXT NOT NULL DEFAULT '',
+          seconds INTEGER,
+          transcript TEXT NOT NULL DEFAULT ''
+        );
+        INSERT INTO speeches_new (id, user_id, uploaded, position, motion, language, status, error, seconds, transcript)
+          SELECT id, user_id, coalesce(unixepoch(date), unixepoch()) * 1000, position, motion, language, status, error, seconds, transcript FROM speeches;
+        DROP TABLE speeches;
+        ALTER TABLE speeches_new RENAME TO speeches;
+      `);
+      for (const r of db.prepare("SELECT id, position FROM speeches WHERE position <> ''").all()) {
+        const c = code(r.position);
+        db.prepare("UPDATE speeches SET position = ?, self_note = CASE WHEN ? = '' THEN 'Position: ' || ? ELSE self_note END WHERE id = ?").run(c, c, r.position, r.id);
+      }
+    }
+    db.exec('CREATE INDEX IF NOT EXISTS speeches_user ON speeches(user_id)');
+
+    // Version 1.1 and older had no Google sign-in. google_sub is Google's permanent ID for an account.
+    if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'google_sub')) db.exec('ALTER TABLE users ADD COLUMN google_sub TEXT');
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_sub)');
+
+    // Version 1.2 and older had no Debate Directory records. directory holds a speaker's own choice of profile.
+    if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'directory')) db.exec('ALTER TABLE users ADD COLUMN directory TEXT');
+    db.exec(`CREATE TABLE IF NOT EXISTS directory_records (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      version TEXT NOT NULL,
+      json TEXT NOT NULL,
+      refresh INTEGER NOT NULL DEFAULT 0
+    )`);
+    // refresh: 0 = saved, 1 = an update was asked for, 2 = the last update failed. Version 1.3 did not have it.
+    if (!db.prepare('PRAGMA table_info(directory_records)').all().some(c => c.name === 'refresh')) db.exec('ALTER TABLE directory_records ADD COLUMN refresh INTEGER NOT NULL DEFAULT 0');
+
+    // Version 1.6 and older had no due dates, speech comments or email.
+    addColumn('items', 'due', "TEXT NOT NULL DEFAULT ''");
+    addColumn('users', 'verified', 'INTEGER NOT NULL DEFAULT 0'); // the person has shown that the email address is theirs
+    addColumn('users', 'reminders', 'INTEGER NOT NULL DEFAULT 1');
+    addColumn('users', 'lang', "TEXT NOT NULL DEFAULT ''"); // for emails; empty until the page has told us
+    db.exec(`
+    CREATE TABLE IF NOT EXISTS comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      speech_id INTEGER NOT NULL REFERENCES speeches(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      paragraph INTEGER,                 -- empty for a comment on the whole speech
+      quote TEXT NOT NULL DEFAULT '',    -- the start of that paragraph, to find it again after the text is corrected
+      text TEXT NOT NULL,
+      created INTEGER NOT NULL,
+      changed INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS comments_speech ON comments(speech_id);
+    CREATE TABLE IF NOT EXISTS email_links (  -- password resets and email confirmations
+      token_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('reset','confirm')),
+      email TEXT NOT NULL,
+      expires INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS reminders (  -- what has been sent
+      item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      due TEXT NOT NULL,
+      PRIMARY KEY (item_id, user_id, due)
+    );
+    `);
+  },
+  // 2 (1.14.0): the word count is saved, so the list of speeches does not count the words of every transcript each time it is shown
+  () => {
+    addColumn('speeches', 'words', 'INTEGER NOT NULL DEFAULT 0');
+    const save = db.prepare('UPDATE speeches SET words = ? WHERE id = ?');
+    for (const r of db.prepare("SELECT id, transcript FROM speeches WHERE transcript <> ''").all()) save.run(words(r.transcript), r.id);
+  },
+];
+const version = () => db.prepare('PRAGMA user_version').get().user_version;
+if (version() > UPGRADES.length) throw new Error('This database was made by a newer version of Debate tracker. Install that version again, or go back to a backup made by this one.');
+// Foreign keys are off while the tables change, so a table can be built again under its old name
+db.exec('PRAGMA foreign_keys = OFF');
+for (let step = 1; step <= UPGRADES.length; step++) {
+  db.exec('BEGIN IMMEDIATE'); // another process that starts at the same moment (such as remind.js) waits here, then sees the steps as done
+  try {
+    if (version() < step) {
+      UPGRADES[step - 1]();
+      db.exec(`PRAGMA user_version = ${step}`);
+    }
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
-db.exec('CREATE INDEX IF NOT EXISTS speeches_user ON speeches(user_id)');
+db.exec('PRAGMA foreign_keys = ON');
 
 const cache = new Map();
 const q = sql => { if (!cache.has(sql)) cache.set(sql, db.prepare(sql)); return cache.get(sql); };
@@ -186,55 +265,7 @@ function tempPassword() {
   return Array.from({ length: 14 }, () => c[crypto.randomInt(c.length)]).join('');
 }
 
-// Version 1.1 and older had no Google sign-in. google_sub is Google's permanent ID for an account.
-if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'google_sub')) db.exec('ALTER TABLE users ADD COLUMN google_sub TEXT');
-db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_sub)');
-
-// Version 1.2 and older had no Debate Directory records. directory holds a speaker's own choice of profile.
-if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'directory')) db.exec('ALTER TABLE users ADD COLUMN directory TEXT');
-db.exec(`CREATE TABLE IF NOT EXISTS directory_records (
-  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  version TEXT NOT NULL,
-  json TEXT NOT NULL,
-  refresh INTEGER NOT NULL DEFAULT 0
-)`);
-// refresh: 0 = saved, 1 = an update was asked for, 2 = the last update failed. Version 1.3 did not have it.
-if (!db.prepare('PRAGMA table_info(directory_records)').all().some(c => c.name === 'refresh')) db.exec('ALTER TABLE directory_records ADD COLUMN refresh INTEGER NOT NULL DEFAULT 0');
-
-// Version 1.6 and older had no due dates, speech comments or email.
-const addColumn = (table, name, type) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`); };
-addColumn('items', 'due', "TEXT NOT NULL DEFAULT ''");
-addColumn('users', 'verified', 'INTEGER NOT NULL DEFAULT 0'); // the person has shown that the email address is theirs
-addColumn('users', 'reminders', 'INTEGER NOT NULL DEFAULT 1');
-addColumn('users', 'lang', "TEXT NOT NULL DEFAULT ''"); // for emails; empty until the page has told us
-db.exec(`
-CREATE TABLE IF NOT EXISTS comments (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  speech_id INTEGER NOT NULL REFERENCES speeches(id) ON DELETE CASCADE,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  paragraph INTEGER,                 -- empty for a comment on the whole speech
-  quote TEXT NOT NULL DEFAULT '',    -- the start of that paragraph, to find it again after the text is corrected
-  text TEXT NOT NULL,
-  created INTEGER NOT NULL,
-  changed INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS comments_speech ON comments(speech_id);
-CREATE TABLE IF NOT EXISTS email_links (  -- password resets and email confirmations
-  token_hash TEXT PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind TEXT NOT NULL CHECK (kind IN ('reset','confirm')),
-  email TEXT NOT NULL,
-  expires INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS reminders (  -- what has been sent
-  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  due TEXT NOT NULL,
-  PRIMARY KEY (item_id, user_id, due)
-);
-`);
-
 const EMAIL = /^[^\s@<>()",;:]+@(?:[^\s@<>()",;:.]+\.)+[^\s@<>()",;:.]+$/;
 const log = (...what) => console.error(new Date().toISOString(), ...what); // for the server log
 
-module.exports = { DATA_DIR: dir, EMAIL, log, get, all, run, tx, hashPassword, checkPassword, tempPassword };
+module.exports = { DATA_DIR: dir, EMAIL, log, words, get, all, run, tx, hashPassword, checkPassword, tempPassword };

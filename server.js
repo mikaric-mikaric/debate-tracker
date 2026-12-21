@@ -6,7 +6,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const { fork, spawn } = require('node:child_process');
 const { pipeline } = require('node:stream/promises');
-const { DATA_DIR, EMAIL, log, get, all, run, tx, hashPassword, checkPassword, tempPassword } = require('./db');
+const { DATA_DIR, EMAIL, log, words, get, all, run, tx, hashPassword, checkPassword, tempPassword } = require('./db');
 const mail = require('./mail');
 const reminders = require('./reminders');
 const backup = require('./backup');
@@ -226,7 +226,7 @@ function nextSpeech() { // one at a time, because each uses all processor cores
   const finish = () => {
     if (stopping) return; // the recording stays, and the transcription starts again after the restart
     dropAudio(s.id);
-    if (result.text) run("UPDATE speeches SET status = 'done', transcript = ?, seconds = ?, language = ? WHERE id = ?", result.text, result.seconds, result.language || s.language, s.id);
+    if (result.text) run("UPDATE speeches SET status = 'done', transcript = ?, words = ?, seconds = ?, language = ? WHERE id = ?", result.text, words(result.text), result.seconds, result.language || s.language, s.id);
     else run("UPDATE speeches SET status = 'failed', error = ? WHERE id = ?", result.error || 'The transcription stopped unexpectedly. Upload the recording again, or ask an admin to check the server log.', s.id);
     speechJob = null; nextSpeech();
   };
@@ -234,11 +234,13 @@ function nextSpeech() { // one at a time, because each uses all processor cores
   const ended = () => { if (closed) return; closed = true; clearTimeout(limit); if (result.text || result.error) finish(); else setTimeout(finish, 500); };
   child.on('close', ended).on('error', ended);
 }
-const words = t => (t.match(/[\p{L}\p{N}]+(?:['\u2019-][\p{L}\p{N}]+)*/gu) || []).length;
-const speechView = (s, user) => ({ id: s.id, user: s.user_id, uploaded: s.uploaded, tournament: s.tournament, tdate: s.tournament_date, round: s.round, position: s.position, result: s.result, points: s.points,
-  motion: s.motion, language: s.language, status: s.status, error: s.error, seconds: s.seconds, words: words(s.transcript), may: mayOn(user, s.user_id),
-  ...get("SELECT count(*) comments, count(*) || ':' || coalesce(max(changed), 0) rev FROM comments WHERE speech_id = ?", s.id),
+// One speech in a list. may and notes are worked out beforehand, so a long list does not ask the database again for each speech.
+const speechView = (s, may, notes = { comments: 0, rev: '0:0' }) => ({ id: s.id, user: s.user_id, uploaded: s.uploaded, tournament: s.tournament, tdate: s.tournament_date, round: s.round, position: s.position,
+  result: s.result, points: s.points, motion: s.motion, language: s.language, status: s.status, error: s.error, seconds: s.seconds, words: s.words, may, ...notes,
   ...(speechJob?.id === s.id ? { progress: speechJob.progress } : {}) });
+const notesOf = id => get("SELECT count(*) comments, count(*) || ':' || coalesce(max(changed), 0) rev FROM comments WHERE speech_id = ?", id);
+// Everything a list shows, without the transcripts and notes, which can be long
+const LISTED = 'id, user_id, uploaded, tournament, tournament_date, round, position, result, points, motion, language, status, error, seconds, words';
 
 // Speech details. Rounds 1 to 9 are placed 1st to 4th; any other round is an outround, where a team advances or is eliminated.
 const ROUNDS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'OF', 'QF', 'SF', 'GF', 'ESLQF', 'ESLSF', 'ESLF', 'EFLSF', 'EFLF', 'NSF', 'NF'];
@@ -539,7 +541,12 @@ const routes = [
   ['GET', /^\/api\/teams\/(\d+)\/speeches$/, 'user', ({ user, m }) => {
     const t = teamFor(user, m[1]);
     // Everything the team's speakers have spoken, also in earlier teams
-    return { ready: speechOn, speeches: all('SELECT * FROM speeches WHERE user_id IN (SELECT user_id FROM team_speakers WHERE team_id = ?) ORDER BY id DESC', t.id).map(s => speechView(s, user)) };
+    const list = all(`SELECT ${LISTED} FROM speeches WHERE user_id IN (SELECT user_id FROM team_speakers WHERE team_id = ?) ORDER BY id DESC`, t.id);
+    const notes = new Map(all(`SELECT c.speech_id id, count(*) comments, count(*) || ':' || max(c.changed) rev FROM comments c JOIN speeches s ON s.id = c.speech_id
+      WHERE s.user_id IN (SELECT user_id FROM team_speakers WHERE team_id = ?) GROUP BY c.speech_id`, t.id).map(r => [r.id, { comments: r.comments, rev: r.rev }]));
+    const may = new Map(); // the same few speakers own every speech here
+    for (const s of list) if (!may.has(s.user_id)) may.set(s.user_id, mayOn(user, s.user_id));
+    return { ready: speechOn, speeches: list.map(s => speechView(s, may.get(s.user_id), notes.get(s.id))) };
   }],
   ['POST', /^\/api\/teams\/(\d+)\/speeches$/, 'user', ({ user, m, b }) => {
     const t = teamFor(user, m[1]), who = b.user ? idOf(b.user) : user.id; // coaches and admins upload for a speaker
@@ -568,7 +575,7 @@ const routes = [
     finally { receiving.delete(s.id); }
     nextSpeech(); return {};
   }, 'file'],
-  ['GET', /^\/api\/speeches\/(\d+)$/, 'user', ({ user, m }) => { const s = speechOf(user, m[1]); return { ...speechView(s, user), transcript: s.transcript, self: s.self_note, coach: s.coach_note, notes: all('SELECT c.id, c.user_id user, u.name, c.paragraph, c.quote, c.text, c.created FROM comments c JOIN users u ON u.id = c.user_id WHERE c.speech_id = ? ORDER BY c.id', s.id) }; }],
+  ['GET', /^\/api\/speeches\/(\d+)$/, 'user', ({ user, m }) => { const s = speechOf(user, m[1]); return { ...speechView(s, mayOn(user, s.user_id), notesOf(s.id)), transcript: s.transcript, self: s.self_note, coach: s.coach_note, notes: all('SELECT c.id, c.user_id user, u.name, c.paragraph, c.quote, c.text, c.created FROM comments c JOIN users u ON u.id = c.user_id WHERE c.speech_id = ? ORDER BY c.id', s.id) }; }],
   ['PATCH', /^\/api\/speeches\/(\d+)$/, 'user', ({ user, m, b }) => {
     // Each part is changed only if it was sent, and only by those who may
     const s = speechOf(user, m[1]), may = mayOn(user, s.user_id), need = k => { if (!may[k]) throw denied(); };
@@ -580,7 +587,7 @@ const routes = [
       if (d) run('UPDATE speeches SET tournament = ?, tournament_date = ?, round = ?, position = ?, result = ?, points = ?, motion = ? WHERE id = ?', ...Object.values(d), s.id);
       if (b.self !== undefined) run('UPDATE speeches SET self_note = ? WHERE id = ?', text(b.self, 'Self-study notes', 20000, false), s.id);
       if (b.coach !== undefined) run('UPDATE speeches SET coach_note = ? WHERE id = ?', text(b.coach, 'Coach feedback', 20000, false), s.id);
-      if (b.transcript !== undefined) run('UPDATE speeches SET transcript = ? WHERE id = ?', text(b.transcript, 'Transcript', 200000), s.id);
+      if (b.transcript !== undefined) { const v = text(b.transcript, 'Transcript', 200000); run('UPDATE speeches SET transcript = ?, words = ? WHERE id = ?', v, words(v), s.id); }
     });
     return {};
   }, 'long'],
@@ -646,6 +653,16 @@ const routes = [
     try { await mail.send(user.username, Lang.text(user.lang || 'en', 'Test from Debate tracker'), Lang.text(user.lang || 'en', 'Email works. Password resets, confirmations and reminders can be sent.\n')); }
     catch (e) { throw bad(`It did not work. ${e.message}`); }
     return {};
+  }],
+  // A fresh copy of the whole database, to keep away from this server
+  ['GET', /^\/api\/admin\/backup$/, 'admin', async ({ res, user }) => {
+    const file = backup.fresh(), d = new Date(), p = n => String(n).padStart(2, '0');
+    try {
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(file).size, 'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="tracker-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.db"` });
+      await pipeline(fs.createReadStream(file), res);
+      log(`${user.username} downloaded a backup.`);
+    } finally { fs.rmSync(file, { force: true }); }
   }],
   ['POST', /^\/api\/admin\/teams$/, 'admin', ({ b }) => saveTeam(0, adminTeam(b))],
   ['PATCH', /^\/api\/admin\/teams\/(\d+)$/, 'admin', ({ user, m, b }) => saveTeam(teamFor(user, m[1]).id, adminTeam(b))],
@@ -739,7 +756,8 @@ async function handle(req, res) {
     if (access !== 'temp' && user.must_change) throw new Fail(403, 'Choose a new password first.');
     if (access === 'admin' && user.role !== 'admin') throw denied();
   }
-  json(res, 200, await route[3]({ req, res, user, m, b }));
+  const out = await route[3]({ req, res, user, m, b });
+  if (!res.headersSent) json(res, 200, out); // a download has sent its answer already
 }
 const server = http.createServer((req, res) => handle(req, res).catch(e => {
   if (!(e instanceof Fail)) log(req.method, req.url.split('?')[0], e);

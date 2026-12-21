@@ -103,8 +103,8 @@ If another service such as Cloudflare passes visitors on to your web server, the
 | `HOST` | `127.0.0.1` | Address to listen on |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | none | Creates the first admin when the app starts, if there is none. For hosts without a terminal |
 | `DATA_DIR` | `./data` | Folder for the database |
-| `BACKUP_DIR` | `./backups` | Folder for the monthly backups |
-| `BACKUP` | `on` | Set to `off` to turn off the monthly backups |
+| `BACKUP_DIR` | `./backups` | Folder for the backups |
+| `BACKUP` | `on` | Set to `off` to turn off the daily and monthly backups |
 | `BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | none | Google sign-in, see below. These can also go in a `.env` file |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | off, port `465` | Email, see below. Port 587 works too |
 | `SMTP_MAX_PER_HOUR` | `200` | The most emails the app sends in an hour. Reminders can use three quarters of it, so password resets always have room. Lower it if your host allows fewer |
@@ -230,9 +230,11 @@ Stop the app, make a backup, replace all files except the `data`, `backups` and 
 
 ## Backup
 
-Once a month, the app copies the database to the `backups` folder, for example `tracker-2026-12.db`. It keeps the two newest copies. When a third one is made, the oldest is deleted. The first copy is made when the app starts. If the app is not running at the start of a month, the copy is made the next time it runs.
+Once a day, the app copies the database to the `backups` folder, for example `tracker-2026-12-21.db`. It keeps the 7 newest daily copies. The first copy of each month is also kept as a monthly copy, for example `tracker-2026-12.db`, and the 2 newest monthly copies are kept. Older copies are deleted, but only after a new copy has been made and checked. The app looks every hour whether a copy is due, and when it starts. If the app is not running, as on cPanel when nobody uses the site, the copy is made the next time it runs.
 
-The copies hold accounts, teams, progress and transcripts, so keep them private. They do not hold `.env`, or recordings that are still waiting to be transcribed. They are on the same server, so download one now and then, in case the server itself is lost.
+The copies hold accounts, teams, progress and transcripts, so keep them private. They do not hold `.env`, or recordings that are still waiting to be transcribed.
+
+The copies are on the same server, so they are lost if the server is lost. Download one now and then: in the control panel, click **Download backup**. It makes a fresh copy of the database at that moment, so it is never older than the click. Keep it somewhere private, away from the server.
 
 To go back to a copy:
 
