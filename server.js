@@ -309,7 +309,7 @@ const people = (t, emails) => ({
     .map(s => emails ? s : { id: s.id, name: s.name }), // only the coach and admins see email addresses
 });
 const myTeams = u => (u.role === 'admin' ? all('SELECT * FROM teams ORDER BY name')
-  : all('SELECT * FROM teams WHERE coach_id = ?1 OR id IN (SELECT team_id FROM team_speakers WHERE user_id = ?1) ORDER BY name', u.id))
+  : all('SELECT * FROM teams WHERE coach_id = ? OR id IN (SELECT team_id FROM team_speakers WHERE user_id = ?) ORDER BY name', u.id, u.id))
   .map(t => ({ ...people(t, manages(u, t)), manage: manages(u, t) }));
 const publicUser = u => ({ id: u.id, email: u.username, name: u.name, role: u.role, mustChange: !!u.must_change, hasPassword: !!u.password, google: !!u.google_sub, verified: !!u.verified, reminders: !!u.reminders, lang: u.lang });
 function teamView(user, t) {
@@ -365,7 +365,7 @@ function adminTeam(b) {
   return { ...b, speaker1: speaker(b.speaker1), speaker2: speaker(b.speaker2) };
 }
 const coachOnly = user => { if (user.role !== 'coach') throw denied(); };
-const teamsOf = id => all('SELECT name FROM teams WHERE coach_id = ?1 OR id IN (SELECT team_id FROM team_speakers WHERE user_id = ?1) ORDER BY name', id).map(t => t.name);
+const teamsOf = id => all('SELECT name FROM teams WHERE coach_id = ? OR id IN (SELECT team_id FROM team_speakers WHERE user_id = ?) ORDER BY name', id, id).map(t => t.name);
 const lastAdmin = u => u.role === 'admin' && get("SELECT count(*) n FROM users WHERE role = 'admin'").n === 1;
 function userRow(id) { const u = get('SELECT * FROM users WHERE id = ?', idOf(id)); if (!u) throw missing(); return u; }
 function freeEmail(e, id) { if (get('SELECT 1 x FROM users WHERE username = ? AND id <> ?', e, id)) throw bad('An account with that email already exists.'); return e; }
