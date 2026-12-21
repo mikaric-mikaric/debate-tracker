@@ -4,7 +4,7 @@ import { drawRecords } from './records.js';
 import { drawCalendar } from './calendar.js';
 import { drawTalks, drawUpload, talkOpen, upShell } from './speeches.js';
 
-const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const LEVELS = Array.from({ length: Rules.LEVEL.max - Rules.LEVEL.min + 1 }, (_, i) => Rules.LEVEL.min + i);
 const many = () => state.teams.filter(t => t.manage).length > 1;
 // Dictionary keys, translated where they are used
 const K = {

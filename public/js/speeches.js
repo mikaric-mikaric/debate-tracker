@@ -4,29 +4,8 @@ import { route } from './main.js';
 /* ---------- speeches ---------- */
 // A speech belongs to its speaker. The Speeches tab groups them by tournament, newest first; a tournament lists its rounds.
 // Round, position and outround names are the same in every language, so they are never translated.
-const ROUNDS = [
-  '1',
-  '2',
-  '3',
-  '4',
-  '5',
-  '6',
-  '7',
-  '8',
-  '9',
-  'OF',
-  'QF',
-  'SF',
-  'GF',
-  'ESLQF',
-  'ESLSF',
-  'ESLF',
-  'EFLSF',
-  'EFLF',
-  'NSF',
-  'NF',
-];
-const POSITIONS = ['PM', 'DPM', 'LO', 'DLO', 'GM', 'GW', 'OM', 'OW'];
+// ROUNDS, POSITIONS, resultsFor and LANGUAGES are shared with the server, in public/rules.js.
+const { ROUNDS, POSITIONS, resultsFor, LANGUAGES, POINTS, MAX_UPLOAD_MB } = Rules;
 const PLACES = {
   1: '1st place',
   2: '2nd place',
@@ -35,39 +14,7 @@ const PLACES = {
   advanced: 'Advanced',
   eliminated: 'Eliminated',
 };
-const resultsFor = round => (!round ? [] : /^[1-9]$/.test(round) ? ['1', '2', '3', '4'] : ['advanced', 'eliminated']); // any round that is not 1 to 9 is an outround
 const roundName = r => (/^[1-9]$/.test(r) ? tr`Round ${r}` : r || tr`No round`);
-const LANGS = [
-  'en',
-  'hr',
-  'bs',
-  'sr',
-  'sl',
-  'mk',
-  'de',
-  'fr',
-  'es',
-  'it',
-  'pt',
-  'nl',
-  'pl',
-  'cs',
-  'sk',
-  'hu',
-  'ro',
-  'bg',
-  'el',
-  'tr',
-  'ru',
-  'uk',
-  'ar',
-  'he',
-  'hi',
-  'id',
-  'ja',
-  'ko',
-  'zh',
-];
 const langName = c => {
   try {
     return new Intl.DisplayNames([Lang.locale()], { type: 'language' }).of(c);
@@ -606,8 +553,8 @@ function detailRows(s = {}) {
         el('input', {
           id: 'd-points',
           type: 'number',
-          min: 50,
-          max: 100,
+          min: POINTS.min,
+          max: POINTS.max,
           step: 1,
           inputMode: 'numeric',
           value: s.points ?? '',
@@ -669,7 +616,7 @@ export function upShell() {
       el(
         'select',
         { id: 'up-lang' },
-        ...[['', tr`Detect automatically`], ...LANGS.map(c => [c, langName(c)])].map(([value, textContent]) =>
+        ...[['', tr`Detect automatically`], ...LANGUAGES.map(c => [c, langName(c)])].map(([value, textContent]) =>
           el('option', { value, textContent, selected: value === saved }),
         ),
       ),
@@ -719,7 +666,7 @@ async function upload() {
   err.textContent = '';
   try {
     if (!file) throw new Error(tr`Choose a recording.`);
-    if (file.size > 200 * 1024 * 1024)
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024)
       throw new Error(tr`This file is larger than 200 MB. Use an audio file instead of a video.`);
     send.disabled = true;
     const lang = $('up-lang').value;
