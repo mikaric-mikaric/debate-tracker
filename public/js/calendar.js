@@ -114,8 +114,9 @@ function editPlan(t) {
     if (v.start && /^\d{4}-\d\d-\d\d$/.test(v.start)) { first = monthOf(v.start); picked = v.start; }
     await drawCalendar(true);
   });
-  $('fields').replaceChildren(field(tr`Tournament`, name), el('div', { className: 'pair' }, field(tr`First day`, start), field(tr`Last day (optional)`, end)),
+  // A speaker has no speaker to choose, and an edit has no partner box: those places are left out, not shown as empty
+  $('fields').replaceChildren(...[field(tr`Tournament`, name), el('div', { className: 'pair' }, field(tr`First day`, start), field(tr`Last day (optional)`, end)),
     pick ? field(tr`Speaker`, pick) : null,
-    partner ? el('label', { className: 'tick' }, partner, el('span', { textContent: pick ? tr`Also add it for the other speaker` : tr`Also add it to my partner's calendar` })) : null);
+    partner ? el('label', { className: 'tick' }, partner, el('span', { textContent: pick ? tr`Also add it for the other speaker` : tr`Also add it to my partner's calendar` })) : null].filter(Boolean));
   name.focus();
 }
