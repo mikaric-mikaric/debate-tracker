@@ -14,7 +14,11 @@ const pages = require('./lib/pages');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 
-// Each part of the site brings its own routes: [method, pattern, access, handler, body]
+// Each part of the site brings its own routes. A route is { method, path, access, handle, body }:
+// - path: a pattern for the address; its groups reach the handler as params[1], params[2] ...
+// - access: 'public', 'temp' (signed in, also before the first password change), 'user' or 'admin'
+// - handle({ req, res, user, params, data }): gives what is sent back as JSON. data is the JSON the browser sent.
+// - body (optional): 'long' allows a longer JSON body; 'file' takes raw bytes, which the handler reads itself
 const routes = [
   accounts,
   google,
@@ -67,30 +71,30 @@ async function handle(req, res) {
   if (google.googleOn && req.method === 'GET' && url === '/auth/google/callback')
     return google.googleCallback(req, res);
   if (!url.startsWith('/api/')) return pages.serve(req, res, url);
-  let m;
-  const route = routes.find(r => r[0] === req.method && (m = r[1].exec(url)));
+  let params;
+  const route = routes.find(r => r.method === req.method && (params = r.path.exec(url)));
   if (!route) throw new Fail(404, 'Not found.');
-  let b = {};
+  let data = {};
   if (req.method !== 'GET') {
     // Other sites cannot send these requests with a person's session
     const site = req.headers['sec-fetch-site'];
     if (
       (site && site !== 'same-origin') ||
-      !(route[4] === 'file' ? /^application\/octet-stream$/ : /^application\/json\b/).test(
+      !(route.body === 'file' ? /^application\/octet-stream$/ : /^application\/json\b/).test(
         req.headers['content-type'] || '',
       )
     )
       throw denied();
-    if (route[4] !== 'file') b = await body(req, route[4] === 'long' ? 1500000 : 300000); // a long transcript needs more room
+    if (route.body !== 'file') data = await body(req, route.body === 'long' ? 1500000 : 300000); // a long transcript needs more room
   }
   const user = currentUser(req),
-    access = route[2];
+    access = route.access;
   if (access !== 'public') {
     if (!user) throw new Fail(401, 'Sign in to continue.');
     if (access !== 'temp' && user.must_change) throw new Fail(403, 'Choose a new password first.');
     if (access === 'admin' && user.role !== 'admin') throw denied();
   }
-  const out = await route[3]({ req, res, user, m, b });
+  const out = await route.handle({ req, res, user, params, data });
   if (!res.headersSent) json(res, 200, out); // a download has sent its answer already
 }
 const server = http.createServer((req, res) =>

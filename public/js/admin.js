@@ -1,4 +1,4 @@
-import { S, $, and, api, confirmDelete, dialog, el, toast, tr, you } from './core.js';
+import { state, $, and, api, confirmDelete, dialog, el, toast, tr, you } from './core.js';
 import { boot, reload } from './main.js';
 
 /* ---------- control panel ---------- */
@@ -70,7 +70,7 @@ export function adminView({ users, teams: ts, skills }) {
       ],
       async v => {
         const r = await (u ? api('PATCH', '/admin/users/' + u.id, v) : api('POST', '/admin/users', v));
-        if (u?.id === S.me.id) await boot();
+        if (u?.id === state.me.id) await boot();
         else await reload();
         if (r.password) showPassword(v, r.password);
       },
@@ -225,7 +225,7 @@ export function adminView({ users, teams: ts, skills }) {
             textContent: tr`Download backup`,
           }),
         ),
-        S.config.mail
+        state.config.mail
           ? el(
               'p',
               { className: 'soft' },
@@ -238,7 +238,7 @@ export function adminView({ users, teams: ts, skills }) {
                   e.target.disabled = true;
                   try {
                     await api('POST', '/admin/mail');
-                    toast(tr`Sent to ${S.me.email}.`);
+                    toast(tr`Sent to ${state.me.email}.`);
                   } catch (x) {
                     toast(x.message);
                   } finally {
@@ -258,13 +258,13 @@ export function adminView({ users, teams: ts, skills }) {
               'tr',
               {},
               cell('', you(u)),
-              cell(tr`Email`, u.email + (S.config.mail && !u.verified ? ' ' + tr`(not confirmed)` : '')),
+              cell(tr`Email`, u.email + (state.config.mail && !u.verified ? ' ' + tr`(not confirmed)` : '')),
               cell(tr`Role`, tr(ROLES.find(r => r[0] === u.role)[1])),
               cell(tr`Teams`, u.teams.join(', ') || tr`None`),
               cell(
                 '',
                 btn(tr`Edit`, u.name, () => editUser(u)),
-                u.id === S.me.id
+                u.id === state.me.id
                   ? null
                   : btn(tr`Reset password`, u.name, () =>
                       dialog(
@@ -282,7 +282,7 @@ export function adminView({ users, teams: ts, skills }) {
                         },
                       ),
                     ),
-                u.id === S.me.id
+                u.id === state.me.id
                   ? null
                   : btn(tr`Delete`, u.name, () =>
                       confirmDelete(

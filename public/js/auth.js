@@ -1,4 +1,4 @@
-import { S, $, api, dialog, el, toast, tr } from './core.js';
+import { state, $, api, dialog, el, toast, tr } from './core.js';
 import { boot } from './main.js';
 
 /* ---------- sign in and passwords ---------- */
@@ -38,13 +38,13 @@ function card(title, text, rows, button, go, other, google) {
   return err;
 } // redraws the current sign-in page in another language
 const googleLink = () =>
-  S.config?.google
+  state.config?.google
     ? el('a', { className: 'google', href: '/auth/google', textContent: tr`Continue with Google` })
     : null;
 const emailField = id =>
   field(id, { type: 'email', autocomplete: 'username', autocapitalize: 'none', spellcheck: false });
 export function login(msg) {
-  S.again = () => login();
+  state.again = () => login();
   const u = emailField('u'),
     p = field('p', { type: 'password', autocomplete: 'current-password' });
   card(
@@ -59,7 +59,7 @@ export function login(msg) {
     [tr`Create an account`, signup],
     true,
   ).textContent = msg || '';
-  if (S.config?.mail)
+  if (state.config?.mail)
     $('login')
       .querySelector('form')
       .append(
@@ -73,7 +73,7 @@ export function login(msg) {
       );
 }
 function forgot(value) {
-  S.again = () => forgot('');
+  state.again = () => forgot('');
   const u = emailField('fe');
   u.value = value;
   card(
@@ -90,10 +90,10 @@ function forgot(value) {
 }
 // Pages opened from a link in an email
 export function linkPage([, kind, token]) {
-  S.again = () => linkPage([0, kind, token]);
+  state.again = () => linkPage([0, kind, token]);
   history.replaceState(null, '', location.pathname); // the link should not stay in the address bar
-  S.me = null;
-  S.cur = null;
+  state.me = null;
+  state.cur = null;
   const back = [tr`Cancel`, () => boot()];
   if (kind === 'confirm')
     return card(
@@ -127,7 +127,7 @@ export function linkPage([, kind, token]) {
 }
 export const linkHash = () => /^#(reset|confirm)-([\w-]+)$/.exec(location.hash);
 function signup() {
-  S.again = signup;
+  state.again = signup;
   const n = field('sn', { autocomplete: 'name' }),
     u = emailField('se'),
     r = el(
@@ -165,7 +165,7 @@ function signup() {
 }
 // After Google: choose a role, or connect an account that already uses this email
 export async function googleFinish() {
-  S.again = googleFinish;
+  state.again = googleFinish;
   let p;
   try {
     p = await api('GET', '/google');
@@ -215,14 +215,14 @@ export async function googleFinish() {
   );
 }
 export function firstPassword() {
-  S.again = firstPassword;
+  state.again = firstPassword;
   const mk = (id, autocomplete) => field(id, { type: 'password', autocomplete }),
     c = mk('pc', 'current-password'),
     n = mk('pn', 'new-password'),
     n2 = mk('pn2', 'new-password');
   card(
     tr`Choose your password`,
-    tr`Welcome, ${S.me.name}. Replace your temporary password to continue. Use at least 10 characters.`,
+    tr`Welcome, ${state.me.name}. Replace your temporary password to continue. Use at least 10 characters.`,
     [
       [tr`Temporary password`, c],
       [tr`New password`, n],
@@ -253,7 +253,7 @@ $('notice-send').onclick = async e => {
   e.target.disabled = true;
   try {
     await api('POST', '/me/confirm');
-    toast(tr`A new link is on its way to ${S.me.email}. Check your spam folder too.`);
+    toast(tr`A new link is on its way to ${state.me.email}. Check your spam folder too.`);
   } catch (x) {
     toast(x.message);
   } finally {
@@ -271,14 +271,18 @@ $('remind').onclick = () =>
           ['yes', tr`Yes`],
           ['no', tr`No`],
         ],
-        S.me.reminders ? 'yes' : 'no',
+        state.me.reminders ? 'yes' : 'no',
       ],
     ],
     async v => {
       await api('PUT', '/me/reminders', { on: v.on === 'yes' });
-      S.me.reminders = v.on === 'yes';
+      state.me.reminders = v.on === 'yes';
     },
-    { text: S.me.verified ? tr`Reminders go to ${S.me.email}.` : tr`Reminders start once you confirm ${S.me.email}.` },
+    {
+      text: state.me.verified
+        ? tr`Reminders go to ${state.me.email}.`
+        : tr`Reminders start once you confirm ${state.me.email}.`,
+    },
   );
 $('out').onclick = async () => {
   try {
@@ -286,10 +290,10 @@ $('out').onclick = async () => {
   } catch (e) {
     return toast(e.message);
   }
-  S.me = null;
-  S.cur = null;
-  S.teams = [];
-  S.tab = 'training';
+  state.me = null;
+  state.cur = null;
+  state.teams = [];
+  state.tab = 'training';
   history.replaceState(null, '', location.pathname);
   login();
 };

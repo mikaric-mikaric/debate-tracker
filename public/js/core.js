@@ -1,7 +1,7 @@
 // Shared by every part of the page: the state, the dialog, messages, and talking to the server.
 // This file imports nothing, so it is ready before the others run.
 // What the page is showing. Each part of the page reads and changes it here.
-export const S = {
+export const state = {
   tab: 'training',
   config: null,
   me: null,
@@ -37,9 +37,9 @@ export async function api(method, url, data) {
   }
   const j = await r.json().catch(() => ({}));
   if (r.ok) return j;
-  if (r.status === 401 && S.me) {
-    S.me = null;
-    S.cur = null;
+  if (r.status === 401 && state.me) {
+    state.me = null;
+    state.cur = null;
     if ($('dlg').open) $('dlg').close();
     document.dispatchEvent(new CustomEvent('signed-out'));
   } // auth.js shows the sign-in page
@@ -79,7 +79,7 @@ export function dialog(title, fields, fn, o = {}) {
           'fieldset',
           {},
           el('legend', { textContent: label }),
-          ...S.teams
+          ...state.teams
             .filter(x => x.manage)
             .map(x => {
               const c = el('input', { type: 'checkbox', value: x.id, checked: x.id === value });
@@ -144,6 +144,6 @@ export const today = () => {
   const d = new Date();
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 };
-export const you = p => p.name + (p.id === S.me.id ? ' ' + tr`(you)` : '');
+export const you = p => p.name + (p.id === state.me.id ? ' ' + tr`(you)` : '');
 export const and = () => ' ' + tr('and') + ' ';
 export const ms = d => Date.parse(d + 'T00:00:00Z');

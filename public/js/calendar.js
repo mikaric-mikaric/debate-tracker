@@ -1,5 +1,5 @@
 // The Calendar tab: two months side by side, and a third column with the way to other months, the legend and the chosen day.
-import { S, $, api, confirmDelete, dialog, el, nice, toast, today, tr, you } from './core.js';
+import { state, $, api, confirmDelete, dialog, el, nice, toast, today, tr, you } from './core.js';
 import { KINDS, lastDay, marks, monthCells, monthOf, shift } from './calgrid.js';
 
 let first = null,
@@ -49,21 +49,24 @@ const dayName = d =>
     timeZone: 'UTC',
   });
 const nameOf = id => {
-  const s = S.cur.speakers.find(x => x.id === id);
+  const s = state.cur.speakers.find(x => x.id === id);
   return s ? you(s) : '';
 };
-const canPlan = () => S.cur.manage || S.cur.speakers.some(s => s.id === S.me.id);
+const canPlan = () => state.cur.manage || state.cur.speakers.some(s => s.id === state.me.id);
 
 // Fetches the two months when they, or the team, change. Polling and other redraws reuse what was fetched, then fetch again.
 export async function drawCalendar(fresh) {
   if (!first) first = monthOf(today());
-  const key = JSON.stringify([S.cur.id, first]);
+  const key = JSON.stringify([state.cur.id, first]);
   if (!fresh && asked === key && data) paint();
   const mine = ++loading,
     tz = new Date().getTimezoneOffset();
   try {
-    const d = await api('GET', `/teams/${S.cur.id}/calendar?from=${first}-01&to=${lastDay(shift(first, 1))}&tz=${tz}`);
-    if (mine !== loading || JSON.stringify([S.cur?.id, first]) !== key) return;
+    const d = await api(
+      'GET',
+      `/teams/${state.cur.id}/calendar?from=${first}-01&to=${lastDay(shift(first, 1))}&tz=${tz}`,
+    );
+    if (mine !== loading || JSON.stringify([state.cur?.id, first]) !== key) return;
     data = d;
     asked = key;
     paint();
@@ -78,11 +81,11 @@ const go = ym => {
 };
 
 function paint() {
-  if (S.tab !== 'calendar' || !$('calendar')) return;
-  const sig = JSON.stringify([data, first, picked, who, [...hide], folded(), Lang.now(), today(), S.cur.speakers]);
+  if (state.tab !== 'calendar' || !$('calendar')) return;
+  const sig = JSON.stringify([data, first, picked, who, [...hide], folded(), Lang.now(), today(), state.cur.speakers]);
   if ($('calendar').sig === sig) return;
   $('calendar').sig = sig;
-  if (who !== 'both' && !S.cur.speakers.some(s => s.id === who)) who = 'both';
+  if (who !== 'both' && !state.cur.speakers.some(s => s.id === who)) who = 'both';
   const focus = document.activeElement?.id,
     days = marks(data, who, hide);
   $('calendar').replaceChildren(
@@ -172,7 +175,7 @@ function side(days) {
   const speakers = el(
     'div',
     { className: 'tabs', role: 'group', ariaLabel: tr`Whose events` },
-    ...[['both', tr`Both speakers`], ...S.cur.speakers.map(s => [s.id, you(s)])].map(([v, textContent]) =>
+    ...[['both', tr`Both speakers`], ...state.cur.speakers.map(s => [s.id, you(s)])].map(([v, textContent]) =>
       el('button', {
         id: 'cal-who-' + v,
         textContent,
@@ -374,19 +377,23 @@ function editPlan(t) {
     value: t?.date || (picked && picked >= today() ? picked : ''),
   });
   const end = el('input', { type: 'date', id: 'p-end', value: t?.end || '' });
-  const self = S.cur.speakers.some(s => s.id === S.me.id),
+  const self = state.cur.speakers.some(s => s.id === state.me.id),
     pick =
-      !t && S.cur.manage && !self
-        ? el('select', { id: 'p-user' }, ...S.cur.speakers.map(s => el('option', { value: s.id, textContent: s.name })))
+      !t && state.cur.manage && !self
+        ? el(
+            'select',
+            { id: 'p-user' },
+            ...state.cur.speakers.map(s => el('option', { value: s.id, textContent: s.name })),
+          )
         : null;
   const partner = t ? null : el('input', { type: 'checkbox', id: 'p-partner', checked: true });
   dialog(t ? tr`Edit planned tournament` : tr`Add planned tournament`, [], async () => {
     const v = { name: name.value, start: start.value, end: end.value };
     if (t) await api('PATCH', '/plans/' + t.plan, v);
     else
-      await api('POST', `/teams/${S.cur.id}/plans`, {
+      await api('POST', `/teams/${state.cur.id}/plans`, {
         ...v,
-        user: pick ? Number(pick.value) : S.me.id,
+        user: pick ? Number(pick.value) : state.me.id,
         partner: partner.checked,
       });
     if (v.start && /^\d{4}-\d\d-\d\d$/.test(v.start)) {

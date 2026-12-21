@@ -1,4 +1,4 @@
-import { S, $, api, dec, dialog, el, ms, nice, tr, you } from './core.js';
+import { state, $, api, dec, dialog, el, ms, nice, tr, you } from './core.js';
 import { act, poll, route } from './main.js';
 
 /* ---------- competition record (Debate Directory) ---------- */
@@ -7,12 +7,13 @@ export function waitForRecords() {
   // a first lookup takes a few seconds
   clearTimeout(recordTimer);
   const busy =
-    S.tab === 'speeches' || S.tab === 'upload'
-      ? S.cur?.talks?.speeches.some(s => ['uploading', 'queued', 'running'].includes(s.status))
-      : S.cur?.records && Object.values(S.cur.records).some(r => r.status === 'pending' || r.update === 'running');
+    state.tab === 'speeches' || state.tab === 'upload'
+      ? state.cur?.talks?.speeches.some(s => ['uploading', 'queued', 'running'].includes(s.status))
+      : state.cur?.records &&
+        Object.values(state.cur.records).some(r => r.status === 'pending' || r.update === 'running');
   if (busy)
     recordTimer = setTimeout(() => {
-      if (S.cur && !$('dlg').open) poll();
+      if (state.cur && !$('dlg').open) poll();
       else waitForRecords();
     }, 3000);
 }
@@ -148,7 +149,7 @@ function motionBars(r, max) {
   );
 }
 function chooseProfile(s) {
-  const r = S.cur.records[s.id],
+  const r = state.cur.records[s.id],
     save = v => api('PUT', `/users/${s.id}/directory`, v),
     done = async () => {
       await route();
@@ -191,8 +192,8 @@ function chooseProfile(s) {
   );
 }
 function recordCard(s, speaks, ratings, max) {
-  const r = S.cur.records[s.id],
-    can = s.id === S.me.id || S.me.role === 'admin',
+  const r = state.cur.records[s.id],
+    can = s.id === state.me.id || state.me.role === 'admin',
     head = el('h2', { textContent: you(s) });
   const change = t =>
     can
@@ -214,7 +215,7 @@ function recordCard(s, speaks, ratings, max) {
   const when = r.fetched
     ? tr`Saved ${new Date(r.fetched).toLocaleString(Lang.locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}.`
     : '';
-  const state = () =>
+  const savedWhen = () =>
     el('p', {
       className: 'soft',
       role: 'status',
@@ -226,7 +227,7 @@ function recordCard(s, speaks, ratings, max) {
       {},
       head,
       el('p', { className: 'soft', textContent: t }),
-      again && r.fetched ? state() : null,
+      again && r.fetched ? savedWhen() : null,
       el('div', { className: 'acts' }, again ? refresh(again) : null, change(b)),
     );
   if (r.status === 'pending')
@@ -308,7 +309,7 @@ function recordCard(s, speaks, ratings, max) {
       }),
       r.institution ? ', ' + r.institution : '',
     ),
-    state(),
+    savedWhen(),
     el('div', { className: 'acts' }, refresh(tr`Update record`), change(tr`Wrong person?`)),
     el(
       'dl',
@@ -366,19 +367,19 @@ function recordCard(s, speaks, ratings, max) {
   );
 }
 export function drawRecords() {
-  const sig = JSON.stringify([S.cur.records, S.cur.speakers]);
+  const sig = JSON.stringify([state.cur.records, state.cur.speakers]);
   if ($('record').sig === sig) return;
   $('record').sig = sig;
   const open = [...$('record').querySelectorAll('section')].map(s => s.querySelector('details')?.open),
     focus = document.activeElement?.id,
-    rs = S.cur.speakers.map(s => S.cur.records[s.id]),
+    rs = state.cur.speakers.map(s => state.cur.records[s.id]),
     found = rs.filter(r => r.status === 'found');
   const speaks = rangeOf(found.map(speaksOf)),
     ratings = rangeOf(found.map(ratingsOf)),
     max = Math.max(0.1, ...found.flatMap(r => r.motions.map(m => Math.abs(m.diff))));
   sizes.disconnect();
   $('record').replaceChildren(
-    ...S.cur.speakers.map(s => recordCard(s, speaks, ratings, max)),
+    ...state.cur.speakers.map(s => recordCard(s, speaks, ratings, max)),
     el(
       'p',
       { className: 'soft credit' },

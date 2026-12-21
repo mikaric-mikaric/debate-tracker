@@ -1,4 +1,4 @@
-import { S, $, api, confirmDelete, dialog, el, nice, toast, tr, you } from './core.js';
+import { state, $, api, confirmDelete, dialog, el, nice, toast, tr, you } from './core.js';
 import { route } from './main.js';
 
 /* ---------- speeches ---------- */
@@ -84,7 +84,7 @@ export async function refreshTalks(list) {
       talkOpen.set(s.id, await api('GET', '/speeches/' + s.id));
 }
 const keyOf = s => (s.tournament ? JSON.stringify([s.tournament, s.tdate]) : 'practice');
-const speakerOf = s => S.cur.speakers.find(x => x.id === s.user) || { id: s.user, name: '?' };
+const speakerOf = s => state.cur.speakers.find(x => x.id === s.user) || { id: s.user, name: '?' };
 const stateOf = s =>
   ({
     uploading: tr`Uploading\u2026`,
@@ -132,22 +132,22 @@ const facts = (s, o = {}) =>
     .join(' \u00b7 ');
 
 export function drawTalks() {
-  const t = S.cur.talks,
+  const t = state.cur.talks,
     box = $('speeches');
   if (!t) return box.replaceChildren(el('p', { className: 'soft', textContent: tr`Loading\u2026` }));
-  if (S.talkAt?.s && !t.speeches.some(s => s.id === S.talkAt.s)) S.talkAt = null; // deleted, or its speaker left the team
-  if (S.talkAt?.t && !t.speeches.some(s => keyOf(s) === S.talkAt.t)) S.talkAt = null;
-  const full = S.talkAt?.s && talkOpen.get(S.talkAt.s);
+  if (state.talkAt?.s && !t.speeches.some(s => s.id === state.talkAt.s)) state.talkAt = null; // deleted, or its speaker left the team
+  if (state.talkAt?.t && !t.speeches.some(s => keyOf(s) === state.talkAt.t)) state.talkAt = null;
+  const full = state.talkAt?.s && talkOpen.get(state.talkAt.s);
   // Rebuilt only when something changed, so keyboard focus and scrolling stay
-  const sig = JSON.stringify([Lang.now(), S.talkAt, t, full, S.cur.speakers, S.me.id]);
+  const sig = JSON.stringify([Lang.now(), state.talkAt, t, full, state.cur.speakers, state.me.id]);
   if (box.sig === sig) return;
   box.sig = sig;
   const a = document.activeElement,
     fid = box.contains(a) ? a.id : '';
-  if (S.talkAt?.s)
+  if (state.talkAt?.s)
     box.replaceChildren(
       ...talkView(
-        t.speeches.find(s => s.id === S.talkAt.s),
+        t.speeches.find(s => s.id === state.talkAt.s),
         full,
       ),
     );
@@ -160,17 +160,17 @@ export function drawTalks() {
         textContent: t.ready
           ? tr`Recordings are transcribed on this server and then deleted. Your team can read the transcripts and leave feedback.`
           : tr`Transcription is not set up on this server yet.` +
-            (S.me.role === 'admin' ? ' ' + tr`The README explains how.` : ''),
+            (state.me.role === 'admin' ? ' ' + tr`The README explains how.` : ''),
       }),
       ...recent(t.speeches),
-      ...(S.talkAt?.t ? roundList(t.speeches) : tournamentList(t.speeches)),
+      ...(state.talkAt?.t ? roundList(t.speeches) : tournamentList(t.speeches)),
     );
   if (fid) $(fid)?.focus();
 }
 // Quick ways back into self-study: a speaker's own three newest; for coaches and admins, the team's
 function recent(list) {
-  const own = S.cur.speakers.some(s => s.id === S.me.id),
-    mine = (own ? list.filter(s => s.user === S.me.id) : list)
+  const own = state.cur.speakers.some(s => s.id === state.me.id),
+    mine = (own ? list.filter(s => s.user === state.me.id) : list)
       .slice()
       .sort((a, b) => b.uploaded - a.uploaded)
       .slice(0, 3);
@@ -222,7 +222,7 @@ function tournamentList(list) {
             {
               id: 'tour-' + i,
               onclick: () => {
-                S.talkAt = { t: g.key };
+                state.talkAt = { t: g.key };
                 drawTalks();
                 $('back-tours')?.focus();
               },
@@ -237,14 +237,14 @@ function tournamentList(list) {
   ];
 }
 function roundList(list) {
-  const g = tournaments(list).find(x => x.key === S.talkAt.t);
+  const g = tournaments(list).find(x => x.key === state.talkAt.t);
   return [
     el('button', {
       className: 'back',
       id: 'back-tours',
       textContent: '\u2190 ' + tr`All tournaments`,
       onclick: () => {
-        S.talkAt = null;
+        state.talkAt = null;
         drawTalks();
       },
     }),
@@ -270,13 +270,13 @@ function roundList(list) {
   ];
 }
 async function openTalk(id) {
-  const s = S.cur.talks.speeches.find(x => x.id === id);
+  const s = state.cur.talks.speeches.find(x => x.id === id);
   try {
     if (s.status === 'done') talkOpen.set(id, await api('GET', '/speeches/' + id));
   } catch (e) {
     return toast(e.message);
   }
-  S.talkAt = { s: id, back: keyOf(s) };
+  state.talkAt = { s: id, back: keyOf(s) };
   drawTalks();
   scrollTo(0, $('speeches').offsetTop - 20);
   $('back-talk')?.focus();
@@ -288,7 +288,7 @@ const reopen = async id => {
 
 // One speech: its details, the two notes, and the transcript with comments beside each paragraph
 function talkView(s, full) {
-  const g = tournaments(S.cur.talks.speeches).find(x => x.key === keyOf(s)),
+  const g = tournaments(state.cur.talks.speeches).find(x => x.key === keyOf(s)),
     title = (s.tournament || tr`Practice / no tournament`) + ', ' + roundName(s.round);
   const pace = s.seconds >= 30 ? ', ' + tr`${Math.round((s.words / s.seconds) * 60)} words per minute` : '';
   const copy = async () => {
@@ -326,7 +326,7 @@ function talkView(s, full) {
       id: 'back-talk',
       textContent: '\u2190 ' + tr`Back to ${groupName(g)}`,
       onclick: () => {
-        S.talkAt = { t: g.key };
+        state.talkAt = { t: g.key };
         drawTalks();
       },
     }),
@@ -393,7 +393,7 @@ function talkView(s, full) {
                   async () => {
                     await api('DELETE', '/speeches/' + s.id);
                     talkOpen.delete(s.id);
-                    S.talkAt = { t: g.key };
+                    state.talkAt = { t: g.key };
                     await route();
                   },
                 ),
@@ -445,7 +445,7 @@ function talkBody(s) {
       el(
         'p',
         { className: 'by' },
-        el('strong', { textContent: c.name + (c.user === S.me.id ? ' ' + tr`(you)` : '') }),
+        el('strong', { textContent: c.name + (c.user === state.me.id ? ' ' + tr`(you)` : '') }),
         ' ' +
           new Date(c.created).toLocaleDateString(Lang.locale(), { day: 'numeric', month: 'short', year: 'numeric' }),
       ),
@@ -456,7 +456,7 @@ function talkBody(s) {
           })
         : null,
       el('p', { textContent: c.text }),
-      c.user === S.me.id || S.me.role === 'admin'
+      c.user === state.me.id || state.me.role === 'admin'
         ? el(
             'div',
             { className: 'acts' },
@@ -556,13 +556,13 @@ function detailRows(s = {}) {
         ...opts.map(([value, textContent]) => el('option', { value, textContent, selected: value === (v ?? '') })),
       ),
     );
-  const names = [...new Set(S.cur.talks.speeches.map(x => x.tournament).filter(Boolean))];
+  const names = [...new Set(state.cur.talks.speeches.map(x => x.tournament).filter(Boolean))];
   const tour = el('input', { id: 'd-tournament', type: 'text', autocomplete: 'off', value: s.tournament || '' });
   tour.setAttribute('list', 'd-tournaments');
   const date = el('input', { id: 'd-tdate', type: 'date', value: s.tdate || '' });
   tour.onchange = () => {
     // a known tournament brings its date along
-    const known = S.cur.talks.speeches
+    const known = state.cur.talks.speeches
       .filter(x => x.tournament === tour.value.trim() && x.tdate)
       .sort((a, b) => (a.tdate < b.tdate ? 1 : -1))[0];
     if (known && !date.value) date.value = known.tdate;
@@ -644,7 +644,7 @@ export function upShell() {
       return '';
     }
   })();
-  const who = S.cur.speakers.filter(s => s.id === S.me.id || S.cur.manage); // speakers upload their own; coaches and admins upload for either
+  const who = state.cur.speakers.filter(s => s.id === state.me.id || state.cur.manage); // speakers upload their own; coaches and admins upload for either
   const form = el(
     'form',
     { id: 'up-form', noValidate: true },
@@ -692,26 +692,26 @@ export function upShell() {
     form,
   );
   const notes = () => {
-    const u = +($('up-user')?.value || S.me.id);
-    $('up-self-l').hidden = !(u === S.me.id || S.me.role === 'admin');
-    $('up-coach-l').hidden = !S.cur.manage;
+    const u = +($('up-user')?.value || state.me.id);
+    $('up-self-l').hidden = !(u === state.me.id || state.me.role === 'admin');
+    $('up-coach-l').hidden = !state.cur.manage;
   };
   $('up-user')?.addEventListener('change', notes);
   notes();
 }
 export function drawUpload() {
-  const t = S.cur.talks;
+  const t = state.cur.talks;
   if (!t) return;
   $('up-note').textContent = t.ready
     ? tr`Recordings are transcribed on this server and then deleted. Your team can read the transcripts and leave feedback.`
     : tr`Transcription is not set up on this server yet.` +
-      (S.me.role === 'admin' ? ' ' + tr`The README explains how.` : '');
+      (state.me.role === 'admin' ? ' ' + tr`The README explains how.` : '');
   if (!$('d-tournament')) $('up-details').replaceChildren(...detailRows()); // after the speeches are loaded, for the list of tournaments
   for (const x of $('up-form').elements) if (x.id !== 'd-result') x.disabled = !t.ready;
   if (!t.ready) $('d-result').disabled = true;
 }
 async function upload() {
-  const team = S.cur.id,
+  const team = state.cur.id,
     file = $('up-file').files[0],
     send = $('up-send'),
     err = $('up-err'),
@@ -754,10 +754,10 @@ async function upload() {
       );
     }
     toast(tr`Uploaded. The transcript is usually ready within a few minutes.`);
-    if (S.cur?.id === team) {
+    if (state.cur?.id === team) {
       upShell();
-      S.tab = 'speeches';
-      S.talkAt = null;
+      state.tab = 'speeches';
+      state.talkAt = null;
       await route();
     }
   } catch (e) {

@@ -1,11 +1,11 @@
-import { S, $, and, api, confirmDelete, dialog, el, ms, nice, toast, today, tr, you } from './core.js';
+import { state, $, and, api, confirmDelete, dialog, el, ms, nice, toast, today, tr, you } from './core.js';
 import { act, editTeam, route } from './main.js';
 import { drawRecords } from './records.js';
 import { drawCalendar } from './calendar.js';
 import { drawTalks, drawUpload, talkOpen, upShell } from './speeches.js';
 
 const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-const many = () => S.teams.filter(t => t.manage).length > 1;
+const many = () => state.teams.filter(t => t.manage).length > 1;
 // Dictionary keys, translated where they are used
 const K = {
   debates: {
@@ -41,9 +41,9 @@ const K = {
 };
 
 export function shell() {
-  S.filt = { debates: 'all', materials: 'all' };
+  state.filt = { debates: 'all', materials: 'all' };
   const add = (text, id, fn) =>
-    S.cur.manage ? el('button', { className: 'main', id, textContent: text, onclick: fn }) : null;
+    state.cur.manage ? el('button', { className: 'main', id, textContent: text, onclick: fn }) : null;
   const list = k =>
     el(
       'section',
@@ -58,19 +58,21 @@ export function shell() {
       el(
         'div',
         { className: 'tabs', id: 'tabs-' + k, role: 'group', ariaLabel: tr(K[k].filter) },
-        ...[['all', tr`All`], ...S.cur.speakers.map(s => [s.id, tr`Left for ${s.name}`]), ['done', tr`Both done`]].map(
-          ([f, textContent]) => {
-            const b = el('button', {
-              textContent,
-              onclick: () => {
-                S.filt[k] = f;
-                draw();
-              },
-            });
-            b.dataset.f = f;
-            return b;
-          },
-        ),
+        ...[
+          ['all', tr`All`],
+          ...state.cur.speakers.map(s => [s.id, tr`Left for ${s.name}`]),
+          ['done', tr`Both done`],
+        ].map(([f, textContent]) => {
+          const b = el('button', {
+            textContent,
+            onclick: () => {
+              state.filt[k] = f;
+              draw();
+            },
+          });
+          b.dataset.f = f;
+          return b;
+        }),
       ),
       el('ul', { id: 'list-' + k }),
     );
@@ -84,8 +86,8 @@ export function shell() {
         el(
           'div',
           { className: 'row' },
-          el('h1', { textContent: S.cur.name }),
-          S.me.role !== 'coach'
+          el('h1', { textContent: state.cur.name }),
+          state.me.role !== 'coach'
             ? null
             : el(
                 'div',
@@ -94,21 +96,21 @@ export function shell() {
                   className: 'mini ed',
                   id: 'edit-team',
                   textContent: tr`Edit team`,
-                  onclick: () => editTeam(S.cur),
+                  onclick: () => editTeam(state.cur),
                 }),
                 el('button', {
                   className: 'mini',
                   id: 'delete-team',
                   textContent: tr`Delete team`,
                   onclick: () => {
-                    const t = S.cur;
+                    const t = state.cur;
                     confirmDelete(
                       tr`Delete team?`,
                       tr`"${t.name}" and all its skills, debates, materials, speeches and progress will be deleted. This cannot be undone.`,
                       async () => {
                         await api('DELETE', '/teams/' + t.id);
-                        S.teams = S.teams.filter(x => x.id !== t.id);
-                        S.cur = null;
+                        state.teams = state.teams.filter(x => x.id !== t.id);
+                        state.cur = null;
                         await route();
                       },
                     );
@@ -119,8 +121,8 @@ export function shell() {
         el(
           'div',
           { className: 'who' },
-          el('span', {}, tr`Coach` + ': ', el('b', { textContent: you(S.cur.coach) })),
-          el('span', {}, tr`Speakers` + ': ', el('b', { textContent: S.cur.speakers.map(you).join(and()) })),
+          el('span', {}, tr`Coach` + ': ', el('b', { textContent: you(state.cur.coach) })),
+          el('span', {}, tr`Speakers` + ': ', el('b', { textContent: state.cur.speakers.map(you).join(and()) })),
         ),
         el(
           'div',
@@ -129,15 +131,15 @@ export function shell() {
             ['training', tr`Training`],
             ['speeches', tr`Speeches`],
             ['upload', tr`Upload speech`],
-            ...(S.cur.records ? [['record', tr`Competition record`]] : []),
+            ...(state.cur.records ? [['record', tr`Competition record`]] : []),
             ['calendar', tr`Calendar`],
           ].map(([v, textContent]) => {
             const b = el('button', {
               id: 'view-' + v,
               textContent,
               onclick: () => {
-                S.tab = v;
-                if (v === 'speeches') S.talkAt = null;
+                state.tab = v;
+                if (v === 'speeches') state.talkAt = null;
                 draw();
                 if (v === 'speeches' || v === 'upload') act(async () => {});
               },
@@ -153,7 +155,7 @@ export function shell() {
             'div',
             { id: 'heads' },
             el('h3', { textContent: tr`Skills` }),
-            ...S.cur.speakers.map(s => el('h3', { className: 'sp', textContent: you(s) })),
+            ...state.cur.speakers.map(s => el('h3', { className: 'sp', textContent: you(s) })),
           ),
           el('ul', { id: 'skills' }),
           add(tr`Add skill`, 'add-skill', () => editSkill()),
@@ -173,11 +175,11 @@ export function shell() {
     el('main', { className: 'in', id: 'calendar' }),
   );
   talkOpen.clear();
-  S.talkAt = null;
+  state.talkAt = null;
   upShell();
 }
 // Due dates. A speaker sees what they still have to do; coaches and admins see it for both speakers.
-const waiting = d => S.cur.speakers.filter(s => !d.done[s.id] && (S.cur.manage || s.id === S.me.id));
+const waiting = d => state.cur.speakers.filter(s => !d.done[s.id] && (state.cur.manage || s.id === state.me.id));
 const isLate = d => !!d.due && d.due < today() && waiting(d).length > 0;
 function dueText(d) {
   const left = Math.round((ms(d.due) - ms(today())) / 864e5);
@@ -198,11 +200,11 @@ const byDue = list => {
 };
 const titleOf = (k, d) => (k === 'debates' ? d.motion : d.comment || d.link);
 function drawDue() {
-  const open = byDue(Object.keys(K).flatMap(k => S.cur[k].map(d => ({ ...d, k })))).filter(
+  const open = byDue(Object.keys(K).flatMap(k => state.cur[k].map(d => ({ ...d, k })))).filter(
       d => d.due && waiting(d).length,
     ),
     late = open.filter(isLate).length;
-  const sig = JSON.stringify([today(), open, S.cur.speakers]);
+  const sig = JSON.stringify([today(), open, state.cur.speakers]);
   if ($('due').sig === sig) return;
   $('due').sig = sig;
   $('due').hidden = !open.length;
@@ -217,7 +219,7 @@ function drawDue() {
           { className: isLate(d) ? 'late' : '' },
           el('strong', { textContent: dueText(d) }),
           el('span', { textContent: titleOf(d.k, d) }),
-          S.cur.manage
+          state.cur.manage
             ? el('small', {
                 textContent: waiting(d)
                   .map(s => s.name)
@@ -252,7 +254,7 @@ function fill(ul, rows, make, empty) {
   }
 }
 const acts = (id, what, edit, del) =>
-  S.cur.manage
+  state.cur.manage
     ? el(
         'div',
         { className: 'acts' },
@@ -274,10 +276,10 @@ const acts = (id, what, edit, del) =>
     : null;
 
 export function draw() {
-  const rec = S.tab === 'record' && !!S.cur.records;
-  const talk = S.tab === 'speeches',
-    up = S.tab === 'upload',
-    cal = S.tab === 'calendar';
+  const rec = state.tab === 'record' && !!state.cur.records;
+  const talk = state.tab === 'speeches',
+    up = state.tab === 'upload',
+    cal = state.tab === 'calendar';
   $('bench').hidden = $('lists').hidden = rec || talk || up || cal;
   $('record').hidden = !rec;
   $('speeches').hidden = !talk;
@@ -294,18 +296,18 @@ export function draw() {
   if (up) return drawUpload();
   fill(
     $('skills'),
-    S.cur.skills,
+    state.cur.skills,
     skillRow,
-    S.cur.manage
+    state.cur.manage
       ? tr`No skills yet. Add one so the speakers can set their levels.`
       : tr`No skills yet. Your coach adds them.`,
   );
   drawDue();
   for (const k in K) {
-    const all = byDue(S.cur[k]).map(d => ({ ...d, today: today() })),
-      f = S.filt[k];
+    const all = byDue(state.cur[k]).map(d => ({ ...d, today: today() })),
+      f = state.filt[k];
     $('prog-' + k).replaceChildren(
-      ...S.cur.speakers.map(s => {
+      ...state.cur.speakers.map(s => {
         const n = all.filter(d => d.done[s.id]).length,
           i = el('i');
         i.style.width = (all.length ? (n / all.length) * 100 : 0) + '%';
@@ -320,10 +322,10 @@ export function draw() {
     for (const b of $('tabs-' + k).children) b.setAttribute('aria-pressed', b.dataset.f === String(f));
     fill(
       $('list-' + k),
-      all.filter(d => f === 'all' || (f === 'done' ? S.cur.speakers.every(s => d.done[s.id]) : !d.done[f])),
+      all.filter(d => f === 'all' || (f === 'done' ? state.cur.speakers.every(s => d.done[s.id]) : !d.done[f])),
       d => itemRow(k, d),
       !all.length
-        ? tr(S.cur.manage ? K[k].first : K[k].none)
+        ? tr(state.cur.manage ? K[k].first : K[k].none)
         : f === 'done'
           ? tr`Nothing finished by both yet.`
           : tr`Nothing left.`,
@@ -353,9 +355,9 @@ function skillRow(d) {
           ),
       ),
     ),
-    ...S.cur.speakers.map(s => {
+    ...state.cur.speakers.map(s => {
       const x = d.levels[s.id] || { level: null, note: '' },
-        can = s.id === S.me.id || S.me.role === 'admin',
+        can = s.id === state.me.id || state.me.role === 'admin',
         put = v => api('PUT', `/skills/${d.id}/levels/${s.id}`, { ...x, ...v });
       return el(
         'div',
@@ -401,7 +403,7 @@ function itemRow(k, d) {
     note = k === 'debates' ? d.comment : '';
   return el(
     'li',
-    { className: S.cur.speakers.every(s => d.done[s.id]) ? 'done' : '' },
+    { className: state.cur.speakers.every(s => d.done[s.id]) ? 'done' : '' },
     el('b', { textContent: title }),
     /^https?:\/\//.test(d.link)
       ? el('a', {
@@ -418,14 +420,14 @@ function itemRow(k, d) {
       : null,
     note ? el('p', { className: 'note', textContent: note }) : null,
     d.due ? el('p', { className: isLate(d) ? 'due late' : 'due', textContent: dueText(d) }) : null,
-    ...S.cur.speakers.map(s => {
+    ...state.cur.speakers.map(s => {
       const on = d.done[s.id],
         put = date => api('PUT', `/items/${d.id}/done/${s.id}`, { date });
       const c = el('input', {
         type: 'checkbox',
         id: `c${d.id}-${s.id}`,
         checked: !!on,
-        disabled: !(S.cur.manage || s.id === S.me.id),
+        disabled: !(state.cur.manage || s.id === state.me.id),
       });
       c.onchange = async () => {
         const want = c.checked;
@@ -464,8 +466,8 @@ function itemRow(k, d) {
     ),
   );
 }
-const teamField = () => (many() ? [['teams', tr`Add to these teams`, 'teams', S.cur.id]] : []);
-const withTeams = v => ({ ...v, teams: v.teams || [S.cur.id] });
+const teamField = () => (many() ? [['teams', tr`Add to these teams`, 'teams', state.cur.id]] : []);
+const withTeams = v => ({ ...v, teams: v.teams || [state.cur.id] });
 const editSkill = d =>
   dialog(
     d ? tr`Edit skill` : tr`Add skill`,
@@ -487,7 +489,7 @@ const editItem = (k, d) =>
     ],
     async v => {
       await (d ? api('PATCH', '/items/' + d.id, v) : api('POST', '/items', withTeams({ ...v, kind: K[k].kind })));
-      if (S.filt[k] === 'done') S.filt[k] = 'all';
+      if (state.filt[k] === 'done') state.filt[k] = 'all';
       await route();
     },
   );
