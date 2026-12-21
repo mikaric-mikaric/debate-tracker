@@ -91,11 +91,10 @@ jobs:
       - name: Server log
         if: always()
         run: docker logs app
+      # test-files/speech.ogg is a synthetic voice saying: This house would ban homework, because homework takes time away from sleep.
       - name: A spoken sentence is transcribed (with the smallest model)
+        timeout-minutes: 10 # the model is downloaded first
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends espeak-ng
-          espeak-ng -w "$RUNNER_TEMP/speech.wav" "This house would ban homework, because homework takes time away from sleep."
-          chmod 644 "$RUNNER_TEMP/speech.wav"
-          docker run --rm -e TRANSCRIBE_MODEL=tiny -v "$RUNNER_TEMP/speech.wav:/tmp/speech.wav:ro" debate-tracker \
-            venv/bin/python transcribe.py /tmp/speech.wav en | tee "$RUNNER_TEMP/out.txt"
+          docker run --rm -e TRANSCRIBE_MODEL=tiny -v "$PWD/test-files/speech.ogg:/tmp/speech.ogg:ro" debate-tracker \
+            venv/bin/python transcribe.py /tmp/speech.ogg en | tee "$RUNNER_TEMP/out.txt"
           tail -n 1 "$RUNNER_TEMP/out.txt" | python3 -c 'import json, sys; r = json.load(sys.stdin); assert r.get("text"), r; print("Transcript:", r["text"])'
