@@ -5,10 +5,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const settings = path.join(__dirname, '.env'); // optional settings file
-try { process.loadEnvFile(settings); } catch (e) {
+try {
+  process.loadEnvFile(settings);
+} catch (e) {
   if (e.code !== 'ENOENT') throw e;
   // Node gives the same error for a file that exists but may not be read
-  if (fs.existsSync(settings)) console.error('The .env file could not be read, so its settings are ignored. Let the user that runs this app read it.');
+  if (fs.existsSync(settings))
+    console.error(
+      'The .env file could not be read, so its settings are ignored. Let the user that runs this app read it.',
+    );
 }
 process.umask(0o077); // database files are readable by this user only
 const dir = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -22,7 +27,15 @@ PRAGMA busy_timeout = 5000;
 
 // How many words a transcript has. The server uses it too, whenever a transcript is saved.
 const words = t => (t.match(/[\p{L}\p{N}]+(?:['\u2019-][\p{L}\p{N}]+)*/gu) || []).length;
-const addColumn = (table, name, type) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`); };
+const addColumn = (table, name, type) => {
+  if (
+    !db
+      .prepare(`PRAGMA table_info(${table})`)
+      .all()
+      .some(c => c.name === name)
+  )
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+};
 
 /* ---------- database upgrades ----------
 The database remembers how many of these steps it has had (PRAGMA user_version). Each step runs once, in order, in one transaction:
@@ -128,11 +141,31 @@ const UPGRADES = [
 
     // Version 1.12 and older kept speeches in a team, and deleted them with it. Now they belong to the speaker and have tournament details.
     // Old positions were written out, sometimes translated; they become short codes. Anything else written there moves to the speaker's note, so it is not lost.
-    if (db.prepare('PRAGMA table_info(speeches)').all().some(c => c.name === 'team_id')) {
+    if (
+      db
+        .prepare('PRAGMA table_info(speeches)')
+        .all()
+        .some(c => c.name === 'team_id')
+    ) {
       const { cyrillic } = require('./public/lang.js');
-      const CODES = { PM: ['Prime Minister', 'Premijer'], DPM: ['Deputy Prime Minister', 'Zamenik premijera'], LO: ['Leader of Opposition', 'Vođa opozicije'], DLO: ['Deputy Leader of Opposition', 'Zamenik vođe opozicije'],
-        GM: ['Member of Government', 'Član vlade'], OM: ['Member of Opposition', 'Član opozicije'], GW: ['Government Whip', 'Vip vlade'], OW: ['Opposition Whip', 'Vip opozicije'] };
-      const code = p => { const v = p.trim().toLowerCase(); return Object.keys(CODES).find(k => k.toLowerCase() === v || CODES[k].some(n => n.toLowerCase() === v || cyrillic(n).toLowerCase() === v)) || ''; };
+      const CODES = {
+        PM: ['Prime Minister', 'Premijer'],
+        DPM: ['Deputy Prime Minister', 'Zamenik premijera'],
+        LO: ['Leader of Opposition', 'Vođa opozicije'],
+        DLO: ['Deputy Leader of Opposition', 'Zamenik vođe opozicije'],
+        GM: ['Member of Government', 'Član vlade'],
+        OM: ['Member of Opposition', 'Član opozicije'],
+        GW: ['Government Whip', 'Vip vlade'],
+        OW: ['Opposition Whip', 'Vip opozicije'],
+      };
+      const code = p => {
+        const v = p.trim().toLowerCase();
+        return (
+          Object.keys(CODES).find(
+            k => k.toLowerCase() === v || CODES[k].some(n => n.toLowerCase() === v || cyrillic(n).toLowerCase() === v),
+          ) || ''
+        );
+      };
       db.exec(`
         CREATE TABLE speeches_new (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -160,17 +193,31 @@ const UPGRADES = [
       `);
       for (const r of db.prepare("SELECT id, position FROM speeches WHERE position <> ''").all()) {
         const c = code(r.position);
-        db.prepare("UPDATE speeches SET position = ?, self_note = CASE WHEN ? = '' THEN 'Position: ' || ? ELSE self_note END WHERE id = ?").run(c, c, r.position, r.id);
+        db.prepare(
+          "UPDATE speeches SET position = ?, self_note = CASE WHEN ? = '' THEN 'Position: ' || ? ELSE self_note END WHERE id = ?",
+        ).run(c, c, r.position, r.id);
       }
     }
     db.exec('CREATE INDEX IF NOT EXISTS speeches_user ON speeches(user_id)');
 
     // Version 1.1 and older had no Google sign-in. google_sub is Google's permanent ID for an account.
-    if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'google_sub')) db.exec('ALTER TABLE users ADD COLUMN google_sub TEXT');
+    if (
+      !db
+        .prepare('PRAGMA table_info(users)')
+        .all()
+        .some(c => c.name === 'google_sub')
+    )
+      db.exec('ALTER TABLE users ADD COLUMN google_sub TEXT');
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_sub)');
 
     // Version 1.2 and older had no Debate Directory records. directory holds a speaker's own choice of profile.
-    if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'directory')) db.exec('ALTER TABLE users ADD COLUMN directory TEXT');
+    if (
+      !db
+        .prepare('PRAGMA table_info(users)')
+        .all()
+        .some(c => c.name === 'directory')
+    )
+      db.exec('ALTER TABLE users ADD COLUMN directory TEXT');
     db.exec(`CREATE TABLE IF NOT EXISTS directory_records (
       user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       version TEXT NOT NULL,
@@ -178,7 +225,13 @@ const UPGRADES = [
       refresh INTEGER NOT NULL DEFAULT 0
     )`);
     // refresh: 0 = saved, 1 = an update was asked for, 2 = the last update failed. Version 1.3 did not have it.
-    if (!db.prepare('PRAGMA table_info(directory_records)').all().some(c => c.name === 'refresh')) db.exec('ALTER TABLE directory_records ADD COLUMN refresh INTEGER NOT NULL DEFAULT 0');
+    if (
+      !db
+        .prepare('PRAGMA table_info(directory_records)')
+        .all()
+        .some(c => c.name === 'refresh')
+    )
+      db.exec('ALTER TABLE directory_records ADD COLUMN refresh INTEGER NOT NULL DEFAULT 0');
 
     // Version 1.6 and older had no due dates, speech comments or email.
     addColumn('items', 'due', "TEXT NOT NULL DEFAULT ''");
@@ -216,17 +269,20 @@ const UPGRADES = [
   () => {
     addColumn('speeches', 'words', 'INTEGER NOT NULL DEFAULT 0');
     const save = db.prepare('UPDATE speeches SET words = ? WHERE id = ?');
-    for (const r of db.prepare("SELECT id, transcript FROM speeches WHERE transcript <> ''").all()) save.run(words(r.transcript), r.id);
+    for (const r of db.prepare("SELECT id, transcript FROM speeches WHERE transcript <> ''").all())
+      save.run(words(r.transcript), r.id);
   },
   // 3 (1.15.0): default skills, which every new team gets a copy of. The admin sets them and their order.
-  () => db.exec(`CREATE TABLE IF NOT EXISTS default_skills (
+  () =>
+    db.exec(`CREATE TABLE IF NOT EXISTS default_skills (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     place INTEGER NOT NULL  -- the order: lowest first
   )`),
   // 4 (1.16.0): skill levels go from 1 to 10 instead of 1 to 5, so old levels are doubled. Level changes are kept for the calendar,
   // and speakers can enter tournaments they plan to go to.
-  () => db.exec(`
+  () =>
+    db.exec(`
     CREATE TABLE skill_levels_new (
       skill_id INTEGER NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -258,7 +314,10 @@ const UPGRADES = [
   `),
 ];
 const version = () => db.prepare('PRAGMA user_version').get().user_version;
-if (version() > UPGRADES.length) throw new Error('This database was made by a newer version of Debate tracker. Install that version again, or go back to a backup made by this one.');
+if (version() > UPGRADES.length)
+  throw new Error(
+    'This database was made by a newer version of Debate tracker. Install that version again, or go back to a backup made by this one.',
+  );
 // Foreign keys are off while the tables change, so a table can be built again under its old name
 db.exec('PRAGMA foreign_keys = OFF');
 for (let step = 1; step <= UPGRADES.length; step++) {
@@ -269,31 +328,46 @@ for (let step = 1; step <= UPGRADES.length; step++) {
       db.exec(`PRAGMA user_version = ${step}`);
     }
     db.exec('COMMIT');
-  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
 }
 db.exec('PRAGMA foreign_keys = ON');
 
 const cache = new Map();
-const q = sql => { if (!cache.has(sql)) cache.set(sql, db.prepare(sql)); return cache.get(sql); };
+const q = sql => {
+  if (!cache.has(sql)) cache.set(sql, db.prepare(sql));
+  return cache.get(sql);
+};
 const get = (sql, ...a) => q(sql).get(...a);
 const all = (sql, ...a) => q(sql).all(...a);
 const run = (sql, ...a) => q(sql).run(...a);
 function tx(fn) {
   db.exec('BEGIN IMMEDIATE');
-  try { const r = fn(); db.exec('COMMIT'); return r; }
-  catch (e) { db.exec('ROLLBACK'); throw e; }
+  try {
+    const r = fn();
+    db.exec('COMMIT');
+    return r;
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
 }
 
 const COST = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
-const scrypt = (pw, salt) => new Promise((ok, no) =>
-  crypto.scrypt(String(pw).normalize('NFKC'), salt, 32, COST, (e, k) => e ? no(e) : ok(k)));
+const scrypt = (pw, salt) =>
+  new Promise((ok, no) => crypto.scrypt(String(pw).normalize('NFKC'), salt, 32, COST, (e, k) => (e ? no(e) : ok(k))));
 async function hashPassword(pw) {
   const salt = crypto.randomBytes(16);
   return salt.toString('hex') + ':' + (await scrypt(pw, salt)).toString('hex');
 }
 async function checkPassword(pw, stored) {
   // No account, or an account that only uses Google. This takes as long as a wrong password, so the time gives nothing away.
-  if (!stored) { await scrypt(pw, Buffer.alloc(16)); return false; }
+  if (!stored) {
+    await scrypt(pw, Buffer.alloc(16));
+    return false;
+  }
   const [salt, key] = stored.split(':');
   return crypto.timingSafeEqual(await scrypt(pw, Buffer.from(salt, 'hex')), Buffer.from(key, 'hex'));
 }

@@ -85,7 +85,7 @@ You need **Setup Node.js App** or **Application Manager** in cPanel, with Node.j
 
 If you change the files or settings later, restart the app.
 
-The app has no packages to install, so you can skip "Run NPM Install". The host stops the app when nobody uses it and starts it again on the next visit. A transcription that is interrupted by this starts again from the beginning, so keep the page open until it is done.
+The app needs no packages to run, so you can skip "Run NPM Install". The packages in `package.json` are only tools for checking the code. The host stops the app when nobody uses it and starts it again on the next visit. A transcription that is interrupted by this starts again from the beginning, so keep the page open until it is done.
 
 ## Put it on your domain with HTTPS
 
@@ -279,11 +279,23 @@ Run `create-admin.js` again with the same email. It prints a new temporary passw
 
 ## Tests
 
-`npm test` checks the permissions, sign-in, email, speeches, the calendar, backups and database upgrades against a temporary database, and some small functions on their own (`test-units.js`). GitHub runs the same tests on every push and pull request, on Node.js 22.13, the newest 22 and 24 (see `.github/workflows/test.yml`). The results are in the repository's **Actions** tab, and as a tick or a cross next to each commit.
+`npm test` checks the permissions, sign-in, email, speeches, the calendar, backups and database upgrades against a temporary database, and some small functions on their own (`test-units.js`). It needs no packages.
+
+The other checks use tools that `npm install` puts in `node_modules`. The app itself does not need them.
+
+| Command | What it does |
+|---|---|
+| `npm run lint` | ESLint looks for mistakes, and Prettier checks that the code is laid out the same way everywhere |
+| `npm run format` | Lays out the code with Prettier and fixes what ESLint can. Run it before you commit |
+| `npm run coverage` | `npm test`, and how much of the server code the tests run. It fails below 85% of branches or 95% of lines |
+| `npm run test:browser` | Opens the site in Chromium and goes through the main tasks: sign-in, a team, a debate, a speech, a comment, the calendar, and the admin's first sign-in. The first time, run `npx playwright install chromium` |
+| `npm run load-test` | Fills a temporary database with 10,000 people and measures response times with 100 users at once. `node tools/load-test.js 2000 50 10` uses 2,000 people, 50 at once, for 10 seconds |
+
+GitHub runs these on every push and pull request (see `.github/workflows/ci.yml`): lint, `npm test` on Node.js 22.13, the newest 22 and 24, coverage, the browser tests, and the Docker image. In the image, it checks that the app starts and that the speech model transcribes a short spoken sentence. The results are in the repository's **Actions** tab, and as a tick or a cross next to each commit. Each week, Dependabot opens pull requests for newer versions of the tools, the speech packages, the Docker image and the GitHub actions (see `.github/dependabot.yml`).
 
 ## How the code is organised
 
-There are no packages to install and no build step. The browser loads the files in `public/` as they are.
+The app needs no packages and has no build step. The browser loads the files in `public/` as they are.
 
 | Where | What |
 |---|---|
@@ -297,12 +309,17 @@ There are no packages to install and no build step. The browser loads the files 
 | `lib/calendar.js` | The calendar, and planned tournaments |
 | `lib/access.js` | Who may see and change what |
 | `lib/sessions.js` | Sessions, limits on wrong passwords, links sent by email |
-| `lib/common.js` | Errors and checks of what people send |
+| `lib/common.js` | Errors and checks of what people send. `FIELD` has the label and longest length of each text people type |
 | `lib/pages.js` | The files in `public/`, and the privacy policy and terms |
 | `db.js` | The database, and its upgrades |
 | `public/js/main.js` | The page starts here: it loads the other parts and shows the right page |
 | `public/js/core.js` | Shared by all parts of the page: what it shows, the dialog, messages, talking to the server |
 | `public/js/auth.js`, `team.js`, `speeches.js`, `records.js`, `calendar.js`, `admin.js` | The sign-in pages, the team page, speeches, competition records, the calendar, the control panel |
 | `public/js/calgrid.js` | The calendar's months and which marks go on which day; tested without a browser |
+| `public/rules.js` | Rounds, positions, results, languages, speaker points, skill levels and the largest upload. The page and the server both use it |
+| `public/lang.js` | The translations |
+| `tools/load-test.js` | The load test |
+
+Each file in `lib/` has a list of `routes`. A route is `{ method, path, access, handle, body }`: `path` is a pattern for the address, `access` is `public`, `temp`, `user` or `admin`, and `handle({ req, res, user, params, data })` gives what is sent back. `params` holds the parts of the address that the pattern matched, and `data` the JSON that the browser sent. `body` is optional: `long` allows a longer request, and `file` takes a file instead of JSON. `server.js` explains these in more detail.
 
 To change the database, add a step at the end of `UPGRADES` in `db.js`. Each step runs once on every database, in order. Never change an old step.

@@ -1,7 +1,31 @@
 {
   "name": "debate-tracker",
-  "version": "1.17.2",
+  "version": "1.18.1",
   "private": true,
-  "engines": { "node": ">=22.13" },
-  "scripts": { "start": "node server.js", "test": "node --test test.js test-directory.js test-speech.js test-mail.js test-lang.js test-backup.js test-calendar.js test-units.js" }
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test.js test-directory.js test-speech.js test-mail.js test-lang.js test-backup.js test-calendar.js test-units.js",
+    "test:browser": "node --test test-browser.js",
+    "coverage": "c8 --check-coverage --branches 85 --lines 95 --reporter=text-summary --reporter=text --include=\"*.js\" --include=\"lib/**\" --exclude=\"test*.js\" --exclude=\"eslint.config.js\" --exclude=\"tools/**\" npm test",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write . && eslint --fix .",
+    "load-test": "node tools/load-test.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "c8": "10.1.3",
+    "eslint": "9.39.5",
+    "globals": "17.15.0",
+    "playwright": "1.63.0",
+    "prettier": "3.10.3"
+  },
+  "overrides": {
+    "test-exclude": {
+      "glob": "15.0.9",
+      "minimatch": "11.0.20"
+    }
+  }
 }

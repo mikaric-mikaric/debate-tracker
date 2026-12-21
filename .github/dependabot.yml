@@ -1,0 +1,19 @@
+# Dependabot opens a pull request each week when something the project uses has a newer version.
+# CI then checks it, so an update that breaks something shows a cross.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: npm # only the dev tools: the app itself has no packages
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      dev-tools:
+        patterns: ['*']
+  - package-ecosystem: pip # the speech model's packages
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }

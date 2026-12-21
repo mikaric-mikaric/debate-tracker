@@ -1,0 +1,9 @@
+# Written by hand: the README's tables and the legal pages' <!--if feature--> markers must stay as they are
+*.md
+*.html
+package-lock.json
+node_modules/
+data/
+backups/
+coverage/
+venv/
