@@ -77,7 +77,7 @@ input[type=checkbox]:disabled:not(:checked){border-color:color-mix(in srgb,var(-
 
 /* Footer: its own black sheet, always at the bottom of the window or lower */
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}#view{flex:1 0 auto}
-footer{display:grid;justify-items:center;gap:18px;padding:clamp(48px,6vw,72px) 20px;background:var(--black);color:#fff;border-top:3px solid var(--ink);text-align:center}footer p{font-size:16px;color:#d6d6d6;max-width:56ch}footer .legal{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px}footer .legal a{color:#fff;font-weight:650;padding:10px 0}footer .legal a:hover{text-decoration-color:var(--hot)}footer strong{font-size:20px;font-weight:800;font-stretch:118%;letter-spacing:-.01em}
+footer{display:grid;justify-items:center;gap:18px;padding:clamp(48px,6vw,72px) 20px;background:var(--black);color:#fff;border-top:3px solid var(--ink);text-align:center}footer p{font-size:16px;color:#d6d6d6;max-width:56ch}footer .legal{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px}footer .legal a{color:#fff;font-weight:650;padding:10px 0}footer .legal a:hover{text-decoration-color:var(--hot)}footer .ver{font-size:14px;color:#a8a8a8}
 .brand{display:flex;align-items:center;gap:14px}.brand img{flex:none}
 
 /* Sign-in: the four teams of a British Parliamentary room */

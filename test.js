@@ -218,7 +218,7 @@ test('privacy policy and terms are public, filled in, and describe only what thi
     const get = async u => { const r = await fetch(root + u); return { status: r.status, type: r.headers.get('content-type'), text: await r.text() }; };
     const home = await get('/'); assert.match(home.text, /href="\/privacy"/); assert.match(home.text, /href="\/terms"/);
     const version = require('./package.json').version; // the footer shows it, also in the privacy policy and terms
-    assert.ok(home.text.includes(`data-a="${version}">Version number: ${version}</p>`)); assert.doesNotMatch(home.text, /\{\{version\}\}/);
+    assert.ok(home.text.includes(`data-a="${version}">Version number: ${version}</p></footer>`), 'the version is the last line of the footer'); assert.doesNotMatch(home.text, /\{\{version\}\}/);
     // Scripts and styles are named with a code from their contents, so no cache can serve an old copy after an update
     const code = f => require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, 'public', f))).digest('hex').slice(0, 8);
     for (const f of ['lang.js', 'theme.js', 'style.css']) assert.ok(home.text.includes(`/${f}?v=${code(f)}"`), f);
@@ -236,7 +236,7 @@ test('privacy policy and terms are public, filled in, and describe only what thi
     const privacy = await get('/privacy'), terms = await get('/terms');
     for (const p of [privacy, terms]) {
       assert.equal(p.status, 200); assert.equal(p.type, 'text/html; charset=utf-8');
-      assert.ok(p.text.includes(`Version number: ${version}</p>`));
+      assert.ok(p.text.includes(`Version number: ${version}</p></footer>`));
       assert.match(p.text, /\/style\.css\?v=[0-9a-f]{8}"/); assert.match(p.text, /Ana &#60;Example&#62;/); assert.match(p.text, /mailto:help@x\.org/); assert.match(p.text, /debate\.example\.com/); assert.doesNotMatch(p.text, /\{\{|<!--if|<!--end/);
     }
     assert.match(privacy.text, /Continue with Google/); assert.match(privacy.text, /Limited Use/); // Google is on
