@@ -1,4 +1,4 @@
-import { state, $, api, dec, dialog, el, ms, nice, tr, you } from './core.js';
+import { state, $, api, dec, dialog, el, label, ms, nice, tr } from './core.js';
 import { act, poll, route } from './main.js';
 
 /* ---------- competition record (Debate Directory) ---------- */
@@ -194,7 +194,7 @@ function chooseProfile(s) {
 function recordCard(s, speaks, ratings, max) {
   const r = state.cur.records[s.id],
     can = s.id === state.me.id || state.me.role === 'admin',
-    head = el('h2', { textContent: you(s) });
+    head = el('h2', { textContent: label(s) });
   const change = t =>
     can
       ? el('button', { className: 'mini', id: 'dir-' + s.id, textContent: t, onclick: () => chooseProfile(s) })

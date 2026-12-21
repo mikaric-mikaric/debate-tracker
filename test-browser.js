@@ -107,7 +107,7 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   await ana.locator('#view-training').click();
   const box = ana.locator('#list-debates input[type=checkbox]:not([disabled])');
   await box.check();
-  await ana.locator('#toast').getByText(/ana/i).waitFor();
+  await ana.locator('#toast').getByText('Watched by you.').waitFor();
   await ana.reload();
   await ana.locator('#view-training').click();
   assert.equal(await ana.locator('#list-debates input[type=checkbox]:not([disabled])').isChecked(), true);
@@ -155,6 +155,19 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
     .getByText(/This house would ban homework/)
     .first()
     .waitFor();
+  await ana.locator('#cal-day').getByText('Watched by you').waitFor();
+
+  // Speakers see "you" and "partner" in place of names; the coach sees first names
+  const texts = (page, sel) => page.locator(sel).allTextContents();
+  assert.deepEqual(await texts(ana, '[id^=cal-who-]'), ['Both speakers', 'You', 'Partner']);
+  await ana.locator('#view-training').click();
+  assert.deepEqual(await texts(ana, '#tabs-debates button'), ['All', 'Left for you', 'Left for partner', 'Both done']);
+  assert.deepEqual(await texts(ana, '#heads .sp'), ['You', 'Partner']);
+  await coach.locator('#view-training').click();
+  assert.deepEqual(await texts(coach, '#tabs-debates button'), ['All', 'Left for ana', 'Left for ben', 'Both done']);
+  await coach.locator('#view-calendar').click();
+  await coach.locator('#cal-who-both').waitFor();
+  assert.deepEqual(await texts(coach, '[id^=cal-who-]'), ['Both speakers', 'ana', 'ben']);
 
   noErrors(coach);
   noErrors(ana);

@@ -145,5 +145,19 @@ export const today = () => {
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 };
 export const you = p => p.name + (p.id === state.me.id ? ' ' + tr`(you)` : '');
+// On a team page, its two speakers see "You" and "Partner" in place of their names (the user's choice).
+// A coach or admin sees names. Speakers who have left the team keep their names.
+const mates = () => state.cur?.speakers || [];
+const speaking = p => mates().some(s => s.id === state.me.id) && mates().some(s => s.id === p.id);
+export const label = p => (speaking(p) ? (p.id === state.me.id ? tr`You` : tr`Partner`) : you(p));
+// A first name, or the whole name when both speakers share the first name
+export const firstName = p => {
+  const f = n => n.trim().split(/\s+/)[0];
+  return mates().filter(s => f(s.name) === f(p.name)).length > 1 ? p.name : f(p.name);
+};
+// Short forms: "You" and "Partner" for the speakers, first names for others
+export const short = p => (speaking(p) ? label(p) : firstName(p));
+// The same inside a sentence: "you", "your partner", or the first name
+export const word = p => (speaking(p) ? (p.id === state.me.id ? tr`you` : tr`your partner`) : firstName(p));
 export const and = () => ' ' + tr('and') + ' ';
 export const ms = d => Date.parse(d + 'T00:00:00Z');
