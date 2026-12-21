@@ -20,3 +20,6 @@ Thumbs.db
 
 # Private notes for Claude Code (names the live server)
 CLAUDE.md
+
+# Test coverage report
+coverage/
