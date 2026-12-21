@@ -15,7 +15,7 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 
 // Each part of the site brings its own routes: [method, pattern, access, handler, body]
-const routes = [accounts, google, require('./lib/teams'), records, speeches, require('./lib/admin')].flatMap(r => r.routes);
+const routes = [accounts, google, require('./lib/teams'), records, speeches, require('./lib/admin'), require('./lib/calendar')].flatMap(r => r.routes);
 setInterval(() => { cleanup(); google.cleanup(); speeches.dropStale(); }, WINDOW).unref();
 
 function body(req, max) {

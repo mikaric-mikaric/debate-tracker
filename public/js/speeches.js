@@ -83,7 +83,7 @@ function talkView(s, full) {
   const copy = async () => { try { await navigator.clipboard.writeText(full.transcript); toast(tr`Transcript copied.`); } catch { toast(tr`Copying is blocked here. Select the text and copy it yourself.`); } };
   const note = (k, label, empty, write, edit) => el('section', { className: 'note-box', id: 'box-' + k },
     el('h3', { textContent: label }), full?.[k] ? el('p', { className: 'note-text', textContent: full[k] }) : el('p', { className: 'soft', textContent: empty }),
-    s.may[k] && full ? el('button', { className: 'mini', id: 'note-' + k, textContent: full[k] ? edit : write, onclick: () => dialog(label, [[k, label, 'area', full[k]]], async v => { await api('PATCH', '/speeches/' + s.id, { [k]: v[k] }); await reopen(s.id); }) }) : null);
+    s.may[k] && full ? el('button', { className: full[k] ? 'mini ed' : 'mini', id: 'note-' + k, textContent: full[k] ? edit : write, onclick: () => dialog(label, [[k, label, 'area', full[k]]], async v => { await api('PATCH', '/speeches/' + s.id, { [k]: v[k] }); await reopen(s.id); }) }) : null);
   return [el('button', { className: 'back', id: 'back-talk', textContent: '\u2190 ' + tr`Back to ${groupName(g)}`, onclick: () => { S.talkAt = { t: g.key }; drawTalks(); } }),
     el('div', { className: 'talk-head' }, el('h2', { textContent: title }),
       el('p', { className: 'facts', textContent: [you(speakerOf(s)), s.position, s.result ? tr(PLACES[s.result]) : null, s.points != null ? pointsText(s.points) : null, s.tdate ? nice(s.tdate) : null].filter(Boolean).join(' \u00b7 ') }),
@@ -91,8 +91,8 @@ function talkView(s, full) {
       el('p', { className: s.status === 'failed' ? 'bad' : 'soft', textContent: s.status === 'done' ? tr('{0} long, {1} words', clock(s.seconds || 0), s.words) + pace : stateOf(s) }),
       s.status === 'running' ? el('progress', { max: 1, value: s.progress || 0, ariaLabel: tr`Transcription progress` }) : null,
       el('div', { className: 'acts' },
-        s.may.details ? el('button', { className: 'mini', id: 't-edit-' + s.id, textContent: tr`Edit details`, onclick: () => editDetails(s) }) : null,
-        s.may.owner && full ? el('button', { className: 'mini', id: 't-text-' + s.id, textContent: tr`Edit transcript`, onclick: () => { dialog(tr`Edit transcript`, [['transcript', tr`Transcript`, 'area', full.transcript]], async v => { await api('PATCH', '/speeches/' + s.id, v); await reopen(s.id); }); $('f-transcript').rows = 14; } }) : null,
+        s.may.details ? el('button', { className: 'mini ed', id: 't-edit-' + s.id, textContent: tr`Edit details`, onclick: () => editDetails(s) }) : null,
+        s.may.owner && full ? el('button', { className: 'mini ed', id: 't-text-' + s.id, textContent: tr`Edit transcript`, onclick: () => { dialog(tr`Edit transcript`, [['transcript', tr`Transcript`, 'area', full.transcript]], async v => { await api('PATCH', '/speeches/' + s.id, v); await reopen(s.id); }); $('f-transcript').rows = 14; } }) : null,
         full ? el('button', { className: 'mini', id: 't-copy-' + s.id, textContent: tr`Copy`, onclick: copy }) : null,
         s.may.owner ? el('button', { className: 'mini', id: 't-del-' + s.id, textContent: tr`Delete`, onclick: () => confirmDelete(tr`Delete speech?`, tr`"${title}", its transcript and its feedback will be deleted. This cannot be undone.`, async () => { await api('DELETE', '/speeches/' + s.id); talkOpen.delete(s.id); S.talkAt = { t: g.key }; await route(); }) }) : null)),
     el('div', { className: 'notes-row' }, note('self', tr`Self-study notes`, tr`No self-study notes yet.`, tr`Write notes`, tr`Edit notes`), note('coach', tr`Coach feedback`, tr`No coach feedback yet.`, tr`Write feedback`, tr`Edit feedback`)),
@@ -111,7 +111,7 @@ function talkBody(s) {
   const note = c => el('li', {}, el('p', { className: 'by' }, el('strong', { textContent: c.name + (c.user === S.me.id ? ' ' + tr`(you)` : '') }), ' ' + new Date(c.created).toLocaleDateString(Lang.locale(), { day: 'numeric', month: 'short', year: 'numeric' })),
     c.paragraph !== null && general.includes(c) ? el('p', { className: 'soft', textContent: tr`About a part that was changed: \u201c${c.quote.slice(0, 120)}\u2026\u201d` }) : null, el('p', { textContent: c.text }),
     c.user === S.me.id || S.me.role === 'admin' ? el('div', { className: 'acts' },
-      el('button', { className: 'mini', id: 'c-edit-' + c.id, textContent: tr`Edit`, ariaLabel: tr`Edit comment`, onclick: () => dialog(tr`Edit comment`, [['text', tr`Comment`, 'area', c.text]], v => save(() => api('PATCH', '/comments/' + c.id, v))) }),
+      el('button', { className: 'mini ed', id: 'c-edit-' + c.id, textContent: tr`Edit`, ariaLabel: tr`Edit comment`, onclick: () => dialog(tr`Edit comment`, [['text', tr`Comment`, 'area', c.text]], v => save(() => api('PATCH', '/comments/' + c.id, v))) }),
       el('button', { className: 'mini', id: 'c-del-' + c.id, textContent: tr`Delete`, ariaLabel: tr`Delete comment`, onclick: () => confirmDelete(tr`Delete comment?`, tr`This cannot be undone.`, () => save(() => api('DELETE', '/comments/' + c.id))) })) : null);
   const side = n => {
     // On phones: "2 comments" opens them under the paragraph; with none yet, "Comment" writes the first

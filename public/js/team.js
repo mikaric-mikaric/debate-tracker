@@ -1,8 +1,10 @@
 import { S, $, and, api, confirmDelete, dialog, el, ms, nice, toast, today, tr, you } from './core.js';
 import { act, editTeam, route } from './main.js';
 import { drawRecords } from './records.js';
+import { drawCalendar } from './calendar.js';
 import { drawTalks, drawUpload, talkOpen, upShell } from './speeches.js';
 
+const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const many = () => S.teams.filter(t => t.manage).length > 1;
 // Dictionary keys, translated where they are used
 const K = {
@@ -20,13 +22,13 @@ export function shell() {
     el('ul', { id: 'list-' + k }));
   $('view').replaceChildren(
     el('header', {}, el('div', { className: 'in' }, el('div', { className: 'row' }, el('h1', { textContent: S.cur.name }), S.me.role !== 'coach' ? null : el('div', {},
-      el('button', { className: 'mini', id: 'edit-team', textContent: tr`Edit team`, onclick: () => editTeam(S.cur) }),
+      el('button', { className: 'mini ed', id: 'edit-team', textContent: tr`Edit team`, onclick: () => editTeam(S.cur) }),
       el('button', { className: 'mini', id: 'delete-team', textContent: tr`Delete team`, onclick: () => { const t = S.cur; confirmDelete(tr`Delete team?`, tr`"${t.name}" and all its skills, debates, materials, speeches and progress will be deleted. This cannot be undone.`, async () => { await api('DELETE', '/teams/' + t.id); S.teams = S.teams.filter(x => x.id !== t.id); S.cur = null; await route(); }); } }))),
       el('div', { className: 'who' }, el('span', {}, tr`Coach` + ': ', el('b', { textContent: you(S.cur.coach) })), el('span', {}, tr`Speakers` + ': ', el('b', { textContent: S.cur.speakers.map(you).join(and()) }))),
-      el('div', { className: 'views', role: 'group', ariaLabel: tr`View` }, ...[['training', tr`Training`], ['speeches', tr`Speeches`], ['upload', tr`Upload speech`], ...(S.cur.records ? [['record', tr`Competition record`]] : [])].map(([v, textContent]) => {
+      el('div', { className: 'views', role: 'group', ariaLabel: tr`View` }, ...[['training', tr`Training`], ['speeches', tr`Speeches`], ['upload', tr`Upload speech`], ...(S.cur.records ? [['record', tr`Competition record`]] : []), ['calendar', tr`Calendar`]].map(([v, textContent]) => {
         const b = el('button', { id: 'view-' + v, textContent, onclick: () => { S.tab = v; if (v === 'speeches') S.talkAt = null; draw(); if (v === 'speeches' || v === 'upload') act(async () => {}); } }); b.dataset.v = v; return b; })),
       el('div', { id: 'bench' }, el('div', { id: 'heads' }, el('h3', { textContent: tr`Skills` }), ...S.cur.speakers.map(s => el('h3', { className: 'sp', textContent: you(s) }))), el('ul', { id: 'skills' }), add(tr`Add skill`, 'add-skill', () => editSkill())))),
-    el('main', { className: 'in', id: 'lists' }, el('section', { id: 'due', hidden: true }), list('debates'), list('materials')), el('main', { className: 'in', id: 'record' }), el('main', { className: 'in', id: 'speeches' }), el('main', { className: 'in', id: 'upload' }));
+    el('main', { className: 'in', id: 'lists' }, el('section', { id: 'due', hidden: true }), list('debates'), list('materials')), el('main', { className: 'in', id: 'record' }), el('main', { className: 'in', id: 'speeches' }), el('main', { className: 'in', id: 'upload' }), el('main', { className: 'in', id: 'calendar' }));
   talkOpen.clear(); S.talkAt = null; upShell();
 }
 // Due dates. A speaker sees what they still have to do; coaches and admins see it for both speakers.
@@ -53,14 +55,15 @@ function fill(ul, rows, make, empty) {
   if (nodes.length !== ul.children.length || nodes.some((n, i) => n !== ul.children[i])) { ul.replaceChildren(...nodes); if (fid) $(fid)?.focus(); }
 }
 const acts = (id, what, edit, del) => S.cur.manage ? el('div', { className: 'acts' },
-  el('button', { className: 'mini', id: 'e-' + id, textContent: tr`Edit`, ariaLabel: tr`Edit ${what}`, onclick: edit }), el('button', { className: 'mini', id: 'd-' + id, textContent: tr`Delete`, ariaLabel: tr`Delete ${what}`, onclick: del })) : null;
+  el('button', { className: 'mini ed', id: 'e-' + id, textContent: tr`Edit`, ariaLabel: tr`Edit ${what}`, onclick: edit }), el('button', { className: 'mini', id: 'd-' + id, textContent: tr`Delete`, ariaLabel: tr`Delete ${what}`, onclick: del })) : null;
 
 export function draw() {
   const rec = S.tab === 'record' && !!S.cur.records;
-  const talk = S.tab === 'speeches', up = S.tab === 'upload';
-  $('bench').hidden = $('lists').hidden = rec || talk || up; $('record').hidden = !rec; $('speeches').hidden = !talk; $('upload').hidden = !up;
-  for (const b of document.querySelectorAll('.views button')) b.setAttribute('aria-pressed', b.dataset.v === (rec ? 'record' : talk ? 'speeches' : up ? 'upload' : 'training'));
+  const talk = S.tab === 'speeches', up = S.tab === 'upload', cal = S.tab === 'calendar';
+  $('bench').hidden = $('lists').hidden = rec || talk || up || cal; $('record').hidden = !rec; $('speeches').hidden = !talk; $('upload').hidden = !up; $('calendar').hidden = !cal;
+  for (const b of document.querySelectorAll('.views button')) b.setAttribute('aria-pressed', b.dataset.v === (rec ? 'record' : talk ? 'speeches' : up ? 'upload' : cal ? 'calendar' : 'training'));
   if (rec) return drawRecords();
+  if (cal) return drawCalendar();
   if (talk) return drawTalks();
   if (up) return drawUpload();
   fill($('skills'), S.cur.skills, skillRow, S.cur.manage ? tr`No skills yet. Add one so the speakers can set their levels.` : tr`No skills yet. Your coach adds them.`);
@@ -80,11 +83,11 @@ function skillRow(d) {
   ...S.cur.speakers.map(s => {
     const x = d.levels[s.id] || { level: null, note: '' }, can = s.id === S.me.id || S.me.role === 'admin', put = v => api('PUT', `/skills/${d.id}/levels/${s.id}`, { ...x, ...v });
     return el('div', { className: 'lv' }, el('p', { className: 'name', textContent: you(s) }),
-      el('div', { className: 'seg', role: 'group', ariaLabel: tr`${s.name}, level` }, ...[1, 2, 3, 4, 5].map(i => { const className = i <= x.level ? 'on' : '';
-        return can ? el('button', { id: `l${d.id}-${s.id}-${i}`, className, ariaLabel: tr('{0}: {1} of 5', s.name, i), ariaPressed: String(i === x.level), onclick: () => act(() => put({ level: i === x.level ? null : i })) }) : el('i', { className }); }),
-        el('span', { textContent: x.level ? tr('{0} of 5', x.level) : tr`Not rated` })),
+      el('div', { className: 'seg', role: 'group', ariaLabel: tr`${s.name}, level` }, ...LEVELS.map(i => { const className = i <= x.level ? 'on' : '';
+        return can ? el('button', { id: `l${d.id}-${s.id}-${i}`, className, ariaLabel: tr('{0}: {1} of 10', s.name, i), ariaPressed: String(i === x.level), onclick: () => act(() => put({ level: i === x.level ? null : i })) }) : el('i', { className }); }),
+        el('span', { textContent: x.level ? tr('{0} of 10', x.level) : tr`Not rated` })),
       x.note ? el('p', { textContent: x.note }) : null,
-      can ? el('button', { className: 'mini', id: `n${d.id}-${s.id}`, textContent: x.note ? tr`Edit note` : tr`Add note`, ariaLabel: x.note ? tr`Edit note on ${d.name} for ${s.name}` : tr`Add note on ${d.name} for ${s.name}`, onclick: () => dialog(tr`${d.name}: note for ${s.name}`, [['note', tr`Note`, 'area', x.note]], async v => { await put(v); await route(); }) }) : null);
+      can ? el('button', { className: x.note ? 'mini ed' : 'mini', id: `n${d.id}-${s.id}`, textContent: x.note ? tr`Edit note` : tr`Add note`, ariaLabel: x.note ? tr`Edit note on ${d.name} for ${s.name}` : tr`Add note on ${d.name} for ${s.name}`, onclick: () => dialog(tr`${d.name}: note for ${s.name}`, [['note', tr`Note`, 'area', x.note]], async v => { await put(v); await route(); }) }) : null);
   }));
 }
 function itemRow(k, d) {

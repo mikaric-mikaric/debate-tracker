@@ -224,6 +224,38 @@ const UPGRADES = [
     name TEXT NOT NULL,
     place INTEGER NOT NULL  -- the order: lowest first
   )`),
+  // 4 (1.16.0): skill levels go from 1 to 10 instead of 1 to 5, so old levels are doubled. Level changes are kept for the calendar,
+  // and speakers can enter tournaments they plan to go to.
+  () => db.exec(`
+    CREATE TABLE skill_levels_new (
+      skill_id INTEGER NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      level INTEGER CHECK (level BETWEEN 1 AND 10),
+      note TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (skill_id, user_id)
+    );
+    INSERT INTO skill_levels_new SELECT skill_id, user_id, level * 2, note FROM skill_levels;
+    DROP TABLE skill_levels;
+    ALTER TABLE skill_levels_new RENAME TO skill_levels;
+    CREATE TABLE IF NOT EXISTS level_changes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      skill_id INTEGER NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,  -- the speaker whose level it is
+      before INTEGER,                    -- empty: not rated
+      after INTEGER,
+      at INTEGER NOT NULL                -- when, in milliseconds
+    );
+    CREATE INDEX IF NOT EXISTS level_changes_skill ON level_changes(skill_id, at);
+    CREATE TABLE IF NOT EXISTS plans (   -- tournaments a speaker plans to go to
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      start TEXT NOT NULL,
+      end TEXT NOT NULL DEFAULT ''       -- empty for one day
+    );
+    CREATE INDEX IF NOT EXISTS plans_user ON plans(user_id, start);
+    CREATE INDEX IF NOT EXISTS speeches_user_date ON speeches(user_id, tournament_date);
+  `),
 ];
 const version = () => db.prepare('PRAGMA user_version').get().user_version;
 if (version() > UPGRADES.length) throw new Error('This database was made by a newer version of Debate tracker. Install that version again, or go back to a backup made by this one.');

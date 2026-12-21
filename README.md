@@ -16,12 +16,25 @@ A website for debate teams. It needs Node.js 22.13 or newer. Speech transcriptio
 | Comment on paragraphs of a speech | Speeches they can read | Speeches they can read | All |
 | Add, edit, delete skills, debates, materials | No | Own teams | All teams |
 | Create teams, replace speakers, delete teams | No | Own teams | All teams |
+| Add planned tournaments to the calendar | Own, and optionally the partner's | Current pupils' | Everyone's |
+| Change or delete a planned tournament | Own | Current pupils' | Everyone's |
 | Set the default skills for new teams | No | No | Yes |
 | Manage accounts | No | No | Yes |
 
 Each team has one coach and two speakers. A coach can have many teams, and a speaker can be in many teams. Progress and skill levels are separate in each team. An admin can also be a team's coach.
 
 New teams start with the **default skills**, which an admin sets in the control panel and can put in order. Each team gets its own copy: its coach can change or delete those skills, and later changes to the default list do not change teams that already exist. The list is empty until an admin fills it.
+
+Skill levels go from 1 to 10. When version 1.16 starts for the first time, levels from 1 to 5 are doubled (3 becomes 6).
+
+## Calendar
+
+Each team page has a **Calendar** tab. Everyone in the team sees the same calendar. It shows two months side by side; the third column has the arrows, month and year to move to other months, the legend, and the list of what is on the day you click. On phones the three are stacked.
+
+- **Tournaments**, by colour: recorded speeches and a Debate Directory entry (green), recorded speeches only (orange), Debate Directory only (blue), or planned (outline). A tournament from recorded speeches and one from Debate Directory are counted as the same when the speeches are dated on its first day or up to 3 days later. A tournament is shown on its first day.
+- **Planned tournaments** are added with **Add planned tournament**: a name, a first day and an optional last day (31 days at most). A speaker adds them for themselves; the box **Also add it to my partner's calendar** is ticked at first and adds the same tournament for the other speaker. Coaches and admins choose the speaker. Once a recorded or Debate Directory tournament falls within a plan's days (or within 3 days of its first day), the plan is no longer shown.
+- **Practice speeches** (no tournament) on the day they were uploaded, **due dates** of debates and materials, the days they were **completed**, and **skill level changes**. Level changes are saved from version 1.16 on; earlier ones are not known.
+- The legend's boxes hide or show each kind, and the tabs above it show both speakers or only one.
 
 Speeches belong to the speaker, not to a team. When a speaker moves to another team, their new partner and new coach see all their earlier speeches, and the old ones no longer do. Deleting a team keeps its speakers' speeches.
 
@@ -229,7 +242,7 @@ Recordings can be up to 200 MB and 30 minutes (`TRANSCRIBE_MAX_MINUTES`). They a
 
 ## Update from an older version
 
-Stop the app, make a backup, replace all files except the `data`, `backups` and `venv` folders and `.env`, and start it again. Version 1.14 adds a `lib` folder and a `public/js` folder; `public/app.js` is no longer used and can be deleted. With the Linux service, versions before 1.10 have no `backups` folder: create it as shown in Run it with Node, copy the service file again, and run `sudo systemctl daemon-reload`. With Docker, run `docker compose up -d --build`. Accounts with a username from version 1.0 keep working: type the username in the Email box. An admin can change it to an email in the control panel.
+Stop the app, make a backup, replace all files except the `data`, `backups` and `venv` folders and `.env`, and start it again. Version 1.14 adds a `lib` folder and a `public/js` folder; `public/app.js` is no longer used and can be deleted. Version 1.16 doubles existing skill levels once, for the new scale from 1 to 10. With the Linux service, versions before 1.10 have no `backups` folder: create it as shown in Run it with Node, copy the service file again, and run `sudo systemctl daemon-reload`. With Docker, run `docker compose up -d --build`. Accounts with a username from version 1.0 keep working: type the username in the Email box. An admin can change it to an email in the control panel.
 
 ## Backup
 
@@ -266,7 +279,7 @@ Run `create-admin.js` again with the same email. It prints a new temporary passw
 
 ## Tests
 
-`npm test` checks the permissions, sign-in, email, speeches, backups and database upgrades against a temporary database. GitHub runs the same tests on every push and pull request, on Node.js 22.13, the newest 22 and 24 (see `.github/workflows/test.yml`). The results are in the repository's **Actions** tab, and as a tick or a cross next to each commit.
+`npm test` checks the permissions, sign-in, email, speeches, the calendar, backups and database upgrades against a temporary database, and some small functions on their own (`test-units.js`). GitHub runs the same tests on every push and pull request, on Node.js 22.13, the newest 22 and 24 (see `.github/workflows/test.yml`). The results are in the repository's **Actions** tab, and as a tick or a cross next to each commit.
 
 ## How the code is organised
 
@@ -281,6 +294,7 @@ There are no packages to install and no build step. The browser loads the files 
 | `lib/speeches.js` | Speech uploads, the transcription queue, notes and comments |
 | `lib/records.js` | Competition records from Debate Directory |
 | `lib/admin.js` | The control panel |
+| `lib/calendar.js` | The calendar, and planned tournaments |
 | `lib/access.js` | Who may see and change what |
 | `lib/sessions.js` | Sessions, limits on wrong passwords, links sent by email |
 | `lib/common.js` | Errors and checks of what people send |
@@ -288,6 +302,7 @@ There are no packages to install and no build step. The browser loads the files 
 | `db.js` | The database, and its upgrades |
 | `public/js/main.js` | The page starts here: it loads the other parts and shows the right page |
 | `public/js/core.js` | Shared by all parts of the page: what it shows, the dialog, messages, talking to the server |
-| `public/js/auth.js`, `team.js`, `speeches.js`, `records.js`, `admin.js` | The sign-in pages, the team page, speeches, competition records, the control panel |
+| `public/js/auth.js`, `team.js`, `speeches.js`, `records.js`, `calendar.js`, `admin.js` | The sign-in pages, the team page, speeches, competition records, the calendar, the control panel |
+| `public/js/calgrid.js` | The calendar's months and which marks go on which day; tested without a browser |
 
 To change the database, add a step at the end of `UPGRADES` in `db.js`. Each step runs once on every database, in order. Never change an old step.
