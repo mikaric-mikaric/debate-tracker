@@ -6,7 +6,8 @@ const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-cal-')), PORT = 4900 + process.pid % 1000, base = `http://127.0.0.1:${PORT}/api`;
+// Ports: each test file has its own thousand. test.js uses 3900 and also its port + 1000 to 1003 for extra servers (4900 to 5902); the others use 5900 to 8900. So this one uses 9900.
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-cal-')), PORT = 9900 + process.pid % 1000, base = `http://127.0.0.1:${PORT}/api`;
 // Debate Directory is on, but cannot be reached: the records the test saves itself are what the calendar uses
 const env = { ...process.env, DATA_DIR: dir, BACKUP_DIR: path.join(dir, 'backups'), PORT, HOST: '127.0.0.1', NODE_NO_WARNINGS: '1', BACKUP: 'off', TRANSCRIBE: 'off', DIRECTORY_URL: 'http://127.0.0.1:1' };
 let server;
