@@ -6,7 +6,7 @@ const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-')), PORT = 3900 + process.pid % 1000, base = `http://127.0.0.1:${PORT}/api`;
-const env = { ...process.env, DATA_DIR: dir, PORT, HOST: '127.0.0.1', NODE_NO_WARNINGS: '1', BACKUP: 'off', TRANSCRIBE: 'off', DIRECTORY: 'off' };
+const env = { ...process.env, DATA_DIR: dir, BACKUP_DIR: path.join(dir, 'backups'), PORT, HOST: '127.0.0.1', NODE_NO_WARNINGS: '1', BACKUP: 'off', TRANSCRIBE: 'off', DIRECTORY: 'off' };
 let server;
 test.before(async () => {
   server = spawn(process.execPath, ['server.js'], { cwd: __dirname, env, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -17,6 +17,7 @@ test.after(() => { server.kill(); fs.rmSync(dir, { recursive: true, force: true 
 const client = () => { let cookie = ''; return async (method, url, data, headers = {}) => {
   const r = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', cookie, ...headers }, body: method === 'GET' ? undefined : JSON.stringify(data || {}) });
   const c = r.headers.get('set-cookie'); if (c) cookie = c.split(';')[0];
+  if (/octet-stream/.test(r.headers.get('content-type'))) return { status: r.status, headers: r.headers, file: Buffer.from(await r.arrayBuffer()) }; // a download
   return { status: r.status, ...(await r.json()) };
 }; };
 async function signIn(username, temp) {
@@ -98,6 +99,16 @@ test('roles and teams', async () => {
   const change = w => w('PATCH', '/teams/' + nt, { name: 'New', email1: 'p1@x.org', email2: 'xx@x.org' });
   await no(change(p1)); await no(change(c1), 404); await ok(change(nc)); await no(p2('GET', '/teams/' + nt), 404);
   await no(p1('DELETE', '/teams/' + nt)); await no(c1('DELETE', '/teams/' + nt), 404); await ok(nc('DELETE', '/teams/' + nt));
+
+  // Only admins download a backup: a complete copy of the database, with nothing left behind on the server
+  await no(nc('GET', '/admin/backup')); await no(p1('GET', '/admin/backup')); await no(client()('GET', '/admin/backup'), 401);
+  const copy = await admin('GET', '/admin/backup'); assert.equal(copy.status, 200);
+  assert.match(copy.headers.get('content-disposition'), /^attachment; filename="tracker-\d{4}-\d\d-\d\d-\d{4}\.db"$/);
+  const file = path.join(dir, 'downloaded.db'); fs.writeFileSync(file, copy.file);
+  const { DatabaseSync } = require('node:sqlite'), d = new DatabaseSync(file, { readOnly: true });
+  assert.ok(d.prepare("SELECT 1 x FROM users WHERE username = 'nc@x.org'").get()); d.close();
+  for (let i = 0; i < 40 && fs.readdirSync(path.join(dir, 'backups')).length; i++) await new Promise(r => setTimeout(r, 25)); // the server deletes it just after the last byte
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'backups')), []);
 });
 
 test('Google sign-in', async () => {
@@ -166,8 +177,8 @@ test('first admin, visitor addresses, page files and create-admin', async () => 
     assert.equal(await login(pw, {}, 'other@x.org'), 401, 'no second admin');
 
     // Page files are compressed, and not sent again when unchanged
-    const page = (headers, url = '/app.js') => new Promise((ok, no) => require('node:http').get(root + url, { headers }, r => { const b = []; r.on('data', x => b.push(x)).on('end', () => ok({ status: r.statusCode, h: r.headers, body: Buffer.concat(b) })); }).on('error', no));
-    const zlib = require('node:zlib'), raw = fs.readFileSync(path.join(__dirname, 'public', 'app.js')), plain = await page({}), gz = await page({ 'Accept-Encoding': 'gzip, br;q=0' }), br = await page({ 'Accept-Encoding': 'gzip, deflate, br' });
+    const page = (headers, url = '/lang.js') => new Promise((ok, no) => require('node:http').get(root + url, { headers }, r => { const b = []; r.on('data', x => b.push(x)).on('end', () => ok({ status: r.statusCode, h: r.headers, body: Buffer.concat(b) })); }).on('error', no));
+    const zlib = require('node:zlib'), raw = fs.readFileSync(path.join(__dirname, 'public', 'lang.js')), plain = await page({}), gz = await page({ 'Accept-Encoding': 'gzip, br;q=0' }), br = await page({ 'Accept-Encoding': 'gzip, deflate, br' });
     assert.deepEqual(plain.body, raw); assert.equal(plain.h['content-encoding'], undefined); assert.equal(gz.h['content-encoding'], 'gzip'); assert.deepEqual(zlib.gunzipSync(gz.body), raw); assert.equal(br.h['content-encoding'], 'br'); assert.deepEqual(zlib.brotliDecompressSync(br.body), raw); assert.ok(br.body.length < raw.length / 3);
     const same = await page({ 'If-None-Match': br.h.etag }); assert.equal(same.status, 304); assert.equal(same.body.length, 0); assert.equal((await page({ 'If-None-Match': '"other"' })).status, 200);
     assert.equal((await page({ 'Accept-Encoding': 'br' }, '/fonts/archivo-latin.woff2')).h['content-encoding'], undefined); assert.equal((await page({}, '/')).h['content-type'], 'text/html; charset=utf-8');
@@ -187,8 +198,18 @@ test('privacy policy and terms are public, filled in, and describe only what thi
     const home = await get('/'); assert.match(home.text, /href="\/privacy"/); assert.match(home.text, /href="\/terms"/);
     // Scripts and styles are named with a code from their contents, so no cache can serve an old copy after an update
     const code = f => require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, 'public', f))).digest('hex').slice(0, 8);
-    for (const f of ['app.js', 'lang.js', 'style.css']) assert.ok(home.text.includes(`/${f}?v=${code(f)}"`), f);
-    assert.doesNotMatch(home.text, /src="\/app\.js"/); assert.equal((await get(`/app.js?v=${code('app.js')}`)).text, fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8'));
+    for (const f of ['lang.js', 'theme.js', 'style.css']) assert.ok(home.text.includes(`/${f}?v=${code(f)}"`), f);
+    assert.doesNotMatch(home.text, /src="\/lang\.js"/); assert.equal((await get(`/lang.js?v=${code('lang.js')}`)).text, fs.readFileSync(path.join(__dirname, 'public', 'lang.js'), 'utf8'));
+    // The page's modules import each other with one code made from all of them, so an update reloads them all together
+    const entry = /src="\/js\/main\.js\?v=([0-9a-f]{8})"/.exec(home.text), main = await get('/js/main.js?v=' + entry?.[1]);
+    assert.ok(entry); assert.equal(main.status, 200);
+    const mods = fs.readdirSync(path.join(__dirname, 'public', 'js')), codes = new Set();
+    for (const f of mods) {
+      const served = (await get('/js/' + f)).text, source = fs.readFileSync(path.join(__dirname, 'public', 'js', f), 'utf8');
+      for (const m of served.matchAll(/from '\.\/([\w-]+\.js)\?v=([0-9a-f]{8})'/g)) { assert.ok(mods.includes(m[1]), m[1]); codes.add(m[2]); }
+      assert.equal(served.replace(/\?v=[0-9a-f]{8}'/g, "'"), source, f);
+    }
+    assert.deepEqual([...codes], [entry[1]], 'the page and the modules use the same address for each module, so none runs twice');
     const privacy = await get('/privacy'), terms = await get('/terms');
     for (const p of [privacy, terms]) {
       assert.equal(p.status, 200); assert.equal(p.type, 'text/html; charset=utf-8');
@@ -244,7 +265,26 @@ test('speeches from version 1.12 move from teams to speakers', () => {
     { id: 7, position: 'PM', self_note: '', motion: 'THW', uploaded: Date.UTC(2026, 0, 2) }, { id: 8, position: 'GM', self_note: '', motion: '', uploaded: Date.UTC(2026, 0, 3) },
     { id: 9, position: '', self_note: 'Position: Whip-ish', motion: '', uploaded: Date.UTC(2026, 0, 4) }]);
   assert.equal(n.prepare('SELECT count(*) c FROM comments').get().c, 1, 'comments are kept');
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 2, 'all numbered upgrades ran');
+  assert.deepEqual(n.prepare('SELECT words FROM speeches ORDER BY id').all().map(r => r.words), [1, 1, 1], 'word counts are filled in');
   n.exec('DELETE FROM teams WHERE id = 5'); assert.equal(n.prepare('SELECT count(*) c FROM speeches').get().c, 3, 'deleting a team keeps the speeches');
   n.exec('DELETE FROM speeches WHERE id = 7'); assert.equal(n.prepare('SELECT count(*) c FROM comments').get().c, 0, 'comments still go with their speech');
   n.close(); fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('numbered database upgrades run once, and a newer database is refused', () => {
+  const { DatabaseSync } = require('node:sqlite'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-up-')), open = () => new DatabaseSync(path.join(d, 'tracker.db'));
+  const load = () => execFileSync(process.execPath, ['-e', "require('./db')"], { cwd: __dirname, env: { ...env, DATA_DIR: d }, stdio: 'pipe' });
+  load(); // a new, empty database gets every step
+  let n = open(); assert.equal(n.prepare('PRAGMA user_version').get().user_version, 2);
+  // A database from 1.13.3 has the tables but no step number yet, so step 1 changes nothing and step 2 adds the word counts
+  n.exec(`PRAGMA user_version = 0; ALTER TABLE speeches DROP COLUMN words;
+    INSERT INTO users (id, username, name, role, password) VALUES (1, 'a@x.org', 'A', 'speaker', 'x');
+    INSERT INTO speeches (user_id, uploaded, status, transcript) VALUES (1, 1, 'done', 'Three short words'), (1, 2, 'queued', '')`); n.close();
+  load(); load();
+  n = open(); assert.equal(n.prepare('PRAGMA user_version').get().user_version, 2);
+  assert.deepEqual(n.prepare('SELECT words FROM speeches ORDER BY id').all().map(r => r.words), [3, 0]);
+  n.exec('PRAGMA user_version = 99'); n.close();
+  assert.throws(load, e => /newer version/.test(e.stderr.toString()));
+  fs.rmSync(d, { recursive: true, force: true });
 });

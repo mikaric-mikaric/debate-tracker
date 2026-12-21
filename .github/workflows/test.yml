@@ -1,0 +1,27 @@
+# Runs the tests on every push and pull request. The results show on GitHub under Actions,
+# and as a tick or a cross next to each commit.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch: # also lets you start it by hand from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.13', '22', '24'] # the oldest version the app supports, and the newest of each line
+    name: Node ${{ matrix.node }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test

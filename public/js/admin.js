@@ -1,0 +1,40 @@
+import { S, $, and, api, confirmDelete, dialog, el, toast, tr, you } from './core.js';
+import { boot, reload } from './main.js';
+
+/* ---------- control panel ---------- */
+const ROLES = [['speaker', 'Speaker'], ['coach', 'Coach'], ['admin', 'Admin']];
+export function adminView({ users, teams: ts }) {
+  const cell = (l, ...k) => { const c = el('td', {}, ...k); if (l) c.dataset.l = l; return c; };
+  const table = (heads, rows) => el('table', {}, el('thead', {}, el('tr', {}, ...heads.map(h => el('th', { textContent: h })))), el('tbody', {}, ...rows));
+  const btn = (label, what, onclick) => el('button', { className: 'mini', textContent: label, ariaLabel: `${label} ${what}`, onclick });
+  const coaches = users.filter(u => u.role !== 'speaker').sort((a, b) => (a.role === 'admin') - (b.role === 'admin')), speakers = users.filter(u => u.role === 'speaker');
+  const opt = l => [['', tr`Choose…`], ...l.map(u => [u.id, `${u.name} (${u.email})`])];
+  // Speakers: typed as an email, or picked from the list as "Name (email)". A whole name that only one speaker has works too.
+  const shown = u => `${u.name} (${u.email})`, pick = { suggest: speakers.map(shown) };
+  const who = v => { v = v.trim(); const named = speakers.filter(u => u.name.toLowerCase() === v.toLowerCase());
+    return speakers.find(u => shown(u) === v)?.email || (named.length === 1 ? named[0].email : v); };
+  const adminTeam = t => dialog(t ? tr`Edit team` : tr`Create team`, [['name', tr`Team name`, 'text', t?.name], ['coach', tr`Coach`, opt(coaches), t?.coach.id], ['speaker1', tr`First speaker`, pick, t && shown(t.speakers[0])], ['speaker2', tr`Second speaker`, pick, t && shown(t.speakers[1])]],
+    async v => { v = { ...v, speaker1: who(v.speaker1), speaker2: who(v.speaker2) }; await (t ? api('PATCH', '/admin/teams/' + t.id, v) : api('POST', '/admin/teams', v)); await reload(); },
+    { text: tr`For each speaker, type their email, or start typing a name and pick it from the list.` });
+  const showPassword = (u, pw) => dialog(tr`Temporary password`, [], () => {}, { single: true, button: tr`Done`, text: tr`Email: ${u.email}\nTemporary password: ${pw}\n\nGive these to ${u.name}. The password is shown only once, and they choose their own when they sign in.` });
+  const editUser = u => dialog(u ? tr`Edit person` : tr`Add person`, [['name', tr`Full name`, 'text', u?.name], ['email', tr`Email`, 'email', u?.email], ['role', tr`Role`, ROLES.map(([v, l]) => [v, tr(l)]), u?.role || 'speaker']],
+    async v => {
+      const r = await (u ? api('PATCH', '/admin/users/' + u.id, v) : api('POST', '/admin/users', v));
+      if (u?.id === S.me.id) await boot(); else await reload();
+      if (r.password) showPassword(v, r.password);
+    });
+  const enough = coaches.length && speakers.length > 1;
+  $('view').replaceChildren(el('main', { className: 'in panel' }, el('h1', { textContent: tr`Control panel` }),
+    el('section', {}, el('div', { className: 'row' }, el('h2', { textContent: tr`Teams` }), el('button', { className: 'main', id: 'add-team', textContent: tr`Create team`, disabled: !enough, onclick: () => adminTeam() })),
+      !ts.length ? el('p', { className: 'empty', textContent: enough ? tr`No teams yet. Each team has one coach and two speakers.` : tr`Add a coach and two speakers below, then create a team.` })
+        : table([tr`Team`, tr`Coach`, tr`Speakers`, ''], ts.map(t => el('tr', {}, cell('', el('a', { href: '#team-' + t.id, textContent: t.name })), cell(tr`Coach`, t.coach.name), cell(tr`Speakers`, t.speakers.map(s => s.name).join(and())),
+          cell('', btn(tr`Edit`, t.name, () => adminTeam(t)), btn(tr`Delete`, t.name, () => confirmDelete(tr`Delete team?`, tr`"${t.name}" and all its skills, debates, materials, speeches and progress will be deleted. The people stay. This cannot be undone.`, async () => { await api('DELETE', '/admin/teams/' + t.id); await reload(); }))))))),
+    el('section', {}, el('div', { className: 'row' }, el('h2', { textContent: tr`People` }), el('button', { className: 'main', id: 'add-user', textContent: tr`Add person`, onclick: () => editUser() })),
+      el('p', { className: 'soft' }, tr`A copy of the whole database is saved on this server every day. Download one now and then and keep it somewhere else, in case the server is lost. It holds accounts, progress and transcripts, so keep it private.` + ' ',
+        el('a', { className: 'mini', id: 'backup', href: '/api/admin/backup', download: '', textContent: tr`Download backup` })),
+      S.config.mail ? el('p', { className: 'soft' }, tr`Email is on.` + ' ', el('button', { className: 'mini', id: 'test-mail', textContent: tr`Send me a test email`, onclick: async e => { e.target.disabled = true; try { await api('POST', '/admin/mail'); toast(tr`Sent to ${S.me.email}.`); } catch (x) { toast(x.message); } finally { e.target.disabled = false; } } })) : el('p', { className: 'soft', textContent: tr`Email is off, so people cannot reset their own password. The README explains how to turn it on.` }),
+      table([tr`Name`, tr`Email`, tr`Role`, tr`Teams`, ''], users.map(u => el('tr', {}, cell('', you(u)), cell(tr`Email`, u.email + (S.config.mail && !u.verified ? ' ' + tr`(not confirmed)` : '')), cell(tr`Role`, tr(ROLES.find(r => r[0] === u.role)[1])), cell(tr`Teams`, u.teams.join(', ') || tr`None`),
+        cell('', btn(tr`Edit`, u.name, () => editUser(u)),
+          u.id === S.me.id ? null : btn(tr`Reset password`, u.name, () => dialog(tr`Reset password?`, [], async () => { const r = await api('POST', `/admin/users/${u.id}/reset`); showPassword(u, r.password); }, { text: u.google ? tr`${u.name} will be signed out and get a new temporary password. Their Google account will be disconnected. They can connect it again with the new password.` : tr`${u.name} will be signed out and get a new temporary password.`, button: tr`Reset password` })),
+          u.id === S.me.id ? null : btn(tr`Delete`, u.name, () => confirmDelete(tr`Delete person?`, tr`The account of ${u.name} and their levels, speeches, comments and completion dates will be deleted. This cannot be undone.`, async () => { await api('DELETE', '/admin/users/' + u.id); await reload(); })))))))));
+}
