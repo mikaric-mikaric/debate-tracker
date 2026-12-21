@@ -15,14 +15,14 @@ const { chromium } = require('playwright');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-browser-')),
   PORT = 7900 + (process.pid % 1000),
   site = `http://127.0.0.1:${PORT}`;
-// "Transcribes" a recording by repeating its text
+// "Transcribes" a recording by repeating its text. It takes 2 seconds, so the test opens the speech before it is ready.
 const fake = path.join(dir, 'python');
 fs.writeFileSync(
   fake,
   `#!${process.execPath}
 const a = process.argv.slice(3); if (a[0] === '--check') process.exit(0);
 const t = require('fs').readFileSync(a[0], 'utf8');
-console.log(JSON.stringify({ text: t, language: a[1] || 'en', seconds: 60 }));
+setTimeout(() => console.log(JSON.stringify({ text: t, language: a[1] || 'en', seconds: 60 })), 2000);
 `,
   { mode: 0o755 },
 );
@@ -115,9 +115,18 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   });
   await ana.locator('#up-lang').selectOption('en');
   await ana.locator('#up-send').click();
+  await ana
+    .locator('#toast')
+    .getByText(/Uploaded/)
+    .waitFor();
   await ana.locator('#view-speeches').click();
   await ana.locator('[id^=recent-]').first().click();
-  await ana.getByText('Homework takes time away from sleep.').waitFor({ timeout: 15000 });
+  await ana
+    .getByText(/Waiting to be transcribed|Transcribing/)
+    .first()
+    .waitFor();
+  // The page checks again every 20 seconds, so on a slow machine the transcript can show up after the next check
+  await ana.getByText('Homework takes time away from sleep.').waitFor({ timeout: 45000 });
 
   // and comments on the whole speech
   await ana.getByRole('button', { name: 'Add feedback' }).click();

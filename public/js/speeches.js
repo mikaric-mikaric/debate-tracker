@@ -25,10 +25,14 @@ const langName = c => {
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 export const talkOpen = new Map(); // full speeches (transcript, notes, comments) that were opened, by id // null: all tournaments; { t: key }: one tournament; { s: id }: one speech
 export async function refreshTalks(list) {
-  // someone else may have changed an open speech
-  for (const s of list)
-    if (talkOpen.has(s.id) && talkOpen.get(s.id).rev !== s.rev)
+  // Someone else may have changed an open speech (rev counts its comments, words change with a corrected transcript),
+  // or the speech on the page was opened while it was being transcribed and is now ready
+  for (const s of list) {
+    const open = talkOpen.get(s.id),
+      shown = state.talkAt?.s === s.id;
+    if (open ? open.rev !== s.rev || open.words !== s.words : shown && s.status === 'done')
       talkOpen.set(s.id, await api('GET', '/speeches/' + s.id));
+  }
 }
 const keyOf = s => (s.tournament ? JSON.stringify([s.tournament, s.tdate]) : 'practice');
 const speakerOf = s => state.cur.speakers.find(x => x.id === s.user) || { id: s.user, name: '?' };
