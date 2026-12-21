@@ -142,6 +142,85 @@ function remindersPart() {
   ];
 }
 
+// A private address that Google Calendar subscribes to. It lists what is still ahead.
+function calendarPart() {
+  const what =
+    state.me.role === 'coach'
+      ? tr`Your teams' due dates that are not done by both speakers, and their planned tournaments.`
+      : tr`Your due dates that you have not ticked off, and your planned tournaments.`;
+  const toggle = (method, done) =>
+    async function () {
+      this.disabled = true;
+      try {
+        await api(method, '/me/calendar');
+        toast(done);
+        await refresh();
+      } catch (e) {
+        toast(e.message);
+        this.disabled = false;
+      }
+    };
+  if (!state.me.calendar)
+    return [
+      note(what),
+      note(tr`Google Calendar updates it by itself, usually every few hours, so changes show up there later.`),
+      el('button', {
+        className: 'main',
+        id: 'pf-calendar',
+        textContent: tr`Connect Google Calendar`,
+        onclick: toggle('POST', tr`Calendar link made. Now add it to Google Calendar.`),
+      }),
+    ];
+  const url = `${location.origin}/cal/${state.me.calendar}.ics`,
+    google = 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(url.replace(/^https?:/, 'webcal:')),
+    field = el('input', {
+      type: 'text',
+      id: 'pf-cal-url',
+      readOnly: true,
+      value: url,
+      onfocus: e => e.target.select(),
+    });
+  return [
+    note(what),
+    el('a', {
+      className: 'button main',
+      id: 'pf-cal-add',
+      href: google,
+      target: '_blank',
+      rel: 'noopener',
+      textContent: tr`Add to Google Calendar`,
+    }),
+    el(
+      'form',
+      { className: 'pf-row', onsubmit: e => e.preventDefault() },
+      el('label', {}, tr`Calendar link, for other calendar apps`, field),
+      el('button', {
+        className: 'main',
+        id: 'pf-cal-copy',
+        type: 'button',
+        textContent: tr`Copy`,
+        onclick: async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            toast(tr`Link copied.`);
+          } catch {
+            toast(tr`Copying is blocked here. Select the text and copy it yourself.`);
+          }
+        },
+      }),
+    ),
+    note(
+      tr`Anyone with this link can see these events. Turning it off stops the link from working; remove the calendar in Google Calendar too.`,
+    ),
+    el('button', {
+      className: 'main',
+      id: 'pf-cal-off',
+      textContent: tr`Turn off the calendar link`,
+      onclick: toggle('DELETE', tr`The calendar link is turned off.`),
+    }),
+  ];
+}
+
 export function profileView() {
   const speaker = state.me.role === 'speaker';
   $('view').replaceChildren(
@@ -155,16 +234,7 @@ export function profileView() {
       state.config.mail && speaker
         ? section(tr`Email reminders`, note(tr`An email the day before something is due.`), ...remindersPart())
         : null,
-      section(
-        tr`Google Calendar`,
-        note(tr`Add your tournaments and due dates to your Google Calendar.`),
-        el('button', {
-          className: 'main',
-          id: 'pf-calendar',
-          textContent: tr`Connect Google Calendar`,
-          onclick: () => toast(tr`Coming soon. Google Calendar cannot be connected yet.`),
-        }),
-      ),
+      ['speaker', 'coach'].includes(state.me.role) ? section(tr`Google Calendar`, ...calendarPart()) : null,
     ),
   );
 }

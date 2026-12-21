@@ -280,3 +280,109 @@ test('calendar, planned tournaments and level history', async () => {
   assert.equal(db.prepare('SELECT count(*) n FROM level_changes').get().n, 0);
   db.close();
 });
+
+test('calendar link for Google Calendar', async () => {
+  const out = execFileSync(process.execPath, ['create-admin.js', 'feed-boss@x.org', 'Boss'], {
+    cwd: __dirname,
+    env,
+  }).toString();
+  const admin = await signIn('feed-boss', /password: (\S+)/.exec(out)[1]);
+  const make = async (username, role, name) => {
+    const r = await ok(admin('POST', '/admin/users', { email: username + '@x.org', name, role }));
+    return signIn(username, r.password);
+  };
+  const coach = await make('fc', 'coach', 'Coach Cole'),
+    ana = await make('fa', 'speaker', 'Ana Petrović'),
+    ben = await make('fb', 'speaker', 'Ben Brown');
+  const team = (
+    await ok(
+      admin('POST', '/admin/teams', { name: 'Lions', coach: coach.me.id, speaker1: ana.me.id, speaker2: ben.me.id }),
+    )
+  ).id;
+  const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const item = (kind, due, text) =>
+    ok(
+      coach('POST', '/items', {
+        kind,
+        link: 'youtu.be/' + text.length,
+        motion: kind === 'debate' ? text : '',
+        comment: kind === 'material' ? text : '',
+        due,
+        teams: [team],
+      }),
+    );
+  await item('debate', day(10), 'THW ban homework; really, now');
+  await item('material', day(12), 'Read the guide');
+  await item('debate', day(-10), 'An old one');
+  const ids = Object.fromEntries((await ok(ana('GET', '/teams/' + team))).debates.map(d => [d.motion, d.id]));
+  await ok(ana('PUT', `/items/${ids['THW ban homework; really, now']}/done/${ana.me.id}`, { date: day(0) }));
+  await ok(ana('POST', `/teams/${team}/plans`, { name: 'Belgrade Open', start: day(20), end: day(21), partner: true }));
+  await ok(ben('POST', `/teams/${team}/plans`, { name: 'Ben only', start: day(30) }));
+
+  // Turning it on gives a private address; only speakers and coaches have one
+  const feed = async w => (await ok(w('POST', '/me/calendar'))).calendar;
+  await no(admin('POST', '/me/calendar'), 400);
+  await no(client()('POST', '/me/calendar'), 401);
+  const [fa, fb, fc] = [await feed(ana), await feed(ben), await feed(coach)];
+  assert.match(fa, /^[\w-]{43}$/);
+  assert.equal((await ok(ana('GET', '/me'))).user.calendar, fa);
+  assert.equal(
+    (await ok(admin('GET', '/admin'))).users.some(u => 'calendar' in u),
+    false,
+    'admins do not see the links',
+  );
+  const read = async token => {
+    const r = await fetch(`http://127.0.0.1:${PORT}/cal/${token}.ics`);
+    return { status: r.status, type: r.headers.get('content-type'), text: await r.text() };
+  };
+  const summaries = text => [...text.matchAll(/^SUMMARY:(.*)$/gm)].map(m => m[1].trim());
+
+  // Ana ticked the debate off, so she gets only the material and her own plan; Ben gets both items and both his plans
+  let r = await read(fa);
+  assert.equal(r.status, 200);
+  assert.match(r.type, /^text\/calendar/);
+  assert.match(r.text, /^BEGIN:VCALENDAR\r\n/);
+  assert.ok(r.text.endsWith('END:VCALENDAR\r\n'));
+  assert.ok(
+    r.text.split('\r\n').every(l => Buffer.byteLength(l) <= 75),
+    'long lines are folded',
+  );
+  assert.deepEqual(summaries(r.text), ['Learning material: Read the guide', 'Belgrade Open']);
+  assert.match(
+    r.text,
+    new RegExp(`DTSTART;VALUE=DATE:${day(20).replaceAll('-', '')}\r\nDTEND;VALUE=DATE:${day(22).replaceAll('-', '')}`),
+  );
+  r = await read(fb);
+  assert.deepEqual(summaries(r.text), [
+    'Debate to watch: THW ban homework\\; really\\, now',
+    'Learning material: Read the guide',
+    'Belgrade Open',
+    'Ben only',
+  ]);
+  // The coach: everything not done by both, each plan once with the speakers' first names, and the team name
+  r = await read(fc);
+  assert.deepEqual(summaries(r.text), [
+    'Debate to watch: THW ban homework\\; really\\, now (Lions)',
+    'Learning material: Read the guide (Lions)',
+    'Belgrade Open (Ana\\, Ben\\, Lions)',
+    'Ben only (Ben\\, Lions)',
+  ]);
+  await ok(ben('PUT', `/items/${ids['THW ban homework; really, now']}/done/${ben.me.id}`, { date: day(0) }));
+  assert.equal(summaries((await read(fc)).text).length, 3, 'gone once both speakers are done');
+
+  // In the person's language
+  await ok(ana('PUT', '/me/language', { lang: 'sr-Latn' }));
+  assert.deepEqual(summaries((await read(fa)).text), ['Materijal za učenje: Read the guide', 'Belgrade Open']);
+
+  // Turning it off, or making a new link, stops the old address; unknown addresses get nothing
+  await ok(ana('DELETE', '/me/calendar'));
+  assert.equal((await read(fa)).status, 404);
+  const fb2 = await feed(ben);
+  assert.notEqual(fb2, fb);
+  assert.equal((await read(fb)).status, 404);
+  assert.equal((await read(fb2)).status, 200);
+  assert.equal((await read('x'.repeat(43))).status, 404);
+  // An admin's password reset turns it off too
+  await ok(admin('POST', `/admin/users/${coach.me.id}/reset`));
+  assert.equal((await read(fc)).status, 404);
+});

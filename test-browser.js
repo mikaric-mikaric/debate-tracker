@@ -177,10 +177,12 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   await ana.locator('#toast').getByText('Name saved.').waitFor();
   await ana.locator('#me').getByText('Ana Petrović').waitFor();
   await ana.locator('#pf-calendar').click();
-  await ana
-    .locator('#toast')
-    .getByText(/Coming soon/)
-    .waitFor();
+  assert.match(await ana.locator('#pf-cal-add').getAttribute('href'), /^https:\/\/calendar\.google\.com\/.*cid=webcal/);
+  const feed = await ana.locator('#pf-cal-url').inputValue();
+  const ics = await (await fetch(feed)).text();
+  assert.match(ics, /BEGIN:VCALENDAR/);
+  await ana.locator('#pf-cal-off').click();
+  await ana.locator('#pf-calendar').waitFor();
   await ana.locator('#pw').click();
   await ana.getByLabel('Current password').waitFor();
 

@@ -484,9 +484,25 @@ const Lang = (() => {
     'Turn on': 'Uključi',
     'Turn off': 'Isključi',
     'Google Calendar': '[[Google Calendar]]',
-    'Add your tournaments and due dates to your Google Calendar.': 'Dodaj turnire i rokove u svoj [[Google Calendar]].',
     'Connect Google Calendar': 'Poveži [[Google Calendar]]',
-    'Coming soon. Google Calendar cannot be connected yet.': 'Uskoro. [[Google Calendar]] još ne može da se poveže.',
+    "Your teams' due dates that are not done by both speakers, and their planned tournaments.":
+      'Rokovi tvojih timova koje oba govornika još nisu završila, i njihovi planirani turniri.',
+    'Your due dates that you have not ticked off, and your planned tournaments.':
+      'Tvoji rokovi koje još nisi označio/la, i tvoji planirani turniri.',
+    'Google Calendar updates it by itself, usually every few hours, so changes show up there later.':
+      '[[Google Calendar]] ga sam osvežava, obično na nekoliko sati, pa se promene tamo vide kasnije.',
+    'Calendar link made. Now add it to Google Calendar.':
+      'Link kalendara je napravljen. Sada ga dodaj u [[Google Calendar]].',
+    'Add to Google Calendar': 'Dodaj u [[Google Calendar]]',
+    'Calendar link, for other calendar apps': 'Link kalendara, za druge aplikacije za kalendar',
+    'Link copied.': 'Link je kopiran.',
+    'Anyone with this link can see these events. Turning it off stops the link from working; remove the calendar in Google Calendar too.':
+      'Ko god ima ovaj link vidi ove događaje. Isključivanje prekida link; ukloni kalendar i iz [[Google Calendar]]-a.',
+    'Turn off the calendar link': 'Isključi link kalendara',
+    'The calendar link is turned off.': 'Link kalendara je isključen.',
+    'Debate to watch: {0}': 'Debata za gledanje: {0}',
+    'Learning material: {0}': 'Materijal za učenje: {0}',
+    'Only speakers and coaches have a calendar to add.': 'Samo govornici i treneri imaju kalendar za dodavanje.',
     'Privacy policy': 'Politika privatnosti',
     'Terms of service': 'Uslovi korišćenja',
     'Back to Debate tracker': 'Nazad na [[Debate tracker]]',

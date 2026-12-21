@@ -35,7 +35,11 @@ Click your name at the top of the page to open your profile. There you can:
 - change your password. If you signed up with Google, you can set a first password here, so you can also sign in with your email;
 - connect or disconnect Google. Only the Google account with the same email as your account can be connected, and you need a password before you disconnect it;
 - turn email reminders on or off (speakers, when the site can send email);
-- connect Google Calendar. This is not built yet: the button only says that it is coming.
+- add your calendar to Google Calendar (speakers and coaches). **Connect Google Calendar** makes a private link, and **Add to Google Calendar** subscribes to it. Other calendar apps (Apple, Outlook) can use the same link. It lists what is still ahead:
+  - for a speaker: due dates they have not ticked off, and their own planned tournaments;
+  - for a coach: their teams' due dates that not both speakers have ticked off, and both speakers' planned tournaments (a tournament both planned is shown once).
+
+  Google Calendar reads the link by itself, usually every few hours, so changes show up there later. Anyone with the link can read these events. **Turn off the calendar link** stops it; connecting again makes a new link. An admin's **Reset password** turns it off too. The link is `/cal/<secret>.ics`; Google can only read it if the site is reachable on the internet.
 
 ## Calendar
 
@@ -317,6 +321,7 @@ The app needs no packages and has no build step. The browser loads the files in 
 | `lib/records.js` | Competition records from Debate Directory |
 | `lib/admin.js` | The control panel |
 | `lib/calendar.js` | The calendar, and planned tournaments |
+| `lib/feed.js` | The calendar link for Google Calendar and other calendar apps (`/cal/<secret>.ics`) |
 | `lib/access.js` | Who may see and change what |
 | `lib/sessions.js` | Sessions, limits on wrong passwords, links sent by email |
 | `lib/common.js` | Errors and checks of what people send. `FIELD` has the label and longest length of each text people type |

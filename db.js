@@ -312,6 +312,11 @@ const UPGRADES = [
     CREATE INDEX IF NOT EXISTS plans_user ON plans(user_id, start);
     CREATE INDEX IF NOT EXISTS speeches_user_date ON speeches(user_id, tournament_date);
   `),
+  // 5 (1.22.0): a private address for each person's calendar subscription (Google Calendar and others). Empty when off.
+  () => {
+    addColumn('users', 'feed', 'TEXT');
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_feed ON users(feed)');
+  },
 ];
 const version = () => db.prepare('PRAGMA user_version').get().user_version;
 if (version() > UPGRADES.length)

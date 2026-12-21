@@ -10,6 +10,7 @@ const records = require('./lib/records');
 const speeches = require('./lib/speeches');
 const accounts = require('./lib/accounts');
 const pages = require('./lib/pages');
+const feed = require('./lib/feed');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -27,6 +28,7 @@ const routes = [
   speeches,
   require('./lib/admin'),
   require('./lib/calendar'),
+  require('./lib/feed'),
 ].flatMap(r => r.routes);
 setInterval(() => {
   cleanup();
@@ -71,6 +73,7 @@ async function handle(req, res) {
   if (google.googleOn && req.method === 'GET' && url === '/auth/google/link') return google.googleLink(req, res);
   if (google.googleOn && req.method === 'GET' && url === '/auth/google/callback')
     return google.googleCallback(req, res);
+  if (url.startsWith('/cal/') && (req.method === 'GET' || req.method === 'HEAD')) return feed.serve(req, res, url);
   if (!url.startsWith('/api/')) return pages.serve(req, res, url);
   let params;
   const route = routes.find(r => r.method === req.method && (params = r.path.exec(url)));

@@ -746,7 +746,7 @@ test('speeches from version 1.12 move from teams to speakers', () => {
     ],
   );
   assert.equal(n.prepare('SELECT count(*) c FROM comments').get().c, 1, 'comments are kept');
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 4, 'all numbered upgrades ran');
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 5, 'all numbered upgrades ran');
   assert.deepEqual(
     n
       .prepare('SELECT words FROM speeches ORDER BY id')
@@ -775,7 +775,7 @@ test('numbered database upgrades run once, and a newer database is refused', () 
     });
   load(); // a new, empty database gets every step
   let n = open();
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 4);
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 5);
   // A database from 1.13.3 has the tables but no step number yet, so step 1 changes nothing and step 2 adds the word counts
   n.exec(`PRAGMA user_version = 0; ALTER TABLE speeches DROP COLUMN words;
     INSERT INTO users (id, username, name, role, password) VALUES (1, 'a@x.org', 'A', 'speaker', 'x');
@@ -784,7 +784,7 @@ test('numbered database upgrades run once, and a newer database is refused', () 
   load();
   load();
   n = open();
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 4);
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 5);
   assert.ok(n.prepare("SELECT 1 FROM sqlite_master WHERE name = 'default_skills'").get());
   assert.deepEqual(
     n
@@ -803,7 +803,7 @@ test('numbered database upgrades run once, and a newer database is refused', () 
   load();
   load();
   n = open();
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 4);
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 5);
   assert.deepEqual(
     n
       .prepare('SELECT user_id, level, note FROM skill_levels ORDER BY user_id')
