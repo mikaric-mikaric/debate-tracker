@@ -100,6 +100,27 @@ test('roles and teams', async () => {
   await no(change(p1)); await no(change(c1), 404); await ok(change(nc)); await no(p2('GET', '/teams/' + nt), 404);
   await no(p1('DELETE', '/teams/' + nt)); await no(c1('DELETE', '/teams/' + nt), 404); await ok(nc('DELETE', '/teams/' + nt));
 
+  // Default skills: only admins set them. A new team gets its own copy, in their order; later changes do not reach it.
+  const defaults = async () => (await ok(admin('GET', '/admin'))).skills;
+  const names = async id => (await ok(admin('GET', '/teams/' + id))).skills.map(k => k.name);
+  for (const w of [nc, p1]) { await no(w('POST', '/admin/skills', { name: 'X' })); await no(w('GET', '/admin')); }
+  assert.deepEqual(await defaults(), []);
+  for (const name of ['Rebuttal', 'Weighing', 'Structure']) await ok(admin('POST', '/admin/skills', { name }));
+  await no(admin('POST', '/admin/skills', { name: 'weighing' }), 400); await no(admin('POST', '/admin/skills', { name: '' }), 400); await no(admin('POST', '/admin/skills', { name: 'x'.repeat(201) }), 400);
+  let [r, w, st] = await defaults();
+  await ok(admin('POST', `/admin/skills/${st.id}/move`, { by: -1 })); await ok(admin('POST', `/admin/skills/${r.id}/move`, { by: -1 }), 'already first');
+  await no(admin('POST', `/admin/skills/${r.id}/move`, { by: 2 }), 400); await no(admin('POST', '/admin/skills/999/move', { by: 1 }), 404);
+  assert.deepEqual((await defaults()).map(d => d.name), ['Rebuttal', 'Structure', 'Weighing']);
+  const fresh = (await ok(form(nc, 'Fresh', 'p1', 'p2'))).id; assert.deepEqual(await names(fresh), ['Rebuttal', 'Structure', 'Weighing'], "a coach's new team");
+  await ok(admin('PATCH', '/admin/skills/' + w.id, { name: 'Weighing and impact' })); await no(admin('PATCH', '/admin/skills/' + w.id, { name: 'REBUTTAL' }), 400);
+  await ok(admin('PATCH', '/admin/skills/' + w.id, { name: 'Weighing and impact' }), 'its own name again');
+  await ok(admin('DELETE', '/admin/skills/' + r.id)); await no(admin('DELETE', '/admin/skills/' + r.id), 404);
+  assert.deepEqual(await names(fresh), ['Rebuttal', 'Structure', 'Weighing'], 'existing teams keep what they have');
+  const byAdmin = (await ok(admin('POST', '/admin/teams', { name: 'Fresh 2', coach: nc.me.id, speaker1: p1.me.id, speaker2: p2.me.id }))).id;
+  assert.deepEqual(await names(byAdmin), ['Structure', 'Weighing and impact'], "an admin's new team gets the current list");
+  await ok(nc('PATCH', '/teams/' + fresh, { name: 'Fresh 3', email1: 'p1@x.org', email2: 'p2@x.org' })); assert.equal((await names(fresh)).length, 3, 'editing a team adds nothing');
+  await ok(nc('DELETE', '/skills/' + (await ok(nc('GET', '/teams/' + fresh))).skills[0].id)); assert.equal((await names(fresh)).length, 2, 'the coach changes their own copy');
+
   // Only admins download a backup: a complete copy of the database, with nothing left behind on the server
   await no(nc('GET', '/admin/backup')); await no(p1('GET', '/admin/backup')); await no(client()('GET', '/admin/backup'), 401);
   const copy = await admin('GET', '/admin/backup'); assert.equal(copy.status, 200);
@@ -265,7 +286,7 @@ test('speeches from version 1.12 move from teams to speakers', () => {
     { id: 7, position: 'PM', self_note: '', motion: 'THW', uploaded: Date.UTC(2026, 0, 2) }, { id: 8, position: 'GM', self_note: '', motion: '', uploaded: Date.UTC(2026, 0, 3) },
     { id: 9, position: '', self_note: 'Position: Whip-ish', motion: '', uploaded: Date.UTC(2026, 0, 4) }]);
   assert.equal(n.prepare('SELECT count(*) c FROM comments').get().c, 1, 'comments are kept');
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 2, 'all numbered upgrades ran');
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 3, 'all numbered upgrades ran');
   assert.deepEqual(n.prepare('SELECT words FROM speeches ORDER BY id').all().map(r => r.words), [1, 1, 1], 'word counts are filled in');
   n.exec('DELETE FROM teams WHERE id = 5'); assert.equal(n.prepare('SELECT count(*) c FROM speeches').get().c, 3, 'deleting a team keeps the speeches');
   n.exec('DELETE FROM speeches WHERE id = 7'); assert.equal(n.prepare('SELECT count(*) c FROM comments').get().c, 0, 'comments still go with their speech');
@@ -276,13 +297,13 @@ test('numbered database upgrades run once, and a newer database is refused', () 
   const { DatabaseSync } = require('node:sqlite'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-up-')), open = () => new DatabaseSync(path.join(d, 'tracker.db'));
   const load = () => execFileSync(process.execPath, ['-e', "require('./db')"], { cwd: __dirname, env: { ...env, DATA_DIR: d }, stdio: 'pipe' });
   load(); // a new, empty database gets every step
-  let n = open(); assert.equal(n.prepare('PRAGMA user_version').get().user_version, 2);
+  let n = open(); assert.equal(n.prepare('PRAGMA user_version').get().user_version, 3);
   // A database from 1.13.3 has the tables but no step number yet, so step 1 changes nothing and step 2 adds the word counts
   n.exec(`PRAGMA user_version = 0; ALTER TABLE speeches DROP COLUMN words;
     INSERT INTO users (id, username, name, role, password) VALUES (1, 'a@x.org', 'A', 'speaker', 'x');
     INSERT INTO speeches (user_id, uploaded, status, transcript) VALUES (1, 1, 'done', 'Three short words'), (1, 2, 'queued', '')`); n.close();
   load(); load();
-  n = open(); assert.equal(n.prepare('PRAGMA user_version').get().user_version, 2);
+  n = open(); assert.equal(n.prepare('PRAGMA user_version').get().user_version, 3); assert.ok(n.prepare("SELECT 1 FROM sqlite_master WHERE name = 'default_skills'").get());
   assert.deepEqual(n.prepare('SELECT words FROM speeches ORDER BY id').all().map(r => r.words), [3, 0]);
   n.exec('PRAGMA user_version = 99'); n.close();
   assert.throws(load, e => /newer version/.test(e.stderr.toString()));
