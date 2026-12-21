@@ -128,9 +128,9 @@ export function shell() {
           'div',
           { className: 'views', role: 'group', ariaLabel: tr`View` },
           ...[
+            ['upload', tr`Upload speech`],
             ['training', tr`Training`],
             ['speeches', tr`Speeches`],
-            ['upload', tr`Upload speech`],
             ...(state.cur.records ? [['record', tr`Competition record`]] : []),
             ['calendar', tr`Calendar`],
           ].map(([v, textContent]) => {

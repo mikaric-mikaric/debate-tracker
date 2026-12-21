@@ -215,7 +215,7 @@ Each team page has a **Competition record** tab. It shows both speakers' data fr
 
 Each team page has two tabs for this:
 
-- **Upload speech**: a recording, and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated. These names are the same in every language.
+- **Upload speech**: the first tab, and the one a team page opens on, since adding a speech is what people do most. A recording, and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated. These names are the same in every language.
 - **Speeches**: the three newest speeches at the top (a speaker's own; for a coach, the team's), then the tournaments, newest first, then the rounds of the chosen tournament. Speeches without a tournament are under Practice. A speech has a self-study note by the speaker, feedback by the coach, and comments on single paragraphs, which sit beside the text on wide screens.
 
 The server turns each recording into text with Whisper, an open speech model that runs on the server itself. Recordings are not sent to any other company, and each one is deleted once it has been transcribed.

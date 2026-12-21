@@ -293,7 +293,7 @@ $('out').onclick = async () => {
   state.me = null;
   state.cur = null;
   state.teams = [];
-  state.tab = 'training';
+  state.tab = 'upload';
   history.replaceState(null, '', location.pathname);
   login();
 };

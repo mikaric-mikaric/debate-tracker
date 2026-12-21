@@ -2,7 +2,7 @@
 // This file imports nothing, so it is ready before the others run.
 // What the page is showing. Each part of the page reads and changes it here.
 export const state = {
-  tab: 'training',
+  tab: 'upload', // most people open the app to add a speech
   config: null,
   me: null,
   teams: [],

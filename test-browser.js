@@ -91,6 +91,10 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   await coach.locator('#f-email1').fill('ana@x.org');
   await coach.locator('#f-email2').fill('ben@x.org');
   await coach.locator('#save').click();
+  // A team page opens on Upload speech, the first tab
+  assert.equal(await coach.locator('.views button').first().getAttribute('id'), 'view-upload');
+  assert.equal(await coach.locator('#view-upload').getAttribute('aria-pressed'), 'true');
+  await coach.locator('#view-training').click();
   await coach.locator('#add-debates').click();
   await coach.locator('#f-link').fill('youtube.com/watch?v=abc');
   await coach.locator('#f-motion').fill('This house would ban homework');
@@ -100,10 +104,12 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   // A speaker ticks it off, and it stays ticked after a reload
   const ana = await open();
   await signIn(ana, 'ana@x.org', 'long-password-1');
+  await ana.locator('#view-training').click();
   const box = ana.locator('#list-debates input[type=checkbox]:not([disabled])');
   await box.check();
   await ana.locator('#toast').getByText(/ana/i).waitFor();
   await ana.reload();
+  await ana.locator('#view-training').click();
   assert.equal(await ana.locator('#list-debates input[type=checkbox]:not([disabled])').isChecked(), true);
 
   // The speaker uploads a recording; the stand-in model "transcribes" it

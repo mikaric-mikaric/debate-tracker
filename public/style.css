@@ -413,6 +413,29 @@ header .who b {
 .views [data-v='training'][aria-pressed='true'] {
   color: #fff;
 }
+/* Upload speech is what most people come to do, so it comes first and looks like a button until it is open */
+.views [data-v='upload'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 12px;
+  font-weight: 800;
+}
+.views [data-v='upload']::before {
+  content: '';
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+  background: var(--hot);
+  mask: var(--i-plus) center/contain no-repeat;
+}
+/* Ends a little above the sheet, so it does not look like an open tab on the black Training sheet */
+.views [data-v='upload'][aria-pressed='false'] {
+  align-self: flex-start;
+  min-height: 50px;
+  background-color: var(--black);
+  color: #fff;
+}
 @media (hover: hover) {
   .views [aria-pressed='false']:hover {
     background-size: 100% 6px;
@@ -1833,6 +1856,7 @@ nav .lang {
 }
 /* Icons are drawn with masks, so they take the colour of the text around them. Each one is a small picture in this file. */
 :root {
+  --i-plus: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M9.5 1h5v8.5H23v5h-8.5V23h-5v-8.5H1v-5h8.5z'/></svg>");
   --i-pen: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 21l1.3-5.3L15.6 4.4l4 4L8.3 19.7zM17 3l1.4-1.4 4 4L21 7z'/></svg>");
   --i-up: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l9 9h-6v11H9V11H3z'/></svg>");
   --i-down: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 22l-9-9h6V2h6v11h6z'/></svg>");
@@ -2206,5 +2230,10 @@ td .mini.arrow + .mini:not(.arrow) {
     padding: 10px 4px;
     font-size: 14px;
     letter-spacing: -0.01em;
+  }
+  .views [data-v='upload'] {
+    gap: 6px;
+    margin-right: 4px;
+    padding-inline: 10px;
   }
 }
