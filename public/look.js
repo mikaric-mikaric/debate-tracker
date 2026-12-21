@@ -32,4 +32,9 @@ function look(root) {
 document.addEventListener('change', e => { if (!still.matches && e.target.matches('.tick input')) { if (e.target.checked) { ticked.set(e.target.id, performance.now()); drawCheck(e.target, 0); } else ticked.delete(e.target.id); } });
 new MutationObserver(list => { if (!still.matches) for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1 && n.isConnected) look(n); }).observe(document.getElementById('view'), { childList: true, subtree: true });
 new MutationObserver(() => { if (!still.matches) document.getElementById('toast').animate([{ transform: 'none' }, { transform: 'scaleX(0)' }], { duration: 8000, pseudoElement: '::after' }); }).observe(document.getElementById('tmsg'), { childList: true });
+// The theme switch: the new sun turns in, the new moon swings in. The class is set again on each click, so a quick second click starts it over.
+document.addEventListener('click', e => {
+  if (still.matches || !e.target.closest('.theme')) return;
+  for (const b of document.querySelectorAll('.theme')) { b.classList.remove('turn'); void b.offsetWidth; b.classList.add('turn'); b.addEventListener('animationend', () => b.classList.remove('turn'), { once: true }); }
+});
 }
