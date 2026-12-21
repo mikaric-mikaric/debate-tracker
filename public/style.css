@@ -155,3 +155,6 @@ nav .home{flex:1 1 0;min-width:0;line-height:1.2}nav .home img{flex:none}nav:has
 /* Upload: a plain form on its own tab */
 #upload form{max-width:720px}#upload h3{margin-top:40px}#upload h3+.soft{margin-top:6px}#up-send{margin-top:28px;min-width:200px}#up-err:empty{display:none}#up-err{margin-top:18px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}@media(max-width:520px){.pair{grid-template-columns:1fr}}
+/* The language and theme switches are one group, so they always stay side by side, between the site name and the person's options */
+nav .tools{flex:none;display:flex;align-items:center;gap:12px 22px}nav .lang{margin-left:0!important}
+@media(max-width:760px){nav .tools{gap:12px}}

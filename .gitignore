@@ -1,7 +1,22 @@
-data
-backups
-node_modules
-.git
+# Private settings: passwords and keys
 .env
-venv
-__pycache__
+
+# Data the app makes while running: the database, backups, uploads, the speech model
+data/
+backups/
+
+# Installed tools
+venv/
+__pycache__/
+node_modules/
+
+# Files the host makes (cPanel restart file, error log)
+tmp/
+*.log
+
+# Files operating systems make
+.DS_Store
+Thumbs.db
+
+# Private notes for Claude Code (names the live server)
+CLAUDE.md

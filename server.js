@@ -666,6 +666,11 @@ for (const f of fs.readdirSync(PUB, { recursive: true })) {
   const body = fs.readFileSync(path.join(PUB, f)), text = /^text|svg/.test(type);
   files.set('/' + f.split(path.sep).join('/'), { type, body, tag: `W/"${sha(body).slice(0, 24)}"`, br: text && small.br(body), gzip: text && small.gzip(body) });
 }
+// Pages name their scripts and styles with a code from each file's contents, such as /app.js?v=3f9a1c2b.
+// After an update the addresses change, so no browser or cache in between can keep running an old copy.
+const entry = body => { const text = Buffer.from(body); return { type: TYPES['.html'], body: text, tag: `W/"${sha(text).slice(0, 24)}"`, br: small.br(text), gzip: small.gzip(text) }; };
+const stamp = html => html.replace(/(src|href)="(\/[\w./-]+\.(?:js|css|svg))"/g, (m, attr, file) => files.has(file) ? `${attr}="${file}?v=${sha(files.get(file).body).slice(0, 8)}"` : m);
+files.set('/index.html', entry(stamp(files.get('/index.html').body.toString())));
 files.set('/', files.get('/index.html'));
 
 // The privacy policy and terms are filled in from the settings, so they describe only what this site uses
@@ -683,9 +688,8 @@ for (const page of ['privacy', 'terms']) {
     .replaceAll('{{owner}}', esc(OWNER || 'the person who runs this site'))
     .replaceAll('{{contact}}', EMAIL.test(CONTACT) ? `<a href="mailto:${esc(CONTACT)}">${esc(CONTACT)}</a>` : "this site's admin")
     .replaceAll('{{site}}', site ? `<a href="${esc(site)}/">${esc(site.replace(/^https?:\/\//, ''))}</a>` : 'this site');
-  const b = Buffer.from(html);
   files.delete(`/${page}.html`);
-  files.set('/' + page, { type: TYPES['.html'], body: b, tag: `W/"${sha(b).slice(0, 24)}"`, br: small.br(b), gzip: small.gzip(b) });
+  files.set('/' + page, entry(stamp(html)));
 }
 
 function body(req, max) {
