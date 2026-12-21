@@ -1,6 +1,6 @@
 {
   "name": "debate-tracker",
-  "version": "1.17.0",
+  "version": "1.17.2",
   "private": true,
   "engines": { "node": ">=22.13" },
   "scripts": { "start": "node server.js", "test": "node --test test.js test-directory.js test-speech.js test-mail.js test-lang.js test-backup.js test-calendar.js test-units.js" }
