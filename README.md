@@ -27,6 +27,20 @@ New teams start with the **default skills**, which an admin sets in the control 
 
 Skill levels go from 1 to 10. When version 1.16 starts for the first time, levels from 1 to 5 are doubled (3 becomes 6).
 
+## Your profile
+
+Click your name at the top of the page to open your profile. There you can:
+
+- change your name (your competition record is then looked up again under the new name);
+- change your password. If you signed up with Google, you can set a first password here, so you can also sign in with your email;
+- connect or disconnect Google. Only the Google account with the same email as your account can be connected, and you need a password before you disconnect it;
+- turn email reminders on or off (speakers, when the site can send email);
+- add your calendar to Google Calendar (speakers and coaches). **Connect Google Calendar** makes a private link, and **Add to Google Calendar** subscribes to it. Other calendar apps (Apple, Outlook) can use the same link. It lists what is still ahead:
+  - for a speaker: due dates they have not ticked off, and their own planned tournaments;
+  - for a coach: their teams' due dates that not both speakers have ticked off, and both speakers' planned tournaments (a tournament both planned is shown once).
+
+  Google Calendar reads the link by itself, usually every few hours, so changes show up there later. Anyone with the link can read these events. **Turn off the calendar link** stops it; connecting again makes a new link. An admin's **Reset password** turns it off too. The link is `/cal/<secret>.ics`; Google can only read it if the site is reachable on the internet.
+
 ## Calendar
 
 Each team page has a **Calendar** tab. Everyone in the team sees the same calendar. It shows two months side by side; the third column has the arrows, month and year to move to other months, the legend, and the list of what is on the day you click. On phones the three are stacked.
@@ -165,7 +179,7 @@ With email on:
 
 - People can reset a forgotten password themselves.
 - New accounts get a link to confirm their address. Coaches can only add pupils who have confirmed. Pupils who are already in a team stay there. Google accounts count as confirmed.
-- Speakers get a reminder the day before a debate or material is due, if it is not ticked off. They can turn this off with **Email reminders**.
+- Speakers get a reminder the day before a debate or material is due, if it is not ticked off. They can turn this off on their profile page, under **Email reminders**.
 
 The app sends email through a normal mailbox. In cPanel:
 
@@ -215,7 +229,7 @@ Each team page has a **Competition record** tab. It shows both speakers' data fr
 
 Each team page has two tabs for this:
 
-- **Upload speech**: a recording, and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated. These names are the same in every language.
+- **Upload speech**: the first tab, and the one a team page opens on, since adding a speech is what people do most. A recording, and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated. These names are the same in every language.
 - **Speeches**: the three newest speeches at the top (a speaker's own; for a coach, the team's), then the tournaments, newest first, then the rounds of the chosen tournament. Speeches without a tournament are under Practice. A speech has a self-study note by the speaker, feedback by the coach, and comments on single paragraphs, which sit beside the text on wide screens.
 
 The server turns each recording into text with Whisper, an open speech model that runs on the server itself. Recordings are not sent to any other company, and each one is deleted once it has been transcribed.
@@ -307,6 +321,7 @@ The app needs no packages and has no build step. The browser loads the files in 
 | `lib/records.js` | Competition records from Debate Directory |
 | `lib/admin.js` | The control panel |
 | `lib/calendar.js` | The calendar, and planned tournaments |
+| `lib/feed.js` | The calendar link for Google Calendar and other calendar apps (`/cal/<secret>.ics`) |
 | `lib/access.js` | Who may see and change what |
 | `lib/sessions.js` | Sessions, limits on wrong passwords, links sent by email |
 | `lib/common.js` | Errors and checks of what people send. `FIELD` has the label and longest length of each text people type |
@@ -314,7 +329,7 @@ The app needs no packages and has no build step. The browser loads the files in 
 | `db.js` | The database, and its upgrades |
 | `public/js/main.js` | The page starts here: it loads the other parts and shows the right page |
 | `public/js/core.js` | Shared by all parts of the page: what it shows, the dialog, messages, talking to the server |
-| `public/js/auth.js`, `team.js`, `speeches.js`, `records.js`, `calendar.js`, `admin.js` | The sign-in pages, the team page, speeches, competition records, the calendar, the control panel |
+| `public/js/auth.js`, `team.js`, `speeches.js`, `records.js`, `calendar.js`, `admin.js`, `profile.js` | The sign-in pages, the team page, speeches, competition records, the calendar, the control panel, the profile page |
 | `public/js/calgrid.js` | The calendar's months and which marks go on which day; tested without a browser |
 | `public/rules.js` | Rounds, positions, results, languages, speaker points, skill levels and the largest upload. The page and the server both use it |
 | `public/lang.js` | The translations |

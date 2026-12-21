@@ -1,4 +1,4 @@
-import { state, $, api, confirmDelete, dialog, el, nice, toast, tr, you } from './core.js';
+import { state, $, api, confirmDelete, dialog, el, label, nice, toast, tr, you } from './core.js';
 import { route } from './main.js';
 
 /* ---------- speeches ---------- */
@@ -73,7 +73,7 @@ const ordered = list =>
 // One line about a speech: speaker, round, position, result and points, whichever are known
 const facts = (s, o = {}) =>
   [
-    o.speaker === false ? null : you(speakerOf(s)),
+    o.speaker === false ? null : label(speakerOf(s)),
     o.round === false || !s.round ? null : roundName(s.round),
     s.position || null,
     s.result ? tr(PLACES[s.result]) : null,
@@ -288,7 +288,7 @@ function talkView(s, full) {
       el('p', {
         className: 'facts',
         textContent: [
-          you(speakerOf(s)),
+          label(speakerOf(s)),
           s.position,
           s.result ? tr(PLACES[s.result]) : null,
           s.points != null ? pointsText(s.points) : null,

@@ -1,4 +1,20 @@
-import { state, $, and, api, confirmDelete, dialog, el, ms, nice, toast, today, tr, you } from './core.js';
+import {
+  state,
+  $,
+  and,
+  api,
+  confirmDelete,
+  dialog,
+  el,
+  firstName,
+  label,
+  ms,
+  nice,
+  toast,
+  today,
+  tr,
+  you,
+} from './core.js';
 import { act, editTeam, route } from './main.js';
 import { drawRecords } from './records.js';
 import { drawCalendar } from './calendar.js';
@@ -20,6 +36,7 @@ const K = {
     late: 'Watched {0}, late',
     not: 'Not watched',
     by: 'Watched by {0}.',
+    self: 'Watched by you.',
     none: 'No debates yet. Your coach adds them.',
     first: 'No debates yet. Both speakers will see what you add.',
   },
@@ -35,6 +52,7 @@ const K = {
     late: 'Completed {0}, late',
     not: 'Not completed',
     by: 'Completed by {0}.',
+    self: 'Completed by you.',
     none: 'No materials yet. Your coach adds them.',
     first: 'No materials yet. Both speakers will see what you add.',
   },
@@ -58,21 +76,19 @@ export function shell() {
       el(
         'div',
         { className: 'tabs', id: 'tabs-' + k, role: 'group', ariaLabel: tr(K[k].filter) },
-        ...[
-          ['all', tr`All`],
-          ...state.cur.speakers.map(s => [s.id, tr`Left for ${s.name}`]),
-          ['done', tr`Both done`],
-        ].map(([f, textContent]) => {
-          const b = el('button', {
-            textContent,
-            onclick: () => {
-              state.filt[k] = f;
-              draw();
-            },
-          });
-          b.dataset.f = f;
-          return b;
-        }),
+        ...[['all', tr`All`], ...state.cur.speakers.map(s => [s.id, leftFor(s)]), ['done', tr`Both done`]].map(
+          ([f, textContent]) => {
+            const b = el('button', {
+              textContent,
+              onclick: () => {
+                state.filt[k] = f;
+                draw();
+              },
+            });
+            b.dataset.f = f;
+            return b;
+          },
+        ),
       ),
       el('ul', { id: 'list-' + k }),
     );
@@ -128,9 +144,9 @@ export function shell() {
           'div',
           { className: 'views', role: 'group', ariaLabel: tr`View` },
           ...[
+            ['upload', tr`Upload speech`],
             ['training', tr`Training`],
             ['speeches', tr`Speeches`],
-            ['upload', tr`Upload speech`],
             ...(state.cur.records ? [['record', tr`Competition record`]] : []),
             ['calendar', tr`Calendar`],
           ].map(([v, textContent]) => {
@@ -155,7 +171,7 @@ export function shell() {
             'div',
             { id: 'heads' },
             el('h3', { textContent: tr`Skills` }),
-            ...state.cur.speakers.map(s => el('h3', { className: 'sp', textContent: you(s) })),
+            ...state.cur.speakers.map(s => el('h3', { className: 'sp', textContent: label(s) })),
           ),
           el('ul', { id: 'skills' }),
           add(tr`Add skill`, 'add-skill', () => editSkill()),
@@ -275,6 +291,13 @@ const acts = (id, what, edit, del) =>
       )
     : null;
 
+// "Left for you" and "Left for partner" for the speakers, "Left for Ana" for a coach or admin
+function leftFor(s) {
+  const self = state.cur.speakers.some(x => x.id === state.me.id);
+  if (!self) return tr`Left for ${firstName(s)}`;
+  return s.id === state.me.id ? tr`Left for you` : tr`Left for partner`;
+}
+
 export function draw() {
   const rec = state.tab === 'record' && !!state.cur.records;
   const talk = state.tab === 'speeches',
@@ -314,7 +337,12 @@ export function draw() {
         return el(
           'div',
           {},
-          el('p', {}, el('span', { textContent: you(s) }), el('span', { textContent: tr(K[k].count, n, all.length) })),
+          el(
+            'p',
+            {},
+            el('span', { textContent: label(s) }),
+            el('span', { textContent: tr(K[k].count, n, all.length) }),
+          ),
           el('div', { className: 'bar' }, i),
         );
       }),
@@ -362,7 +390,7 @@ function skillRow(d) {
       return el(
         'div',
         { className: 'lv' },
-        el('p', { className: 'name', textContent: you(s) }),
+        el('p', { className: 'name', textContent: label(s) }),
         el(
           'div',
           { className: 'seg', role: 'group', ariaLabel: tr`${s.name}, level` },
@@ -388,10 +416,14 @@ function skillRow(d) {
               textContent: x.note ? tr`Edit note` : tr`Add note`,
               ariaLabel: x.note ? tr`Edit note on ${d.name} for ${s.name}` : tr`Add note on ${d.name} for ${s.name}`,
               onclick: () =>
-                dialog(tr`${d.name}: note for ${s.name}`, [['note', tr`Note`, 'area', x.note]], async v => {
-                  await put(v);
-                  await route();
-                }),
+                dialog(
+                  s.id === state.me.id ? tr`${d.name}: your note` : tr`${d.name}: note for ${s.name}`,
+                  [['note', tr`Note`, 'area', x.note]],
+                  async v => {
+                    await put(v);
+                    await route();
+                  },
+                ),
             })
           : null,
       );
@@ -434,7 +466,17 @@ function itemRow(k, d) {
         try {
           await put(want ? today() : null);
           await route();
-          toast(want ? tr(K[k].by, s.name) : tr`Cleared for ${s.name}.`, () => act(() => put(on || null)));
+          const mine = s.id === state.me.id;
+          toast(
+            want
+              ? mine
+                ? tr(K[k].self)
+                : tr(K[k].by, s.name)
+              : mine
+                ? tr`Cleared for you.`
+                : tr`Cleared for ${s.name}.`,
+            () => act(() => put(on || null)),
+          );
         } catch (e) {
           c.checked = !!on;
           toast(e.message);
@@ -444,7 +486,7 @@ function itemRow(k, d) {
         'label',
         { className: 'tick' },
         c,
-        el('span', { textContent: you(s) }),
+        el('span', { textContent: label(s) }),
         on
           ? el('time', { dateTime: on, textContent: tr(d.due && on > d.due ? K[k].late : K[k].done, nice(on)) })
           : el('small', { textContent: tr(K[k].not) }),

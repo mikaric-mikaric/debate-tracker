@@ -347,8 +347,8 @@ test('Google sign-in', async () => {
         }
         return { status: r.status, to: r.headers.get('location'), ...(url.startsWith('/api') ? await r.json() : {}) };
       };
-      go.google = async (c, change = {}) => {
-        const u = new URL((await go('GET', '/auth/google')).to).searchParams;
+      go.google = async (c, change = {}, start = '/auth/google') => {
+        const u = new URL((await go('GET', start)).to).searchParams;
         claims = {
           iss: 'https://accounts.google.com',
           aud: 'cid',
@@ -435,6 +435,42 @@ test('Google sign-in', async () => {
     assert.equal((await k('POST', '/api/google', { password: 'long-password-1' })).status, 401);
     assert.equal((await k('POST', '/api/google', { password: fresh })).status, 200);
     assert.equal((await row()).google, true);
+
+    // The profile page: a Google-only account sets a first password before it may disconnect Google
+    assert.equal((await g('DELETE', '/api/me/google')).status, 400);
+    assert.equal((await g('POST', '/api/password', { next: 'short' })).status, 400);
+    assert.equal((await g('POST', '/api/password', { next: 'long-password-5' })).status, 200);
+    assert.equal((await g('GET', '/api/me')).user.hasPassword, true);
+    assert.equal(
+      (await g('POST', '/api/password', { next: 'long-password-6' })).status,
+      400,
+      'once there is a password, the current one is needed',
+    );
+    assert.equal((await g('DELETE', '/api/me/google')).status, 200);
+    assert.equal((await g('GET', '/api/me')).user.google, false);
+    assert.equal(await browser().google({}), '/#google', 'Google no longer signs in to it');
+    // Connecting from the profile: only a Google account with the same email, and not one used by another account
+    assert.equal((await browser()('GET', '/auth/google/link')).to, '/', 'needs a signed-in person');
+    assert.equal(
+      await g.google({ sub: 's9', email: 'other@gmail.com' }, {}, '/auth/google/link'),
+      '/#google-other-email',
+    );
+    assert.equal(
+      await g.google({ sub: 's9', email: 'g@gmail.com', email_verified: false }, {}, '/auth/google/link'),
+      '/#google-other-email',
+    );
+    assert.equal(await g.google({ sub: 's2', email: 'G@gmail.com' }, {}, '/auth/google/link'), '/#google-taken');
+    assert.equal(await g.google({}, { more: '&error=access_denied' }, '/auth/google/link'), '/#profile');
+    assert.equal(await g.google({}, { state: 'forged' }, '/auth/google/link'), '/#google-failed');
+    assert.equal(await g.google({ sub: 's1', email: 'G@gmail.com' }, {}, '/auth/google/link'), '/#google-connected');
+    assert.equal((await g('GET', '/api/me')).user.google, true);
+    assert.equal(await browser().google({ sub: 's1' }), '/', 'Google signs in again');
+    // Changing one's own name
+    assert.equal((await g('PUT', '/api/me/name', { name: '' })).status, 400);
+    assert.equal((await g('PUT', '/api/me/name', { name: 'x'.repeat(101) })).status, 400);
+    assert.equal((await g('PUT', '/api/me/name', { name: '  Gina Gee  ' })).status, 200);
+    assert.equal((await g('GET', '/api/me')).user.name, 'Gina Gee');
+    assert.equal((await browser()('PUT', '/api/me/name', { name: 'X' })).status, 401);
   } finally {
     s.kill();
     google.close();
@@ -710,7 +746,7 @@ test('speeches from version 1.12 move from teams to speakers', () => {
     ],
   );
   assert.equal(n.prepare('SELECT count(*) c FROM comments').get().c, 1, 'comments are kept');
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 4, 'all numbered upgrades ran');
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 5, 'all numbered upgrades ran');
   assert.deepEqual(
     n
       .prepare('SELECT words FROM speeches ORDER BY id')
@@ -739,7 +775,7 @@ test('numbered database upgrades run once, and a newer database is refused', () 
     });
   load(); // a new, empty database gets every step
   let n = open();
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 4);
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 5);
   // A database from 1.13.3 has the tables but no step number yet, so step 1 changes nothing and step 2 adds the word counts
   n.exec(`PRAGMA user_version = 0; ALTER TABLE speeches DROP COLUMN words;
     INSERT INTO users (id, username, name, role, password) VALUES (1, 'a@x.org', 'A', 'speaker', 'x');
@@ -748,7 +784,7 @@ test('numbered database upgrades run once, and a newer database is refused', () 
   load();
   load();
   n = open();
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 4);
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 5);
   assert.ok(n.prepare("SELECT 1 FROM sqlite_master WHERE name = 'default_skills'").get());
   assert.deepEqual(
     n
@@ -767,7 +803,7 @@ test('numbered database upgrades run once, and a newer database is refused', () 
   load();
   load();
   n = open();
-  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 4);
+  assert.equal(n.prepare('PRAGMA user_version').get().user_version, 5);
   assert.deepEqual(
     n
       .prepare('SELECT user_id, level, note FROM skill_levels ORDER BY user_id')

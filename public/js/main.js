@@ -5,6 +5,7 @@ import { draw, shell } from './team.js';
 import { waitForRecords } from './records.js';
 import { refreshTalks } from './speeches.js';
 import { adminView } from './admin.js';
+import { googleBack, profileView } from './profile.js';
 
 /* ---------- routing ---------- */
 export async function boot() {
@@ -21,6 +22,8 @@ export async function boot() {
     '#google-cancelled': tr`Google sign-in was cancelled.`,
   }[location.hash];
   if (failed) history.replaceState(null, '', location.pathname);
+  const back = googleBack(location.hash);
+  if (back) history.replaceState(null, '', '#profile');
   try {
     const r = await api('GET', '/me');
     state.me = r.user;
@@ -33,6 +36,7 @@ export async function boot() {
   if (!Lang.chosen() && state.me.lang) Lang.set(state.me.lang);
   else await tellLanguage();
   await route();
+  if (back) toast(back);
 }
 async function tellLanguage() {
   // emails use the same language
@@ -58,13 +62,12 @@ document.addEventListener('lang', async () => {
 function nav() {
   state.again = null;
   $('nav').hidden = false;
-  $('pw').hidden = !state.me.hasPassword;
-  $('remind').hidden = !state.config.mail || state.me.role !== 'speaker';
   $('notice').hidden = !state.config.mail || state.me.verified || !state.me.email.includes('@');
   $('notice-text').textContent =
     tr`Open the link we sent to ${state.me.email} to confirm your email.` +
     (state.me.role === 'speaker' ? ' ' + tr`Coaches can add you to a team after that.` : '');
   $('me').textContent = `${state.me.name} (${tr(state.me.role)})`;
+  $('me').ariaCurrent = location.hash === '#profile' ? 'page' : null;
   $('panel').hidden = state.me.role !== 'admin';
   $('new-team').hidden = state.me.role !== 'coach';
   $('pick').hidden = !state.teams.length;
@@ -82,6 +85,11 @@ addEventListener('hashchange', () => (linkHash() ? boot() : state.me && !state.m
 export async function route() {
   const mine = ++state.seq,
     id = +(/^#team-(\d+)$/.exec(location.hash)?.[1] || 0);
+  if (location.hash === '#profile') {
+    state.cur = null;
+    nav();
+    return profileView();
+  }
   const wantAdmin = state.me.role === 'admin' && (location.hash === '#admin' || !id);
   if (wantAdmin) {
     if (location.hash !== '#admin') history.replaceState(null, '', '#admin');
@@ -179,7 +187,14 @@ export const reload = async () => {
 };
 // Pick up changes made by teammates
 export async function poll() {
-  if (document.hidden || !state.me || state.me.mustChange || $('dlg').open || location.hash === '#admin') return;
+  if (
+    document.hidden ||
+    !state.me ||
+    state.me.mustChange ||
+    $('dlg').open ||
+    ['#admin', '#profile'].includes(location.hash)
+  )
+    return;
   const mine = state.seq;
   try {
     const r = await api('GET', '/me');

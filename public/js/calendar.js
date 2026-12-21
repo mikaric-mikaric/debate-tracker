@@ -1,5 +1,5 @@
 // The Calendar tab: two months side by side, and a third column with the way to other months, the legend and the chosen day.
-import { state, $, api, confirmDelete, dialog, el, nice, toast, today, tr, you } from './core.js';
+import { state, $, api, confirmDelete, dialog, el, nice, short, toast, today, tr, word } from './core.js';
 import { KINDS, lastDay, marks, monthCells, monthOf, shift } from './calgrid.js';
 
 let first = null,
@@ -50,8 +50,25 @@ const dayName = d =>
   });
 const nameOf = id => {
   const s = state.cur.speakers.find(x => x.id === id);
-  return s ? you(s) : '';
+  return s ? short(s) : '';
 };
+const wordOf = id => {
+  const s = state.cur.speakers.find(x => x.id === id);
+  return s ? word(s) : '';
+};
+// A speaker sees "You" before "Partner"
+const yourselfFirst = () => [...state.cur.speakers].sort((a, b) => (b.id === state.me.id) - (a.id === state.me.id));
+const names = ids => ids.map(nameOf).filter(Boolean).join(', ');
+// Where a deleted plan disappears from, said from the reader's side
+function goneFrom(t) {
+  const me = state.me.id,
+    self = state.cur.speakers.some(s => s.id === me);
+  if (!self) return tr`"${t.name}" will be deleted from the calendar of ${names(t.speakers)}.`;
+  if (t.speakers.length > 1) return tr`"${t.name}" will be deleted from both your calendars.`;
+  return t.speakers[0] === me
+    ? tr`"${t.name}" will be deleted from your calendar.`
+    : tr`"${t.name}" will be deleted from your partner's calendar.`;
+}
 const canPlan = () => state.cur.manage || state.cur.speakers.some(s => s.id === state.me.id);
 
 // Fetches the two months when they, or the team, change. Polling and other redraws reuse what was fetched, then fetch again.
@@ -175,7 +192,7 @@ function side(days) {
   const speakers = el(
     'div',
     { className: 'tabs', role: 'group', ariaLabel: tr`Whose events` },
-    ...[['both', tr`Both speakers`], ...state.cur.speakers.map(s => [s.id, you(s)])].map(([v, textContent]) =>
+    ...[['both', tr`Both speakers`], ...yourselfFirst().map(s => [s.id, short(s)])].map(([v, textContent]) =>
       el('button', {
         id: 'cal-who-' + v,
         textContent,
@@ -289,7 +306,6 @@ function dayDetails(days) {
   ];
 }
 function detail(x) {
-  const names = ids => ids.map(nameOf).filter(Boolean).join(', ');
   if (x.tour) {
     const t = x.tour,
       plan = t.kind === 'planned';
@@ -324,14 +340,10 @@ function detail(x) {
               textContent: tr`Delete`,
               ariaLabel: tr`Delete ${t.name}`,
               onclick: () =>
-                confirmDelete(
-                  tr`Delete planned tournament?`,
-                  tr`"${t.name}" will be deleted from the calendar of ${names(t.speakers)}.`,
-                  async () => {
-                    await api('DELETE', '/plans/' + t.plan);
-                    await drawCalendar(true);
-                  },
-                ),
+                confirmDelete(tr`Delete planned tournament?`, goneFrom(t), async () => {
+                  await api('DELETE', '/plans/' + t.plan);
+                  await drawCalendar(true);
+                }),
             }),
           )
         : null,
@@ -356,7 +368,7 @@ function detail(x) {
       el('p', {
         className: 'soft',
         textContent:
-          x.item.kind === 'debate' ? tr`Watched by ${nameOf(x.item.user)}` : tr`Completed by ${nameOf(x.item.user)}`,
+          x.item.kind === 'debate' ? tr`Watched by ${wordOf(x.item.user)}` : tr`Completed by ${wordOf(x.item.user)}`,
       }),
     ];
   const l = x.level,
