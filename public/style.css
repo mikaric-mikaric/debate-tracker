@@ -167,7 +167,9 @@ td .mini.arrow{width:40px;height:44px;margin-left:6px;padding:0;vertical-align:m
 @media(hover:hover){.arrow:not(:disabled):hover::before{color:var(--hot)}}
 /* The theme switch: a box the size and style of the language switch, with the sun or moon of the theme it switches to */
 .theme{flex:none;display:grid;place-items:center;width:48px;height:48px;min-height:0;padding:0;border:2px solid #fff;background:#0a0a0a;color:#fff}.theme::before{--m:var(--i-moon);width:26px;height:26px;transition:transform .2s}.theme[data-to=light]::before{--m:var(--i-sun)}
-@media(hover:hover){.theme:hover::before{transform:translateY(-2px)}}#login-tools .theme:focus-visible{outline-color:#fff;outline-offset:4px}
+@media(hover:hover){.theme:hover::before{transform:translateY(-2px)}}
+.theme.turn::before{animation:moon-in .6s cubic-bezier(.3,1.5,.5,1)}.theme.turn[data-to=light]::before{animation-name:sun-in}
+@keyframes sun-in{from{transform:rotate(-140deg) scale(.35);opacity:0}45%{opacity:1}}@keyframes moon-in{from{transform:rotate(80deg) translate(5px,-5px) scale(.5);opacity:0}45%{opacity:1}}#login-tools .theme:focus-visible{outline-color:#fff;outline-offset:4px}
 
 /* Calendar: two months, each a third of the width, and a third column with the way to other months, the legend and the chosen day */
 #calendar{--c-both:light-dark(#127a3a,#5bd68a);--c-recorded:var(--hot);--c-directory:light-dark(#1553b7,#6aa5ff);--c-due:light-dark(#6b2fb3,#c39bff);--c-up:light-dark(#127a3a,#5bd68a);--c-down:var(--bad)}
@@ -181,7 +183,7 @@ td .mini.arrow{width:40px;height:44px;margin-left:6px;padding:0;vertical-align:m
 .ev{display:inline-block;flex:none;width:16px;height:16px;background:var(--c,currentColor)}
 .ev.both{--m:var(--i-flag);--c:var(--c-both)}.ev.recorded{--m:var(--i-flag);--c:var(--c-recorded)}.ev.directory{--m:var(--i-flag);--c:var(--c-directory)}.ev.planned{--m:var(--i-plan)}
 .ev.practice{--m:var(--i-mic)}.ev.due{--m:var(--i-clock);--c:var(--c-due)}.ev.done{--m:var(--i-check);--c:var(--soft)}.ev.up{--m:var(--i-rise);--c:var(--c-up)}.ev.down{--m:var(--i-fall);--c:var(--c-down)}
-.cal-side{display:grid;gap:20px;align-content:start}.cal-side>h3{margin-top:12px}.cal-side>.main,.cal-side>.mini{justify-self:start}
+.cal-side{display:grid;gap:20px;align-content:start}.legend-h{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-top:12px}.legend-h .mini{margin:0}.cal-side>.main,.cal-side>.mini{justify-self:start}
 .cal-nav{display:flex;gap:8px;align-items:stretch}.cal-nav select{flex:1 1 auto;min-height:48px;padding:8px 10px;padding-right:34px!important;border:2px solid var(--ink);background-position:right 16px center,right 10px center}.cal-nav #cal-year{flex:0 0 96px}.cal-nav .arrow{flex:none;width:48px;border:2px solid var(--ink)}
 .legend li label{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-size:16px;line-height:1.3}.legend input[type=checkbox]{width:24px;height:24px}.legend input[type=checkbox]::before{width:15px;height:15px}.legend .ev{width:18px;height:18px}
 .day{border-top:3px solid var(--ink);padding-top:18px}.day h3{font-size:20px;margin-bottom:6px}.day h3::first-letter{text-transform:uppercase}.day li{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--line)}.day li:first-child{border-top:0}.day li .ev{margin-top:5px;width:18px;height:18px}.day li>div{flex:1}.day b{overflow-wrap:anywhere}.day .soft{font-size:15px}

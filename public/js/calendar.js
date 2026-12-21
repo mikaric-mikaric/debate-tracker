@@ -3,6 +3,10 @@ import { S, $, api, confirmDelete, dialog, el, nice, toast, today, tr, you } fro
 import { KINDS, lastDay, marks, monthCells, monthOf, shift } from './calgrid.js';
 
 let first = null, picked = null, who = 'both', data = null, asked = '', loading = 0;
+// Whether the legend is folded away. Kept in this browser, like the theme and the language.
+const FOLD = 'legend';
+const folded = () => { try { return localStorage.getItem(FOLD) === 'hidden'; } catch { return false; } };
+const fold = off => { try { if (off) localStorage.setItem(FOLD, 'hidden'); else localStorage.removeItem(FOLD); } catch {} };
 const hide = new Set();
 // Dictionary keys for the legend, translated where they are used
 const NAMES = { both: 'Tournament: recorded speeches and Debate Directory', recorded: 'Tournament: recorded speeches only', directory: 'Tournament: Debate Directory only', planned: 'Planned tournament',
@@ -30,7 +34,7 @@ const go = ym => { first = ym; picked = null; drawCalendar(); };
 
 function paint() {
   if (S.tab !== 'calendar' || !$('calendar')) return;
-  const sig = JSON.stringify([data, first, picked, who, [...hide], Lang.now(), today(), S.cur.speakers]); if ($('calendar').sig === sig) return; $('calendar').sig = sig;
+  const sig = JSON.stringify([data, first, picked, who, [...hide], folded(), Lang.now(), today(), S.cur.speakers]); if ($('calendar').sig === sig) return; $('calendar').sig = sig;
   if (who !== 'both' && !S.cur.speakers.some(s => s.id === who)) who = 'both';
   const focus = document.activeElement?.id, days = marks(data, who, hide);
   $('calendar').replaceChildren(el('h2', { className: 'sr', textContent: tr`Calendar` }),
@@ -60,7 +64,8 @@ function side(days) {
   pickM.value = first.slice(5); pickY.value = String(year);
   const speakers = el('div', { className: 'tabs', role: 'group', ariaLabel: tr`Whose events` }, ...[['both', tr`Both speakers`], ...S.cur.speakers.map(s => [s.id, you(s)])].map(([v, textContent]) =>
     el('button', { id: 'cal-who-' + v, textContent, ariaPressed: String(who === v), onclick: () => { who = v; paint(); } })));
-  const legend = el('ul', { className: 'legend' }, ...KINDS.filter(k => data.directory || !['both', 'directory'].includes(k)).map(k => {
+  const kinds = KINDS.filter(k => data.directory || !['both', 'directory'].includes(k)), off = kinds.filter(k => hide.has(k)).length, small = folded();
+  const legend = small ? null : el('ul', { className: 'legend', id: 'cal-legend' }, ...kinds.map(k => {
     const c = el('input', { type: 'checkbox', id: 'cal-show-' + k, checked: !hide.has(k), onchange: () => { if (c.checked) hide.delete(k); else hide.add(k); paint(); } });
     return el('li', {}, el('label', {}, c, mark(k), el('span', { textContent: tr(NAMES[k]) })));
   }));
@@ -72,7 +77,10 @@ function side(days) {
     el('button', { className: 'mini', id: 'cal-today', textContent: tr`Today`, onclick: () => { first = monthOf(today()); picked = today(); drawCalendar(); } }),
     canPlan() ? el('button', { className: 'main', id: 'add-plan', textContent: tr`Add planned tournament`, onclick: () => editPlan() }) : null,
     speakers,
-    el('h3', { textContent: tr`Legend` }), legend,
+    el('div', { className: 'legend-h' }, el('h3', { textContent: tr`Legend` }),
+      el('button', { className: 'mini', id: 'cal-fold', textContent: small ? tr`Show legend` : tr`Hide legend`, ariaExpanded: String(!small), onclick: () => { fold(!small); paint(); } })),
+    small && off ? el('p', { className: 'soft', id: 'cal-off', textContent: off === 1 ? tr`1 kind of event is hidden.` : tr('{0} kinds of events are hidden.', off) }) : null,
+    legend,
     el('div', { className: 'day', id: 'cal-day', ariaLive: 'polite' }, ...dayDetails(days)));
 }
 
@@ -114,8 +122,9 @@ function editPlan(t) {
     if (v.start && /^\d{4}-\d\d-\d\d$/.test(v.start)) { first = monthOf(v.start); picked = v.start; }
     await drawCalendar(true);
   });
-  $('fields').replaceChildren(field(tr`Tournament`, name), el('div', { className: 'pair' }, field(tr`First day`, start), field(tr`Last day (optional)`, end)),
+  // A speaker has no speaker to choose, and an edit has no partner box: those places are left out, not shown as empty
+  $('fields').replaceChildren(...[field(tr`Tournament`, name), el('div', { className: 'pair' }, field(tr`First day`, start), field(tr`Last day (optional)`, end)),
     pick ? field(tr`Speaker`, pick) : null,
-    partner ? el('label', { className: 'tick' }, partner, el('span', { textContent: pick ? tr`Also add it for the other speaker` : tr`Also add it to my partner's calendar` })) : null);
+    partner ? el('label', { className: 'tick' }, partner, el('span', { textContent: pick ? tr`Also add it for the other speaker` : tr`Also add it to my partner's calendar` })) : null].filter(Boolean));
   name.focus();
 }
