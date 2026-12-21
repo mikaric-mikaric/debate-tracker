@@ -1,5 +1,5 @@
 # The Debian version is fixed, because the speech packages depend on its Python version
-FROM node:24-bookworm-slim
+FROM node:25-bookworm-slim
 WORKDIR /app
 COPY requirements.txt ./
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv libgomp1 \
