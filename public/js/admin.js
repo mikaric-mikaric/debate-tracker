@@ -3,7 +3,7 @@ import { boot, reload } from './main.js';
 
 /* ---------- control panel ---------- */
 const ROLES = [['speaker', 'Speaker'], ['coach', 'Coach'], ['admin', 'Admin']];
-export function adminView({ users, teams: ts }) {
+export function adminView({ users, teams: ts, skills }) {
   const cell = (l, ...k) => { const c = el('td', {}, ...k); if (l) c.dataset.l = l; return c; };
   const table = (heads, rows) => el('table', {}, el('thead', {}, el('tr', {}, ...heads.map(h => el('th', { textContent: h })))), el('tbody', {}, ...rows));
   const btn = (label, what, onclick) => el('button', { className: 'mini', textContent: label, ariaLabel: `${label} ${what}`, onclick });
@@ -24,11 +24,24 @@ export function adminView({ users, teams: ts }) {
       if (r.password) showPassword(v, r.password);
     });
   const enough = coaches.length && speakers.length > 1;
+  // Default skills. After a change the panel is drawn again, so the button that was used gets the focus back.
+  const again = async (fn, focus) => { try { await fn(); await reload(); $(focus)?.focus(); } catch (e) { toast(e.message); } };
+  const editDefault = d => dialog(d ? tr`Edit default skill` : tr`Add default skill`, [['name', tr`Skill`, 'text', d?.name]], async v => { await (d ? api('PATCH', '/admin/skills/' + d.id, v) : api('POST', '/admin/skills', v)); await reload(); });
+  const move = (d, by, id) => again(() => api('POST', `/admin/skills/${d.id}/move`, { by }), id);
+  const defaultsSection = el('section', {}, el('div', { className: 'row' }, el('h2', { textContent: tr`Default skills` }), el('button', { className: 'main', id: 'add-default', textContent: tr`Add skill`, onclick: () => editDefault() })),
+    el('p', { className: 'soft', textContent: tr`Every new team starts with these skills, in this order. Coaches can then change them in their own team. Changing this list does not change teams that already exist.` }),
+    !skills.length ? el('p', { className: 'empty', textContent: tr`No default skills yet. New teams start without skills.` })
+      : table([tr`Skill`, ''], skills.map((d, i) => el('tr', {}, cell('', d.name),
+        cell('', el('button', { className: 'mini', id: 'dm-up-' + d.id, textContent: tr`Move up`, ariaLabel: tr`Move up ${d.name}`, disabled: i === 0, onclick: () => move(d, -1, i === 1 ? 'dm-down-' + d.id : 'dm-up-' + d.id) }),
+          el('button', { className: 'mini', id: 'dm-down-' + d.id, textContent: tr`Move down`, ariaLabel: tr`Move down ${d.name}`, disabled: i === skills.length - 1, onclick: () => move(d, 1, i === skills.length - 2 ? 'dm-up-' + d.id : 'dm-down-' + d.id) }),
+          btn(tr`Edit`, d.name, () => editDefault(d)),
+          btn(tr`Delete`, d.name, () => confirmDelete(tr`Delete default skill?`, tr`"${d.name}" will no longer be added to new teams. Teams that already have it keep it.`, async () => { await api('DELETE', '/admin/skills/' + d.id); await reload(); })))))));
   $('view').replaceChildren(el('main', { className: 'in panel' }, el('h1', { textContent: tr`Control panel` }),
     el('section', {}, el('div', { className: 'row' }, el('h2', { textContent: tr`Teams` }), el('button', { className: 'main', id: 'add-team', textContent: tr`Create team`, disabled: !enough, onclick: () => adminTeam() })),
       !ts.length ? el('p', { className: 'empty', textContent: enough ? tr`No teams yet. Each team has one coach and two speakers.` : tr`Add a coach and two speakers below, then create a team.` })
         : table([tr`Team`, tr`Coach`, tr`Speakers`, ''], ts.map(t => el('tr', {}, cell('', el('a', { href: '#team-' + t.id, textContent: t.name })), cell(tr`Coach`, t.coach.name), cell(tr`Speakers`, t.speakers.map(s => s.name).join(and())),
           cell('', btn(tr`Edit`, t.name, () => adminTeam(t)), btn(tr`Delete`, t.name, () => confirmDelete(tr`Delete team?`, tr`"${t.name}" and all its skills, debates, materials, speeches and progress will be deleted. The people stay. This cannot be undone.`, async () => { await api('DELETE', '/admin/teams/' + t.id); await reload(); }))))))),
+    defaultsSection,
     el('section', {}, el('div', { className: 'row' }, el('h2', { textContent: tr`People` }), el('button', { className: 'main', id: 'add-user', textContent: tr`Add person`, onclick: () => editUser() })),
       el('p', { className: 'soft' }, tr`A copy of the whole database is saved on this server every day. Download one now and then and keep it somewhere else, in case the server is lost. It holds accounts, progress and transcripts, so keep it private.` + ' ',
         el('a', { className: 'mini', id: 'backup', href: '/api/admin/backup', download: '', textContent: tr`Download backup` })),

@@ -218,6 +218,12 @@ const UPGRADES = [
     const save = db.prepare('UPDATE speeches SET words = ? WHERE id = ?');
     for (const r of db.prepare("SELECT id, transcript FROM speeches WHERE transcript <> ''").all()) save.run(words(r.transcript), r.id);
   },
+  // 3 (1.15.0): default skills, which every new team gets a copy of. The admin sets them and their order.
+  () => db.exec(`CREATE TABLE IF NOT EXISTS default_skills (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    place INTEGER NOT NULL  -- the order: lowest first
+  )`),
 ];
 const version = () => db.prepare('PRAGMA user_version').get().user_version;
 if (version() > UPGRADES.length) throw new Error('This database was made by a newer version of Debate tracker. Install that version again, or go back to a backup made by this one.');

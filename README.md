@@ -16,9 +16,12 @@ A website for debate teams. It needs Node.js 22.13 or newer. Speech transcriptio
 | Comment on paragraphs of a speech | Speeches they can read | Speeches they can read | All |
 | Add, edit, delete skills, debates, materials | No | Own teams | All teams |
 | Create teams, replace speakers, delete teams | No | Own teams | All teams |
+| Set the default skills for new teams | No | No | Yes |
 | Manage accounts | No | No | Yes |
 
 Each team has one coach and two speakers. A coach can have many teams, and a speaker can be in many teams. Progress and skill levels are separate in each team. An admin can also be a team's coach.
+
+New teams start with the **default skills**, which an admin sets in the control panel and can put in order. Each team gets its own copy: its coach can change or delete those skills, and later changes to the default list do not change teams that already exist. The list is empty until an admin fills it.
 
 Speeches belong to the speaker, not to a team. When a speaker moves to another team, their new partner and new coach see all their earlier speeches, and the old ones no longer do. Deleting a team keeps its speakers' speeches.
 
