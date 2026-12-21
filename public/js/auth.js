@@ -1,4 +1,4 @@
-import { state, $, api, dialog, el, toast, tr } from './core.js';
+import { state, $, api, el, toast, tr } from './core.js';
 import { boot } from './main.js';
 
 /* ---------- sign in and passwords ---------- */
@@ -235,20 +235,6 @@ export function firstPassword() {
     },
   );
 }
-$('pw').onclick = () =>
-  dialog(
-    tr`Change password`,
-    [
-      ['current', tr`Current password`, 'password'],
-      ['next', tr`New password (at least 10 characters)`, 'password'],
-      ['again', tr`Repeat new password`, 'password'],
-    ],
-    async v => {
-      if (v.next !== v.again) throw new Error(tr`The new passwords do not match.`);
-      await api('POST', '/password', v);
-      toast(tr`Password changed. Your other devices were signed out.`);
-    },
-  );
 $('notice-send').onclick = async e => {
   e.target.disabled = true;
   try {
@@ -260,30 +246,6 @@ $('notice-send').onclick = async e => {
     e.target.disabled = false;
   }
 };
-$('remind').onclick = () =>
-  dialog(
-    tr`Email reminders`,
-    [
-      [
-        'on',
-        tr`Email me the day before something is due`,
-        [
-          ['yes', tr`Yes`],
-          ['no', tr`No`],
-        ],
-        state.me.reminders ? 'yes' : 'no',
-      ],
-    ],
-    async v => {
-      await api('PUT', '/me/reminders', { on: v.on === 'yes' });
-      state.me.reminders = v.on === 'yes';
-    },
-    {
-      text: state.me.verified
-        ? tr`Reminders go to ${state.me.email}.`
-        : tr`Reminders start once you confirm ${state.me.email}.`,
-    },
-  );
 $('out').onclick = async () => {
   try {
     await api('POST', '/logout');

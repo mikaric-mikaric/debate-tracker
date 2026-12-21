@@ -451,6 +451,42 @@ const Lang = (() => {
       'Za svakog govornika upiši imejl ili počni da kucaš ime i izaberi ga sa liste.',
     'Made by D. B. M.': 'Izrada: [[D. B. M.]]',
     'Version number: {0}': 'Broj verzije: {0}',
+    // Profile
+    'Your profile': 'Tvoj profil',
+    'Email: {0}': 'Imejl: {0}',
+    'Save name': 'Sačuvaj ime',
+    'Name saved.': 'Ime je sačuvano.',
+    'Changing it signs you out on your other devices.': 'Promena lozinke te odjavljuje na ostalim uređajima.',
+    'You signed up with Google, so this account has no password yet. With one, you can also sign in with your email.':
+      'Nalog je napravljen preko [[Google]] naloga, pa još nema lozinku. Sa lozinkom možeš da se prijaviš i imejlom.',
+    'Set a password': 'Postavi lozinku',
+    'Password set.': 'Lozinka je postavljena.',
+    'Google account': '[[Google]] nalog',
+    'Connected. You can sign in with Google.': 'Povezan. Možeš da se prijaviš preko [[Google]] naloga.',
+    'Set a password above before you disconnect Google.':
+      'Postavi lozinku iznad pre nego što prekineš vezu sa [[Google]] nalogom.',
+    'Disconnect Google': 'Prekini vezu sa [[Google]] nalogom',
+    'Google is disconnected. Sign in with your email and password.':
+      'Veza sa [[Google]] nalogom je prekinuta. Prijavljuj se imejlom i lozinkom.',
+    'Not connected. Use the Google account with the email {0}.':
+      'Nije povezan. Koristi [[Google]] nalog sa adresom {0}.',
+    'Your Google account is connected. You can now sign in with Google too.':
+      'Tvoj [[Google]] nalog je povezan. Sada možeš da se prijaviš i preko njega.',
+    'Use the Google account with the same email as this account.':
+      'Koristi [[Google]] nalog sa istom imejl adresom kao ovaj nalog.',
+    'That Google account is already connected to a different account.':
+      'Taj [[Google]] nalog je već povezan sa drugim nalogom.',
+    'Connecting Google did not work. Try again.': 'Povezivanje sa [[Google]] nalogom nije uspelo. Pokušaj ponovo.',
+    'An email the day before something is due.': 'Imejl dan pre roka.',
+    'On. Reminders go to {0}.': 'Uključeno. Podsetnici stižu na {0}.',
+    'On. Reminders start once you confirm {0}.': 'Uključeno. Podsetnici počinju kada potvrdiš adresu {0}.',
+    'Off.': 'Isključeno.',
+    'Turn on': 'Uključi',
+    'Turn off': 'Isključi',
+    'Google Calendar': '[[Google Calendar]]',
+    'Add your tournaments and due dates to your Google Calendar.': 'Dodaj turnire i rokove u svoj [[Google Calendar]].',
+    'Connect Google Calendar': 'Poveži [[Google Calendar]]',
+    'Coming soon. Google Calendar cannot be connected yet.': 'Uskoro. [[Google Calendar]] još ne može da se poveže.',
     'Privacy policy': 'Politika privatnosti',
     'Terms of service': 'Uslovi korišćenja',
     'Back to Debate tracker': 'Nazad na [[Debate tracker]]',
@@ -568,6 +604,7 @@ const Lang = (() => {
       'Već je poslato nekoliko linkova. Proveri neželjenu poštu ili pokušaj ponovo za 15 minuta.',
     'Wrong email or password.': 'Pogrešan imejl ili lozinka.',
     'The current password is wrong.': 'Trenutna lozinka je pogrešna.',
+    'Set a password before you disconnect Google.': 'Postavi lozinku pre nego što prekineš vezu sa [[Google]] nalogom.',
     'Choose a password different from the current one.': 'Izaberi lozinku koja se razlikuje od trenutne.',
     'Unknown kind of item.': 'Nepoznata vrsta stavke.',
     'There is already a default skill with that name.': 'Već postoji podrazumevana veština sa tim imenom.',

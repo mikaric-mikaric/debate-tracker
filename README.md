@@ -27,6 +27,16 @@ New teams start with the **default skills**, which an admin sets in the control 
 
 Skill levels go from 1 to 10. When version 1.16 starts for the first time, levels from 1 to 5 are doubled (3 becomes 6).
 
+## Your profile
+
+Click your name at the top of the page to open your profile. There you can:
+
+- change your name (your competition record is then looked up again under the new name);
+- change your password. If you signed up with Google, you can set a first password here, so you can also sign in with your email;
+- connect or disconnect Google. Only the Google account with the same email as your account can be connected, and you need a password before you disconnect it;
+- turn email reminders on or off (speakers, when the site can send email);
+- connect Google Calendar. This is not built yet: the button only says that it is coming.
+
 ## Calendar
 
 Each team page has a **Calendar** tab. Everyone in the team sees the same calendar. It shows two months side by side; the third column has the arrows, month and year to move to other months, the legend, and the list of what is on the day you click. On phones the three are stacked.
@@ -165,7 +175,7 @@ With email on:
 
 - People can reset a forgotten password themselves.
 - New accounts get a link to confirm their address. Coaches can only add pupils who have confirmed. Pupils who are already in a team stay there. Google accounts count as confirmed.
-- Speakers get a reminder the day before a debate or material is due, if it is not ticked off. They can turn this off with **Email reminders**.
+- Speakers get a reminder the day before a debate or material is due, if it is not ticked off. They can turn this off on their profile page, under **Email reminders**.
 
 The app sends email through a normal mailbox. In cPanel:
 
@@ -314,7 +324,7 @@ The app needs no packages and has no build step. The browser loads the files in 
 | `db.js` | The database, and its upgrades |
 | `public/js/main.js` | The page starts here: it loads the other parts and shows the right page |
 | `public/js/core.js` | Shared by all parts of the page: what it shows, the dialog, messages, talking to the server |
-| `public/js/auth.js`, `team.js`, `speeches.js`, `records.js`, `calendar.js`, `admin.js` | The sign-in pages, the team page, speeches, competition records, the calendar, the control panel |
+| `public/js/auth.js`, `team.js`, `speeches.js`, `records.js`, `calendar.js`, `admin.js`, `profile.js` | The sign-in pages, the team page, speeches, competition records, the calendar, the control panel, the profile page |
 | `public/js/calgrid.js` | The calendar's months and which marks go on which day; tested without a browser |
 | `public/rules.js` | Rounds, positions, results, languages, speaker points, skill levels and the largest upload. The page and the server both use it |
 | `public/lang.js` | The translations |

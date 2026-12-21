@@ -68,6 +68,7 @@ async function handle(req, res) {
   res.setHeader('Referrer-Policy', 'same-origin');
   const url = req.url.split('?')[0];
   if (google.googleOn && req.method === 'GET' && url === '/auth/google') return google.googleStart(req, res);
+  if (google.googleOn && req.method === 'GET' && url === '/auth/google/link') return google.googleLink(req, res);
   if (google.googleOn && req.method === 'GET' && url === '/auth/google/callback')
     return google.googleCallback(req, res);
   if (!url.startsWith('/api/')) return pages.serve(req, res, url);

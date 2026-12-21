@@ -169,6 +169,21 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   await coach.locator('#cal-who-both').waitFor();
   assert.deepEqual(await texts(coach, '[id^=cal-who-]'), ['Both speakers', 'ana', 'ben']);
 
+  // The profile page opens from the name in the header
+  await ana.locator('#me').click();
+  await ana.getByRole('heading', { name: 'Your profile' }).waitFor();
+  await ana.locator('#pf-name').fill('Ana Petrović');
+  await ana.locator('#pf-name-save').click();
+  await ana.locator('#toast').getByText('Name saved.').waitFor();
+  await ana.locator('#me').getByText('Ana Petrović').waitFor();
+  await ana.locator('#pf-calendar').click();
+  await ana
+    .locator('#toast')
+    .getByText(/Coming soon/)
+    .waitFor();
+  await ana.locator('#pw').click();
+  await ana.getByLabel('Current password').waitFor();
+
   noErrors(coach);
   noErrors(ana);
 });
