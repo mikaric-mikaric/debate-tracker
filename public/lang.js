@@ -100,8 +100,7 @@ const SR = {
   '{0} will be signed out and get a new temporary password. Their Google account will be disconnected. They can connect it again with the new password.': 'Nalog {0} biće odjavljen i dobiće novu privremenu lozinku. Veza sa [[Google]] nalogom biće prekinuta i može ponovo da se uspostavi uz novu lozinku.', 'Delete person?': 'Obrisati osobu?', 'The account of {0} and their levels, speeches, comments and completion dates will be deleted. This cannot be undone.': 'Nalog {0} biće obrisan, zajedno sa nivoima, govorima, komentarima i datumima. Ovo ne može da se poništi.',
   'For each speaker, type their email, or start typing a name and pick it from the list.': 'Za svakog govornika upiši imejl ili počni da kucaš ime i izaberi ga sa liste.',
   'Made by D. B. M.': 'Izrada: [[D. B. M.]]',
-  'A free app for debate teams: skills, debates to watch and learning materials in one place.': 'Besplatna aplikacija za debatne timove: veštine, debate za gledanje i materijali za učenje na jednom mestu.',
-  'Privacy policy': 'Politika privatnosti', 'Terms of service': 'Uslovi korišćenja', 'Back to Debate tracker': 'Nazad na [[Debate tracker]]',
+  'Version number: {0}': 'Broj verzije: {0}',   'Privacy policy': 'Politika privatnosti', 'Terms of service': 'Uslovi korišćenja', 'Back to Debate tracker': 'Nazad na [[Debate tracker]]',
 
   // Emails
   'Confirm your email for Debate tracker': 'Potvrdi imejl za [[Debate tracker]]', 'Reset your Debate tracker password': 'Nova lozinka za [[Debate tracker]]',
@@ -173,7 +172,7 @@ const svg = inner => `<svg viewBox="0 0 44 44" aria-hidden="true">${inner}</svg>
 const C = y => `<path class="c" d="M28.4 ${y - 6.4}A9 9 0 1 0 28.4 ${y + 6.4}"/>`;
 const LETTERS = { en: ['English', svg(C(22))], 'sr-Latn': ['Srpski (latinica)', svg(C(25) + '<path class="accent" d="M20 11.5L27 4.5"/>')], 'sr-Cyrl': ['Српски (ћирилица)', svg('<path class="stem" d="M15 6V34"/><path class="bar" d="M8 12.5H27"/><path class="arch" d="M15 25C15 17 29 16.5 29 25V34"/>')] };
 function labels() {
-  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t, ...(e.dataset.a ? [e.dataset.a] : [])); // data-a fills in {0}, such as the version number
   for (const g of document.querySelectorAll('.lang')) { g.setAttribute('aria-label', t('Language')); for (const r of g.querySelectorAll('input')) r.checked = r.value === now; }
 }
 function set(l, hop) {
