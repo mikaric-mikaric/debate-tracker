@@ -384,3 +384,48 @@ test('download names keep every character, safely', async t => {
   );
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
 });
+
+test('part of a file, and only if it is still the same file', async t => {
+  const site = await startSite(t),
+    coach = await site.signUp('parts', 'coach'),
+    pupil = await site.signUp('reader', 'speaker');
+  const id = await team(coach, 'Parts', [pupil]),
+    f = await ok(upload(coach, 'long.md', '0123456789'));
+  await ok(coach('POST', '/references', { file: f.id, teams: [id] }));
+  const ref = (await ok(pupil('GET', `/teams/${id}/references`))).refs[0],
+    get = headers => pupil('GET', `/references/${ref.id}/file`, null, headers);
+  const whole = await ok(get());
+  assert.equal(whole.file.toString(), '0123456789');
+  assert.equal(whole.headers.get('accept-ranges'), 'bytes');
+  const code = whole.headers.get('etag');
+  assert.equal((await get({ 'If-None-Match': code })).status, 304, 'the browser has it already');
+
+  for (const [range, text, said] of [
+    ['bytes=0-3', '0123', 'bytes 0-3/10'],
+    ['bytes=7-', '789', 'bytes 7-9/10'],
+    ['bytes=-2', '89', 'bytes 8-9/10'],
+    ['bytes=8-500', '89', 'bytes 8-9/10'],
+    ['bytes=-500', '0123456789', 'bytes 0-9/10'],
+  ]) {
+    const r = await get({ Range: range });
+    assert.deepEqual([r.status, r.file.toString()], [206, text], range);
+    assert.equal(r.headers.get('content-range'), said);
+    assert.equal(r.headers.get('content-length'), String(text.length));
+  }
+  const past = await get({ Range: 'bytes=10-' });
+  assert.equal(past.status, 416, 'there is nothing after the end');
+  assert.equal(past.headers.get('content-range'), 'bytes */10');
+  // What we do not understand gives the whole file
+  for (const range of ['bytes=-', 'bytes=0-1,4-5', 'lines=1-2'])
+    assert.equal((await get({ Range: range })).status, 200);
+
+  // A download goes on only if the file is the one it started with
+  assert.equal((await get({ Range: 'bytes=5-', 'If-Range': code })).status, 206);
+  await ok(coach('PUT', `/references/${ref.id}/text`, { text: 'Something else' }));
+  const changed = await get({ Range: 'bytes=5-', 'If-Range': code });
+  assert.deepEqual([changed.status, changed.file.toString()], [200, 'Something else']);
+  assert.notEqual(changed.headers.get('etag'), code);
+  // Someone who left the team gets nothing, even with the code of a copy they had
+  await ok(coach('PATCH', '/teams/' + id, { name: 'Parts', emails: [(await site.signUp('new', 'speaker')).me.email] }));
+  assert.equal((await get({ 'If-None-Match': changed.headers.get('etag') })).status, 404);
+});

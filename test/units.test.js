@@ -10,7 +10,7 @@ const { pathToFileURL } = require('node:url');
 const dir = tempDir('units');
 Object.assign(process.env, settingsFor(dir)); // some of the files below open a database when they load
 test.after(() => removeDir(dir));
-const { esc } = require('../lib/calendar/ics');
+const { esc, fold } = require('../lib/calendar/ics');
 const { merge } = require('../lib/calendar/merge');
 const { addDays, daysBetween, dayOf } = require('../lib/util/days');
 
@@ -338,4 +338,15 @@ test('calendar text cannot start a line of its own', () => {
   assert.equal(esc('a\r\nb\nc\rd'), 'a\\nb\\nc\\nd');
   assert.equal(esc('x;y,z\\'), 'x\\;y\\,z\\\\');
   assert.ok(!/[\r\n]/.test(esc('Team\rBEGIN:VEVENT\rSUMMARY:x')));
+});
+
+test('long lines of the calendar file are cut at 75 bytes, never inside a letter', () => {
+  assert.equal(fold('SUMMARY:short'), 'SUMMARY:short');
+  const text = 'SUMMARY:' + 'čćžšđ 🎤 '.repeat(30),
+    lines = fold(text).split('\r\n');
+  assert.ok(lines.length > 5);
+  for (const l of lines) assert.ok(Buffer.byteLength(l) <= 75, l);
+  assert.ok(lines.slice(1).every(l => l.startsWith(' ')));
+  assert.equal(lines.map((l, i) => (i ? l.slice(1) : l)).join(''), text, 'nothing is lost');
+  assert.doesNotMatch(lines.join(''), /\ufffd/);
 });
