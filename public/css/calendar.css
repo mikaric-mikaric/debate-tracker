@@ -1,0 +1,262 @@
+/* The Calendar tab: two months, each a third of the width, and a third column with the way to other months, the legend and
+   the chosen day. */
+.cal {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 48px clamp(24px, 3vw, 48px);
+  align-items: start;
+}
+.month h3 {
+  margin-bottom: 18px;
+}
+.month h3::first-letter,
+.grid > span::first-letter {
+  text-transform: uppercase;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  container-type: inline-size; /* the day boxes get smaller contents when the month is narrow, on any screen */
+}
+.grid > span {
+  font-size: 14px;
+  color: var(--soft);
+  text-align: center;
+  padding-bottom: 4px;
+}
+.grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  min-height: 0;
+  aspect-ratio: 1;
+  padding: 4px 2px;
+  overflow: hidden; /* nothing may stick out of the day's box */
+  border: 1px solid var(--faint);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.grid button.has {
+  border-color: var(--line);
+}
+.grid .now b {
+  background: var(--ink);
+  color: var(--bg);
+  padding: 0 5px;
+}
+.grid .on {
+  box-shadow: inset 0 0 0 3px var(--hot);
+}
+@media (hover: hover) {
+  .grid button:hover {
+    background: var(--faint);
+  }
+}
+.marks {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  min-height: 14px;
+}
+.marks small {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.ev {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--c, currentColor);
+}
+.ev.both {
+  --m: var(--i-flag);
+  --c: var(--green);
+}
+.ev.recorded {
+  --m: var(--i-flag);
+  --c: var(--hot);
+}
+.ev.directory {
+  --m: var(--i-flag);
+  --c: var(--blue);
+}
+.ev.planned {
+  --m: var(--i-plan);
+}
+.ev.practice {
+  --m: var(--i-mic);
+}
+.ev.due {
+  --m: var(--i-clock);
+  --c: var(--purple);
+}
+.ev.done {
+  --m: var(--i-check);
+  --c: var(--soft);
+}
+.ev.up {
+  --m: var(--i-rise);
+  --c: var(--green);
+}
+.ev.down {
+  --m: var(--i-fall);
+  --c: var(--bad);
+}
+.cal-side {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+.legend-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+}
+.legend-h .mini {
+  margin: 0;
+}
+.cal-side > .main,
+.cal-side > .mini {
+  justify-self: start;
+}
+.cal-nav {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.cal-nav select {
+  flex: 1 1 auto;
+  min-height: 48px;
+  padding: 8px 10px;
+  padding-right: 34px !important;
+  border: 2px solid var(--ink);
+  background-position:
+    right 16px center,
+    right 10px center;
+}
+.cal-nav #cal-year {
+  flex: 0 0 96px;
+}
+.cal-nav .arrow {
+  flex: none;
+  width: 48px;
+  padding: 0; /* the button's usual side padding pushed the icon off centre */
+  border: 2px solid var(--ink);
+}
+.legend li label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.legend input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+}
+.legend input[type='checkbox']::before {
+  width: 15px;
+  height: 15px;
+}
+.legend .ev {
+  width: 18px;
+  height: 18px;
+}
+.day {
+  border-top: 3px solid var(--ink);
+  padding-top: 18px;
+}
+.day h3 {
+  font-size: 20px;
+  margin-bottom: 6px;
+}
+.day h3::first-letter {
+  text-transform: uppercase;
+}
+.day li {
+  display: flex;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.day li:first-child {
+  border-top: 0;
+}
+.day li .ev {
+  margin-top: 5px;
+  width: 18px;
+  height: 18px;
+}
+.day li > div {
+  flex: 1;
+}
+.day b {
+  overflow-wrap: anywhere;
+}
+.day .soft {
+  font-size: 15px;
+}
+#calendar .whose {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+/* Move to today: a small link above the month and year */
+.cal-side .cal-today {
+  justify-self: start;
+}
+@media (max-width: 1000px) {
+  .cal {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cal-side {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 640px) {
+  .cal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grid button {
+    padding: 4px 1px;
+  }
+  .marks small {
+    font-size: 11px;
+  }
+  .ev {
+    width: 11px;
+    height: 11px;
+  }
+}
+/* Day boxes under about 56px: a smaller number and icon, so both fit inside the box */
+@container (max-width: 420px) {
+  .grid button {
+    padding: 2px 1px;
+    gap: 1px;
+  }
+  .grid button b {
+    font-size: 14px;
+  }
+  .marks {
+    min-height: 11px;
+  }
+  .ev {
+    width: 11px;
+    height: 11px;
+  }
+  .marks small {
+    font-size: 10px;
+  }
+}

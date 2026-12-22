@@ -1,0 +1,56 @@
+// The speeches of a team, grouped by tournament, and the lines that describe a speech in a list
+import { label, speakerOf, state, tr } from '../core.js';
+import { PLACES, pointsText, roundName, tournamentName } from './names.js';
+
+export const PRACTICE = 'practice';
+const keyOf = s => (s.tournament ? JSON.stringify([s.tournament, s.tdate]) : PRACTICE);
+export const inGroup = (s, key) => keyOf(s) === key;
+
+// Tournaments with a date first, newest first; then those without a date, by their newest speech; practice last
+export function tournaments() {
+  const groups = new Map();
+  for (const s of state.cur.talks.speeches) {
+    const key = keyOf(s);
+    if (!groups.has(key)) groups.set(key, { key, name: tournamentName(s), date: s.tdate, speeches: [] });
+    groups.get(key).speeches.push(s);
+  }
+  const rank = g => (g.key === PRACTICE ? 2 : g.date ? 0 : 1),
+    newest = g => Math.max(...g.speeches.map(s => s.uploaded));
+  return [...groups.values()].sort(
+    (a, b) => rank(a) - rank(b) || (a.date < b.date ? 1 : a.date > b.date ? -1 : 0) || newest(b) - newest(a),
+  );
+}
+export const tournamentOf = s => tournaments().find(g => inGroup(s, g.key));
+
+// By round, then by speaker
+export function byRound(speeches) {
+  const place = round => {
+    const i = Rules.ROUNDS.indexOf(round);
+    return i < 0 ? 99 : i; // without a round, last
+  };
+  return [...speeches].sort(
+    (a, b) => place(a.round) - place(b.round) || whose(a).name.localeCompare(whose(b).name) || a.uploaded - b.uploaded,
+  );
+}
+const whose = s => speakerOf(s.user) || { id: s.user, name: '?' };
+
+// "Ana · Round 3 · PM · 1st place · 76 points", with what is known. speaker, round: false leaves that part out.
+export const facts = (s, { speaker = true, round = true } = {}) =>
+  [
+    speaker ? label(whose(s)) : null,
+    round && s.round ? roundName(s.round) : null,
+    s.position,
+    s.result ? tr(PLACES[s.result]) : null,
+    s.points != null ? pointsText(s.points) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+// How far a speech is that has no transcript yet, or why it failed; nothing once it is ready
+export const progress = s =>
+  ({
+    uploading: tr`Uploading…`,
+    queued: tr`Waiting to be transcribed…`,
+    running: tr`Transcribing… ${Math.round((s.progress || 0) * 100)}%`,
+    failed: Lang.error(s.error),
+  })[s.status] || '';
+export const underWay = s => ['uploading', 'queued', 'running'].includes(s.status);

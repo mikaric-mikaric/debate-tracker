@@ -24,7 +24,16 @@ module.exports = [
   // Classic scripts in the page. lang.js and rules.js are also loaded by the server.
   {
     files: ['public/*.js'],
-    languageOptions: { sourceType: 'script', globals: { ...globals.browser, module: 'writable', Lang: 'readonly' } },
+    languageOptions: {
+      sourceType: 'script',
+      globals: {
+        ...globals.browser,
+        module: 'writable',
+        require: 'readonly',
+        Lang: 'readonly',
+        TRANSLATIONS: 'readonly',
+      },
+    },
     rules: { 'no-redeclare': ['error', { builtinGlobals: false }] }, // lang.js defines Lang itself
   },
   // The page's modules. Lang and Rules come from the classic scripts above.

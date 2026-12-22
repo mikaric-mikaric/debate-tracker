@@ -1,17 +1,18 @@
 # Private settings: passwords and keys
 .env
 
-# Data the app makes while running: the database, backups, uploads, the speech model
-data/
-backups/
+# Data the app makes while running: the database, backups, uploads, the speech model. The / in front means only the main
+# folder, because lib/ has folders with such names too.
+/data/
+/backups/
 
 # Installed tools
-venv/
+/venv/
 __pycache__/
 node_modules/
 
 # Files the host makes (cPanel restart file, error log)
-tmp/
+/tmp/
 *.log
 
 # Files operating systems make
@@ -22,7 +23,7 @@ Thumbs.db
 CLAUDE.md
 
 # Test coverage report
-coverage/
+/coverage/
 
 # More secrets and saved zips
 .env.*
@@ -30,4 +31,4 @@ coverage/
 *.pem
 *.key
 *.zip
-versions/
+/versions/

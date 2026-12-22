@@ -1,0 +1,272 @@
+/* The Timer tab: big digits that do not jump as they change, the hot colour in the last 30 seconds, the whole box after time. */
+.tm-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px 32px;
+}
+.tm-set > label:not(.tick) {
+  display: grid;
+  gap: 8px;
+  font-weight: 650;
+}
+.tm-set select,
+.tm-set input[type='number'] {
+  min-height: 50px;
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  background-color: var(--bg);
+  font-weight: 450;
+}
+.tm-set input[type='number'] {
+  width: 8ch;
+  font-variant-numeric: tabular-nums;
+}
+.tm-set .tick {
+  gap: 12px;
+  max-width: 34ch;
+}
+.tm-set #tm-silent {
+  margin: 0;
+  align-self: center;
+}
+/* Count up or down: the two choices look like the filters on the Training tab */
+.tm-way {
+  border-bottom-width: 2px;
+}
+.tm-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 32px 0 0;
+}
+.tm-list button {
+  min-width: 52px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.tm-list .on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+.tm {
+  margin-top: 24px;
+  padding: clamp(24px, 4vw, 48px);
+  border: 3px solid var(--ink);
+  text-align: center;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+.tm p {
+  margin: 0;
+}
+.tm-role {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-top: 6px !important;
+}
+.tm-role b {
+  font-stretch: 118%;
+  font-weight: 800;
+  font-size: clamp(28px, 4vw, 40px);
+}
+.tm-role span {
+  font-size: 19px;
+}
+.tm-clock {
+  font-size: clamp(84px, 24vw, 230px);
+  font-weight: 800;
+  font-stretch: 100%;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  margin-top: 16px !important;
+}
+.tm-left {
+  font-size: clamp(20px, 3vw, 28px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.tm-state {
+  display: inline-block;
+  min-height: 1.6em;
+  margin-top: 14px !important;
+  padding: 2px 12px;
+  font-weight: 700;
+}
+.tm-state:empty {
+  visibility: hidden;
+}
+.tm-state[data-p='open'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.tm-state[data-p='protected'],
+.tm-state[data-p='speaking'] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.tm-acts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-top: 28px;
+}
+.tm-acts .main {
+  min-width: 10ch;
+  min-height: 54px;
+  margin: 0;
+  font-size: 19px;
+}
+/* Previous speech, reset and next speech: icons in a row under Start, in the middle of the box */
+.tm-icons {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+}
+.tm-ic {
+  width: 48px;
+  height: 48px;
+  border: 2px solid currentColor;
+  color: inherit;
+}
+.tm-ic::before {
+  width: 22px;
+  height: 22px;
+}
+.tm-ic:disabled {
+  opacity: 0.35;
+}
+.ic-prev {
+  --m: var(--i-prev);
+}
+.ic-next {
+  --m: var(--i-next);
+}
+.ic-reset {
+  --m: var(--i-reset);
+}
+/* POIs allowed, as a button: it counts a POI's 15 seconds, then flashes so the judge sees it is time to cut the POI off */
+.tm-poi {
+  display: grid;
+  width: max-content;
+  margin: 14px auto 0;
+  min-height: 0;
+  padding: 2px 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--ink);
+  color: var(--bg);
+  border: 0;
+}
+.tm-poi > span {
+  grid-area: 1 / 1;
+  text-align: center;
+}
+.tm-poi .ghost {
+  visibility: hidden;
+}
+.tm-poi[hidden] {
+  display: none;
+}
+.tm-poi[aria-pressed='true'] {
+  background: var(--hot);
+  color: var(--on-hot);
+}
+.tm-poi.flash {
+  animation: poi-flash 0.3s steps(1) infinite;
+}
+@keyframes poi-flash {
+  50% {
+    background: #fff;
+    color: #0a0a0a;
+    box-shadow: 0 0 0 6px #fff;
+  }
+}
+.tm.last .tm-clock,
+.tm.last .tm-left {
+  color: var(--hot);
+}
+.tm.grace {
+  background: var(--hot);
+  border-color: var(--hot);
+  color: var(--on-hot);
+}
+.tm.grace .tm-state[data-p] {
+  background: var(--on-hot);
+  color: var(--hot);
+}
+.tm.over {
+  background: var(--black);
+  border-color: var(--hot);
+  color: #fff;
+}
+.tm.over .tm-clock {
+  color: var(--hot);
+}
+.tm.over .tm-state[data-p] {
+  background: var(--hot);
+  color: var(--on-hot);
+}
+.tm.over .main {
+  background-color: #fff;
+  color: #0a0a0a;
+}
+.tm.grace :focus-visible,
+.tm.over :focus-visible {
+  outline-color: currentColor;
+}
+.tm-prep {
+  margin-top: 44px;
+}
+.tm-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.tm-side {
+  border: 2px solid var(--line);
+  padding: 16px 20px;
+}
+.tm-side.on {
+  border-color: var(--hot);
+  box-shadow: inset 0 0 0 2px var(--hot);
+}
+.tm-side.out .tm-pclock {
+  color: var(--soft);
+}
+.tm-pclock {
+  margin: 4px 0 0;
+  font-size: clamp(40px, 7vw, 64px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.tm-help {
+  margin-top: 28px;
+  font-size: 15px;
+}
+.tm-help + .tm-help {
+  margin-top: 6px;
+}
+@media (max-width: 760px) {
+  .tm-acts .main {
+    align-self: stretch;
+  }
+}
+@media (max-width: 420px) {
+  .tm-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

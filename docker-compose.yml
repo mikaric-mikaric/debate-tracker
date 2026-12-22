@@ -17,6 +17,8 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_MAX_PER_HOUR: ${SMTP_MAX_PER_HOUR:-200}
       MAIL_FROM: ${MAIL_FROM:-}
+      SITE_OWNER: ${SITE_OWNER:-}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
       TZ: ${TZ:-UTC}
     ports:
       - '127.0.0.1:3000:3000'

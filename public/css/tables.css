@@ -1,0 +1,64 @@
+/* Tables, on the control panel and the Competition record tab. On a phone each row becomes a card. */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 28px;
+}
+thead {
+  border-bottom: 3px solid var(--ink);
+}
+th {
+  text-align: left;
+  font-weight: 700;
+  padding: 10px 20px 12px 0;
+}
+td {
+  border-top: 1px solid var(--line);
+  padding: 16px 20px 16px 0;
+  overflow-wrap: anywhere;
+}
+tbody tr:first-child td {
+  border-top: 0;
+}
+td:first-child {
+  font-weight: 700;
+}
+td:last-child {
+  text-align: right;
+  width: 1%;
+  white-space: nowrap;
+  padding-right: 0;
+}
+td .mini {
+  margin: 0 0 0 20px;
+}
+td a {
+  display: inline-block;
+  padding: 10px 0;
+}
+@media (max-width: 760px) {
+  thead {
+    display: none;
+  }
+  tr {
+    display: block;
+    border-top: 1px solid var(--line);
+    padding: 20px 0;
+  }
+  td,
+  td:last-child {
+    display: block;
+    border: 0;
+    padding: 3px 0;
+    width: auto;
+    text-align: left;
+    white-space: normal;
+  }
+  td .mini {
+    margin: 0 22px 0 0;
+  }
+  td[data-l]::before {
+    content: attr(data-l) ': ';
+    color: var(--soft);
+  }
+}

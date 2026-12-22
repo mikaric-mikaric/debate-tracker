@@ -1,0 +1,136 @@
+/* Sharing: the line on a speech, links, the pages that open from a shared link, and visitors' comments. */
+.share-line {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  max-width: 760px;
+}
+.share-line > p {
+  font-weight: 600;
+}
+.share-link {
+  margin-top: 10px;
+}
+/* The same arrow alone, after a title on the Training tab */
+.shared-ic {
+  display: inline-block;
+  margin-left: 10px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--hot);
+  cursor: help;
+}
+.shared-ic::before {
+  content: '\2197';
+}
+.shared-mark {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--soft);
+  margin: 4px 0;
+}
+.shared-mark::before {
+  content: '\2197';
+  margin-right: 6px;
+  color: var(--hot);
+}
+/* Visitors who are not signed in get the language and theme switches; signed-in people have them in the header */
+body:has(#public):has(#nav[hidden]) #login-tools {
+  display: flex;
+}
+#public {
+  padding-block: clamp(28px, 5vw, 56px);
+  max-width: 980px;
+}
+#public h1 {
+  overflow-wrap: anywhere;
+}
+#public > h2,
+#public section > h2 {
+  margin-top: 44px;
+}
+#public .public-top {
+  margin-bottom: 28px;
+}
+#public .facts,
+#public .motion {
+  margin-top: 10px;
+}
+#public .motion {
+  font-weight: 650;
+  max-width: 70ch;
+}
+#public .plain-read p {
+  max-width: 68ch;
+  line-height: 1.65;
+  margin-top: 14px;
+}
+/* The shared page's three sections: each a panel with its own faint tint and texture, and an underlined heading */
+#public .lib {
+  margin-top: 36px;
+  padding: clamp(20px, 3vw, 36px);
+  border: 1px solid var(--line);
+  background-color: color-mix(in srgb, var(--tint) 7%, var(--bg));
+}
+#public .lib-debates {
+  --tint: var(--hot);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ink) 4%, transparent) 0 1px,
+    transparent 1px 12px
+  );
+}
+#public .lib-materials {
+  --tint: var(--blue);
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1.5px);
+  background-size: 14px 14px;
+}
+#public .lib-files {
+  --tint: var(--green);
+  background-image: repeating-linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--ink) 4%, transparent) 0 1px,
+    transparent 1px 16px
+  );
+}
+#public section.lib > h2 {
+  margin-top: 0;
+  text-decoration: underline;
+  text-decoration-thickness: 4px;
+  text-underline-offset: 8px;
+  text-decoration-color: var(--hot);
+}
+#public .lib .refs {
+  margin-top: 20px;
+}
+.lib-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 2.5em;
+}
+#public .more {
+  margin-top: 16px;
+  font-weight: 600;
+}
+.visitors .notes {
+  list-style: none;
+  padding: 0;
+  max-width: 760px;
+}
+.visitors .notes li {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.visit-form {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+  margin-top: 28px;
+}
+.visit-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
