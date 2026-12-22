@@ -36,6 +36,7 @@ const routes = [
   refs,
   share,
   require('./lib/motions'),
+  require('./lib/goodbye'),
 ].flatMap(r => r.routes);
 setInterval(() => {
   cleanup();

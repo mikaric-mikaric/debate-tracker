@@ -1,13 +1,13 @@
 {
   "name": "debate-tracker",
-  "version": "1.28.0",
+  "version": "1.30.0",
   "private": true,
   "engines": {
     "node": ">=22.13"
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test.js test-directory.js test-speech.js test-mail.js test-lang.js test-backup.js test-calendar.js test-units.js test-groups.js test-share.js test-motions.js test-security.js test-smtp.js test-admin.js",
+    "test": "node --test test.js test-directory.js test-speech.js test-mail.js test-lang.js test-backup.js test-calendar.js test-units.js test-groups.js test-share.js test-motions.js test-security.js test-smtp.js test-admin.js test-goodbye.js",
     "test:browser": "node --test test-browser.js",
     "coverage": "c8 --check-coverage --branches 85 --lines 95 --reporter=text-summary --reporter=text --include=\"*.js\" --include=\"lib/**\" --exclude=\"test*.js\" --exclude=\"eslint.config.js\" --exclude=\"tools/**\" npm test",
     "lint": "eslint . && prettier --check .",

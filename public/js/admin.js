@@ -8,7 +8,17 @@ const ROLES = [
   ['coach', 'Coach'],
   ['admin', 'Admin'],
 ];
-export function adminView({ users, teams: ts, skills }) {
+// The names of the tabs, for the tab order
+const TAB_NAMES = () => ({
+  training: tr`Training`,
+  speeches: tr`Speeches`,
+  record: tr`Competition record`,
+  calendar: tr`Calendar`,
+  motions: tr`Motions`,
+  timer: tr`Timer`,
+  references: tr`References`,
+});
+export function adminView({ users, teams: ts, skills, tabs = [] }) {
   const cell = (l, ...k) => {
     const c = el('td', {}, ...k);
     if (l) c.dataset.l = l;
@@ -163,6 +173,51 @@ export function adminView({ users, teams: ts, skills }) {
           ),
         ),
   );
+  const names = TAB_NAMES();
+  const moveTab = (i, by, id) =>
+    again(async () => {
+      const list = [...tabs];
+      [list[i], list[i + by]] = [list[i + by], list[i]];
+      state.config.tabs = (await api('PUT', '/admin/tabs', { tabs: list })).tabs;
+    }, id);
+  const tabsSection = el(
+    'section',
+    {},
+    el('h2', { textContent: tr`Tab order` }),
+    el('p', {
+      className: 'soft',
+      textContent: tr`The order of the tabs on every team and group page, for everyone. Upload speech always comes first.`,
+    }),
+    table(
+      [tr`Tab`, ''],
+      tabs.map((t, i) =>
+        el(
+          'tr',
+          {},
+          cell('', names[t] || t),
+          cell(
+            '',
+            el('button', {
+              className: 'mini arrow up',
+              id: 'tab-up-' + t,
+              title: tr`Move up`,
+              ariaLabel: tr`Move up ${names[t]}`,
+              disabled: i === 0,
+              onclick: () => moveTab(i, -1, i === 1 ? 'tab-down-' + t : 'tab-up-' + t),
+            }),
+            el('button', {
+              className: 'mini arrow down',
+              id: 'tab-down-' + t,
+              title: tr`Move down`,
+              ariaLabel: tr`Move down ${names[t]}`,
+              disabled: i === tabs.length - 1,
+              onclick: () => moveTab(i, 1, i === tabs.length - 2 ? 'tab-up-' + t : 'tab-down-' + t),
+            }),
+          ),
+        ),
+      ),
+    ),
+  );
   $('view').replaceChildren(
     el(
       'main',
@@ -227,6 +282,7 @@ export function adminView({ users, teams: ts, skills }) {
             ),
       ),
       defaultsSection,
+      tabsSection,
       el(
         'section',
         {},

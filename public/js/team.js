@@ -12,15 +12,23 @@ import { drawMotions } from './motions.js';
 import { bench, drawTraining, lists, resetTraining } from './training.js';
 
 // The tabs: [name, the part of the page it shows, how it is drawn, whether it loads a list from the server when opened]
+// The tabs after Upload speech come in the order the admin set for the whole site
+const ordered = list => {
+  const order = state.config?.tabs || [],
+    at = t => (order.includes(t[0]) ? order.indexOf(t[0]) : order.length);
+  return [...list].sort((a, b) => at(a) - at(b));
+};
 const TABS = () => [
   ['upload', tr`Upload speech`, 'upload', drawUpload, true],
-  ['training', tr`Training`, 'lists', drawTraining],
-  ['speeches', tr`Speeches`, 'speeches', drawTalks, true],
-  ...(state.cur.records ? [['record', tr`Competition record`, 'record', drawRecords]] : []),
-  ['calendar', tr`Calendar`, 'calendar', drawCalendar],
-  ['motions', tr`Motions`, 'motions', drawMotions, true],
-  ['timer', tr`Timer`, 'timer', drawTimer],
-  ['references', tr`References`, 'refs', drawRefs, true],
+  ...ordered([
+    ['training', tr`Training`, 'lists', drawTraining],
+    ['speeches', tr`Speeches`, 'speeches', drawTalks, true],
+    ...(state.cur.records ? [['record', tr`Competition record`, 'record', drawRecords]] : []),
+    ['calendar', tr`Calendar`, 'calendar', drawCalendar],
+    ['motions', tr`Motions`, 'motions', drawMotions, true],
+    ['timer', tr`Timer`, 'timer', drawTimer],
+    ['references', tr`References`, 'refs', drawRefs, true],
+  ]),
 ];
 const PARTS = ['lists', 'record', 'speeches', 'upload', 'calendar', 'motions', 'timer', 'refs'];
 let shown = null; // the tab last brought into view
@@ -97,10 +105,7 @@ export function shell() {
   resetTraining();
   shown = null;
   const group = isGroup();
-  const tabs = el(
-    'div',
-    { className: 'views', id: 'views', role: 'group', ariaLabel: tr`View` },
-    ...TABS().map(([v, textContent, , , loads]) => {
+  const buttons = TABS().map(([v, textContent, , , loads]) => {
       const b = el('button', {
         id: 'view-' + v,
         textContent,
@@ -114,7 +119,41 @@ export function shell() {
       b.dataset.v = v;
       return b;
     }),
-  );
+    // Upload speech stays in view; the other tabs scroll sideways when they do not fit, with arrows at the ends
+    strip = el('div', { className: 'tab-strip', id: 'tab-strip' }, ...buttons.slice(1)),
+    arrow = (dir, label) =>
+      el('button', {
+        className: `strip-arrow arrow ${dir}`,
+        id: 'tabs-' + dir,
+        ariaLabel: label,
+        title: label,
+        hidden: true,
+        onclick: () => {
+          const by = strip.clientWidth * 0.7 * (dir === 'prev' ? -1 : 1);
+          strip.scrollBy({
+            left: by,
+            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          });
+        },
+      }),
+    back = arrow('prev', tr`Earlier tabs`),
+    more = arrow('next', tr`More tabs`),
+    tabs = el(
+      'div',
+      { className: 'views', id: 'views', role: 'group', ariaLabel: tr`View` },
+      buttons[0],
+      back,
+      strip,
+      more,
+    );
+  // An arrow shows only while there are tabs hidden on its side
+  const ends = () => {
+    const room = strip.scrollWidth - strip.clientWidth;
+    back.hidden = strip.scrollLeft <= 1;
+    more.hidden = strip.scrollLeft >= room - 1;
+  };
+  strip.onscroll = ends;
+  new ResizeObserver(ends).observe(strip);
   $('view').replaceChildren(
     el(
       'header',
@@ -147,10 +186,11 @@ export function shell() {
         ),
         who(),
         tabs,
-        bench(),
       ),
     ),
     lists(),
+    // Skills come after the debates and materials, on a black panel of their own
+    el('div', { className: 'in bench-in' }, bench()),
     ...PARTS.slice(1).map(id => el('main', { className: 'in', id })),
   );
   talkOpen.clear();
@@ -159,8 +199,9 @@ export function shell() {
 }
 // On a phone the row of tabs scrolls sideways. The open tab is brought into it, without moving the page up or down.
 function bringIntoView(b) {
-  const row = $('views'),
-    r = b.getBoundingClientRect(),
+  const row = $('tab-strip');
+  if (!row.contains(b)) return;
+  const r = b.getBoundingClientRect(),
     box = row.getBoundingClientRect();
   if (r.left < box.left || r.right > box.right) row.scrollLeft += r.left - box.left - (box.width - r.width) / 2;
 }
@@ -169,7 +210,7 @@ export function draw() {
     [open, , part, paint] = tabs.find(t => t[0] === state.tab) || tabs[1]; // Training, also when a team has no record
   for (const id of PARTS) $(id).hidden = id !== part;
   $('bench').hidden = open !== 'training' || isGroup();
-  for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.v === open);
+  for (const b of $('views').querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', b.dataset.v === open);
   if (shown !== open) {
     shown = open;
     bringIntoView($('view-' + open));

@@ -420,6 +420,14 @@ const UPGRADES = [
     addColumn('items', 'ref_id', 'INTEGER REFERENCES refs(id) ON DELETE SET NULL');
     db.exec('CREATE INDEX IF NOT EXISTS items_ref ON items(ref_id)');
   },
+  // 11 (1.30.0): settings for the whole site that the admin changes in the control panel, such as the order of the tabs
+  () =>
+    db.exec(`
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+  `),
 ];
 const version = () => db.prepare('PRAGMA user_version').get().user_version;
 if (version() > UPGRADES.length)

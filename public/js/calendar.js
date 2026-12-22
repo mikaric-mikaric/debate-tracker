@@ -262,6 +262,16 @@ function side(days) {
   return el(
     'aside',
     { className: 'cal-side' },
+    el('button', {
+      className: 'mini cal-today',
+      id: 'cal-today',
+      textContent: tr`Move to today`,
+      onclick: () => {
+        first = monthOf(today());
+        picked = today();
+        drawCalendar();
+      },
+    }),
     el(
       'div',
       { className: 'cal-nav' },
@@ -282,16 +292,6 @@ function side(days) {
         onclick: () => go(shift(first, 1)),
       }),
     ),
-    el('button', {
-      className: 'mini',
-      id: 'cal-today',
-      textContent: tr`Today`,
-      onclick: () => {
-        first = monthOf(today());
-        picked = today();
-        drawCalendar();
-      },
-    }),
     canPlan()
       ? el('button', {
           className: 'main',
