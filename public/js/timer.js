@@ -227,7 +227,7 @@ function show() {
     $('tm-state').hidden = asButton;
     b.hidden = !asButton;
     const left = poi == null ? null : Math.max(0, Math.ceil(poi - now()));
-    put('tm-poi', left == null ? tr`POIs allowed` : tr`POI: ${left}`);
+    put('tm-poi-text', left == null ? tr`POIs allowed` : tr`POI: ${left}`);
     b.ariaPressed = String(poi != null);
     b.classList.toggle('flash', left === 0);
   }
@@ -358,7 +358,16 @@ function build() {
         el('p', { className: 'tm-clock', id: 'tm-clock', role: 'timer' }),
         el('p', { className: 'tm-left', id: 'tm-left' }),
         el('p', { className: 'tm-state', id: 'tm-state', ariaLive: 'polite' }),
-        fmt.pois ? button('tm-poi', '', poiToggle, { className: 'tm-poi', hidden: true }) : null,
+        // Both texts sit in the same place, the longer one hidden, so the button keeps one width
+        fmt.pois
+          ? el(
+              'button',
+              { id: 'tm-poi', className: 'tm-poi', hidden: true, onclick: poiToggle },
+              el('span', { id: 'tm-poi-text' }),
+              el('span', { className: 'ghost', ariaHidden: 'true', textContent: tr`POIs allowed` }),
+              el('span', { className: 'ghost', ariaHidden: 'true', textContent: tr`POI: ${POI}` }),
+            )
+          : null,
         el(
           'div',
           { className: 'tm-acts' },

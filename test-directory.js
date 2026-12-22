@@ -9,7 +9,15 @@ const fs = require('node:fs'),
   http = require('node:http');
 
 test('Debate Directory records', async () => {
-  const rounds = tag => [1, 2, 3, 4, 5].map(n => [n, 'P', 'R' + n, null, '', [{ t: 'm', tg: [tag] }]]);
+  const rounds = tag =>
+    [1, 2, 3, 4, 5].map(n => [
+      n,
+      'P',
+      'R' + n,
+      null,
+      '',
+      [{ t: `This house would test round ${n} of ${tag}`, tg: [tag] }],
+    ]);
   const tournaments = [
     { i: 0, n: 'Late Open', d: '2025-05-01', rounds: rounds(0) },
     { i: 1, n: 'Early Open', d: '2024-01-01', rounds: rounds(1) },
@@ -239,6 +247,55 @@ test('Debate Directory records', async () => {
     u = await idle();
     assert.equal(u.update, '');
     assert.equal(u.speaks, 50);
+
+    /* ---------- motions from Debate Directory, for the Motions tab ---------- */
+    let list;
+    for (let i = 0; i < 100; i++) {
+      list = await a('GET', `/teams/${id}/dd-motions`);
+      if (list.state === 'ready') break;
+      assert.equal(list.state, 'pending');
+      await new Promise(z => setTimeout(z, 100));
+    }
+    assert.equal(list.state, 'ready', 'the motions were made');
+    assert.equal(list.total, 10, 'five rounds at each of two tournaments');
+    assert.deepEqual(list.types, ['Art', 'Economics']);
+    assert.deepEqual(
+      [list.motions[0].tournament, list.motions[0].date, list.motions[0].types],
+      ['Late Open', '2025-05-01', ['Art']],
+      'newest first',
+    );
+    assert.equal((await a('GET', `/teams/${id}/dd-motions?type=Economics`)).total, 5);
+    assert.equal((await a('GET', `/teams/${id}/dd-motions?q=early`)).total, 5, 'the tournament is searched too');
+    assert.equal((await a('GET', `/teams/${id}/dd-motions?q=nothing+like+this`)).total, 0);
+    const other = await join('Outsider', 'o@x.org', 'speaker');
+    assert.equal((await other('GET', `/teams/${id}/dd-motions`)).status, 404, 'only for people in the team');
+
+    // Tough motion: Zoë does worse than expected in Economics
+    const weak = await a('GET', `/teams/${id}/weak-types`);
+    assert.deepEqual([weak.types, weak.categories, weak.why], [['Economics'], ['economics'], '']);
+    for (let i = 0; i < 5; i++)
+      assert.deepEqual((await a('GET', `/teams/${id}/dd-motions/pick?tough=1`)).motion.types, ['Economics']);
+    assert.ok(
+      (await c('GET', `/teams/${id}/weak-types`)).types.includes('Economics'),
+      'the coach: the team on average',
+    );
+    assert.equal((await a('GET', `/teams/${id}/dd-motions/pick?q=nothing+like+this`)).motion, null);
+
+    // Practised marks on these motions, by their text
+    const text = list.motions[0].text,
+      mark = (who, whom, date) => who('PUT', `/teams/${id}/motion-marks/${whom}`, { text, date });
+    assert.equal((await mark(a, a.id, '2026-01-02')).status, 200);
+    assert.equal((await mark(b, a.id, '2026-01-02')).status, 403, 'not for a teammate');
+    assert.equal((await mark(c, b.id, '2026-01-03')).status, 200, 'the coach marks for a pupil');
+    assert.equal((await mark(c, other.id, '2026-01-03')).status, 404, 'not someone outside the team');
+    const marked = (await c('GET', `/teams/${id}/dd-motions`)).motions.find(m => m.text === text);
+    assert.deepEqual(marked.practised, { [a.id]: '2026-01-02', [b.id]: '2026-01-03' });
+    assert.equal((await mark(a, a.id, null)).status, 200);
+    assert.deepEqual(
+      (await a('GET', `/teams/${id}/dd-motions`)).motions.find(m => m.text === text).practised,
+      { [b.id]: '2026-01-03' },
+      'cleared; in a team, speakers see the marks of the others',
+    );
   } finally {
     server.kill();
     site.close();

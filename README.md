@@ -17,11 +17,12 @@ A website for debate teams. It needs Node.js 22.13 or newer. Speech transcriptio
 | Delete visitors' comments on a speech | Own speeches' | Current pupils' speeches' | All |
 | Comment on paragraphs of a speech | Speeches they can read | Speeches they can read | All |
 | Add, edit, delete skills, debates, materials | No | Own teams | All teams |
-| See reference files | Those released to them | All in own teams | All |
-| Add, schedule, delete reference files | No | Own teams | All teams |
+| See reference files | Those released to them, and teammates' own files (not in a group) | All in own teams | All |
+| Add reference files | Own files, shown at once | Own teams, with a schedule | All teams |
+| Change, edit, delete reference files | Own files | All in own teams | All |
 | Add, import, edit, delete motions in the motion bank | No | Own teams | All teams |
-| Mark motions as practised | Own (in a group, sees only their own marks) | Every speaker's | Anyone's |
-| Share debates, materials and files on a page of their own | No | Own teams | All teams (on the team coach's page) |
+| Mark motions as practised (from any origin) | Own (in a group, sees only their own marks) | Every speaker's | Anyone's |
+| Share debates, materials and files on a page of their own | Own reference files | Own teams | All teams (on the page of whoever added it) |
 | Create teams and groups, replace speakers, delete them | No | Own teams | All teams |
 | Add planned tournaments to the calendar | Own, and optionally the partner's | Current pupils' | Everyone's |
 | Change or delete a planned tournament | Own | Current pupils' | Everyone's |
@@ -74,15 +75,30 @@ Each team and group page has a **References** tab, where the coach adds PDF, Mar
 - **Only after they finish** a chosen debate or material of that team: each pupil sees the file once they have ticked it off. If they clear the tick, the file is hidden again. If that debate or material is deleted, the file stays hidden until the coach chooses again.
 - Both: from the date and time, and only for those who have finished.
 
-The coach sees every file, when it appears and how many pupils see it now; pupils see only the files released to them, never the plan. A file can go to several teams and groups at once, unless it waits for a debate or material. PDFs open in the browser; Markdown and text files are shown on the page, and every file can be downloaded. Files are kept in the database, so the backups hold them too.
+The coach sees every file, when it appears and how many pupils see it now; pupils see only the files released to them, never the plan.
+
+Speakers can add files too. A speaker's file shows at once, with no date or debate to wait for. In a team, the other speakers and the coach see it; in a group, only the coach does. The speaker who added it, the coach and admins can change or delete it. A speaker can also share their own files outside the team, on a shared page of their own, as the coach does.
+
+**Editing Markdown and text files.** Whoever may change a file can edit a Markdown or text file on the page: open it, then **Edit**. The editor has **Write** and **Preview**, and buttons for bold, italic, headings, lists, quotes and links. **Save** keeps the changes, **Discard changes** drops them. A file that is in several teams changes in all of them. The same editor is used for the notes on speeches (self-study note and coach feedback) and on skill levels. A file can go to several teams and groups at once, unless it waits for a debate or material. PDFs open in the browser; Markdown and text files are shown on the page, and every file can be downloaded. Files are kept in the database, so the backups hold them too.
 
 ### A reference file as a learning material
 
 When a coach adds or edits a learning material, the box **Link or local material name** takes a web link or the name of a reference file. Typing suggests the files of this team's References tab and the files the coach shares on their page. Pupils open a file through the material at once, even if References would show it to them later. Shared on the coach's page, the material's file opens there too. If the file is deleted from References, the material keeps its name but no longer opens it.
 
-## Motion bank
+## Motions
 
-Each team and group page has a **Motions** tab: motions to practise with, kept for that team or group. Everyone in it sees them.
+Each team and group page has a **Motions** tab. The **Origin** box chooses where the motions come from:
+
+- **Debate Directory** (the default): motions from every tournament on https://debatedirectory.com, newest first, with their tournament, round and motion types. They can be filtered by motion type and searched. The server downloads them when someone opens this list and the copy is more than a week old; nothing runs in the background. If the download fails, the old copy is used, and the next try waits an hour. The first download takes up to a minute. With `DIRECTORY=off`, this list is empty.
+- **From your coach** (coaches see **Team bank**): the team's motion bank, below.
+- **My speeches** (coaches see **Team speeches**): the motions of a speaker's own speeches; for the coach, those of the team's pupils.
+- **debatedata.io**: shown, but not available yet.
+
+**Random motion** picks one of the motions shown. **Tough motion** picks one of a type the speaker does worse than expected in on Debate Directory (any type with at least 5 rounds and a score below expectation). For a coach, it uses the team's pupils' average. In the team bank, Debate Directory's types are matched to the bank's categories. Without such data, the button is switched off and its tooltip says why. Motions from every origin can be marked as practised.
+
+### Motion bank
+
+The team's own motions, kept for that team or group. Everyone in it sees them.
 
 - Each motion has its text, and optionally an info slide (up to 3000 characters) and a source, such as "WUDC 2025, Round 3". It also has a category (economics, politics, international relations and so on), a level (novice, intermediate or open) and a format (any, BP, WSDC, AP, LD or PF).
 - The coach adds a motion with **Add motion**, also to several teams and groups at once, and changes or deletes it later. **Import** takes many motions at once, one per line, with the same category, level and format for all of them: up to 500 at a time. Empty lines are skipped, and so are motions the team already has, whatever their capital letters. A team or group holds at most 2000 motions.
@@ -309,6 +325,7 @@ Each team page has a **Competition record** tab. It shows both speakers' data fr
 - Because records are saved, corrections and removals on the site show up here only after an update. If someone asks you to remove their data, use **Wrong person?** and **Show no record**, or delete the account.
 - The lookup needs about 500 MB of free memory for a few seconds, and 50 MB of disk.
 - Debate Directory has no official API. If the site changes its files, updates fail until this app is adjusted. Everything else keeps working. Ask the site's owners before you use this on a large public site.
+- The Motions tab uses the same files (see Motions above).
 - To turn it off, set `DIRECTORY=off`.
 
 ## Speech transcription (optional)
@@ -408,7 +425,7 @@ The app needs no packages and has no build step. The browser loads the files in 
 | `lib/admin.js` | The control panel |
 | `lib/calendar.js` | The calendar, and planned tournaments |
 | `lib/refs.js` | Reference files, and when pupils see them |
-| `lib/motions.js` | The motion bank, and the motions each pupil practised |
+| `lib/motions.js` | The motion bank, motions from Debate Directory and from speeches, Tough motion, and the motions each pupil practised |
 | `lib/share.js` | Sharing speeches and materials outside the team, and visitors' comments |
 | `lib/goodbye.js` | Deleting your own account, with everything that is yours |
 | `lib/settings.js` | Settings for the whole site, such as the order of the tabs |
@@ -422,8 +439,9 @@ The app needs no packages and has no build step. The browser loads the files in 
 | `public/js/core.js` | Shared by all parts of the page: what it shows, the dialog, messages, talking to the server, dates, and adding something to several teams |
 | `public/js/auth.js`, `team.js`, `training.js`, `speeches.js`, `upload.js`, `records.js`, `calendar.js`, `refs.js`, `shared.js`, `admin.js`, `profile.js` | The sign-in pages, the team page and its row of tabs, the Training tab, speeches, the Upload speech tab, competition records, the calendar, reference files, the pages that open from a shared link, the control panel, the profile page |
 | `public/js/ticks.js`, `files.js` | The boxes speakers tick on debates, materials and motions; reference files, as the References tab and the shared page show them |
+| `public/js/mdedit.js` | The small Markdown editor for reference files and notes |
 | `public/js/markdown.js` | Markdown read into plain blocks, which `files.js` draws as text; tested without a browser |
-| `public/js/motions.js` | The Motions tab: filters, a random motion with its preparation countdown, and the list |
+| `public/js/motions.js` | The Motions tab: the origin, filters, a random or tough motion with its preparation countdown, and the list |
 | `public/js/calgrid.js` | The calendar's months and which marks go on which day; tested without a browser |
 | `public/js/timer.js` | The Timer tab: the clock, its buttons and keys, prep time and the bells |
 | `public/js/timing.js` | The timer's formats, when points of information are allowed and when the bells ring; tested without a browser |

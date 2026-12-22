@@ -135,6 +135,7 @@ export function dialog(title, fields, fn, o = {}) {
   $('fields').replaceChildren(
     ...fields.map(([n, label, t, value]) => {
       if (picksTeams(t)) return teamBoxes(t === 'only-teams', 'f-' + n);
+      if (typeof t === 'function') return t('f-' + n, value); // a field that draws itself, such as the Markdown editor
       if (t?.suggest) {
         // type freely, or pick from a list that also matches what is typed
         const i = el('input', { type: 'text', id: 'f-' + n, autocomplete: 'off', spellcheck: false }),

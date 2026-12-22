@@ -93,6 +93,68 @@ const Lang = (() => {
     Team: 'Tim',
     Teams: 'Timovi',
     'Open a team': 'Otvori tim',
+    Bold: 'Podebljano',
+    'bold text': 'podebljan tekst',
+    Italic: 'Kurziv',
+    'italic text': 'tekst u kurzivu',
+    Heading: 'Naslov',
+    List: 'Spisak',
+    'Numbered list': 'Numerisani spisak',
+    Quote: 'Citat',
+    'link text': 'tekst linka',
+    Write: 'Piši',
+    Preview: 'Pregled',
+    'Nothing yet.': 'Još ništa.',
+    Editor: 'Uređivač',
+    Formatting: 'Oblikovanje',
+    'No motions of your weak types match.': 'Nijedna teza tvojih slabijih vrsta ne odgovara.',
+    'Debate Directory': '[[Debate Directory]]',
+    'Team bank': 'Teze tima',
+    'From your coach': 'Od trenera',
+    'Team speeches': 'Govori tima',
+    'My speeches': 'Moji govori',
+    'Looking up your Debate Directory record…': 'Traže se tvoji rezultati na sajtu [[Debate Directory]]…',
+    'Not available: no pupil in this team has a Debate Directory record with enough rounds per motion type. It gives a motion of a type the team scores below expectation in.':
+      'Nije dostupno: nijedan učenik u ovom timu nema rezultate na sajtu [[Debate Directory]] sa dovoljno rundi po vrsti teze. Dugme daje tezu vrste u kojoj tim postiže manje od očekivanog.',
+    'Not available: it needs your Debate Directory record (see Competition record), with at least 5 rounds in a motion type. It gives a motion of a type you score below expectation in.':
+      'Nije dostupno: potrebni su tvoji rezultati na sajtu [[Debate Directory]] (vidi Takmičenja), sa bar 5 rundi u nekoj vrsti teze. Dugme daje tezu vrste u kojoj postižeš manje od očekivanog.',
+    'Not available: on Debate Directory, the team scores at or above expectation in every motion type.':
+      'Nije dostupno: na sajtu [[Debate Directory]] tim u svakoj vrsti teze postiže očekivano ili više.',
+    'Not available: on Debate Directory, you score at or above expectation in every motion type.':
+      'Nije dostupno: na sajtu [[Debate Directory]] u svakoj vrsti teze postižeš očekivano ili više.',
+    "A motion of a type where the team's pupils score below expectation on Debate Directory, on average: {0}. It picks from the motions shown.":
+      'Teza vrste u kojoj učenici ovog tima na sajtu [[Debate Directory]] u proseku postižu manje od očekivanog: {0}. Bira se među prikazanim tezama.',
+    'A motion of a type where you score below expectation on Debate Directory: {0}. It picks from the motions shown.':
+      'Teza vrste u kojoj na sajtu [[Debate Directory]] postižeš manje od očekivanog: {0}. Bira se među prikazanim tezama.',
+    'debatedata.io (not available yet)': '[[debatedata.io]] (još nije dostupno)',
+    'Motions from tournaments on Debate Directory, newest first. The list is downloaded again about once a week.':
+      'Teze sa turnira na sajtu [[Debate Directory]], najnovije prve. Spisak se preuzima ponovo otprilike jednom nedeljno.',
+    "Motions from the speeches of this team's pupils.": 'Teze iz govora učenika ovog tima.',
+    'Motions from your own speeches.': 'Teze iz tvojih govora.',
+    Origin: 'Poreklo',
+    'Motion type': 'Vrsta teze',
+    'All motion types': 'Sve vrste teza',
+    'Tough motion': 'Teška teza',
+    'Debate Directory is turned off on this site.': '[[Debate Directory]] je isključen na ovom sajtu.',
+    "Debate Directory's motions could not be downloaded. Try again later.":
+      'Teze sa sajta [[Debate Directory]] nisu mogle da se preuzmu. Pokušaj kasnije.',
+    "Downloading Debate Directory's motions. The first time takes up to a minute.":
+      'Preuzimaju se teze sa sajta [[Debate Directory]]. Prvi put traje do jednog minuta.',
+    'No speech in this team has a motion yet.': 'Nijedan govor u ovom timu još nema tezu.',
+    "None of your speeches has a motion yet. Add it in the speech's details.":
+      'Nijedan tvoj govor još nema tezu. Dodaj je u detaljima govora.',
+    '{0} motions': n => '{0} ' + plural(n, 'teza', 'teze', 'teza'),
+    'Added by {0}': 'Dodao/la: {0}',
+    'Files from your coach, and your own. Files you add are seen by you and your coach.':
+      'Fajlovi od trenera i tvoji. Fajlove koje dodaš vidite ti i trener.',
+    'Files from your coach and your team. Files you add are seen at once by your team and your coach.':
+      'Fajlovi od trenera i tima. Fajlove koje dodaš odmah vide tvoj tim i trener.',
+    'Discard changes': 'Odbaci izmene',
+    'Saved.': 'Sačuvano.',
+    'Shared files show on the shared page of whoever added them.':
+      'Podeljeni fajlovi se prikazuju na stranici deljenja osobe koja ih je dodala.',
+    'Files that this speaker shares.': 'Fajlovi koje ovaj govornik deli.',
+    'Only Markdown and text files can be edited.': 'Mogu da se menjaju samo Markdown i tekstualni fajlovi.',
     'Delete your account?': 'Obrisati nalog?',
     'Your password': 'Tvoja lozinka',
     'Your email address': 'Tvoja imejl adresa',

@@ -18,6 +18,8 @@ import { route } from './main.js';
 import { linkBox, sharedLink, shareChoices, visitorNote } from './shared.js';
 import { clock } from './timing.js';
 import { detailRows, detailValues } from './upload.js';
+import { mdNote } from './files.js';
+import { mdField } from './mdedit.js';
 
 /* ---------- speeches ---------- */
 // A speech belongs to its speaker. The Speeches tab groups them by tournament, newest first; a tournament lists its rounds.
@@ -261,16 +263,14 @@ function talkView(s, full) {
       'section',
       { className: 'note-box', id: 'box-' + k },
       el('h3', { textContent: label }),
-      full?.[k]
-        ? el('p', { className: 'note-text', textContent: full[k] })
-        : el('p', { className: 'soft', textContent: empty }),
+      full?.[k] ? mdNote(full[k], 'note-text') : el('p', { className: 'soft', textContent: empty }),
       s.may[k] && full
         ? el('button', {
             className: full[k] ? 'mini ed' : 'mini',
             id: 'note-' + k,
             textContent: full[k] ? edit : write,
             onclick: () =>
-              dialog(label, [[k, label, 'area', full[k]]], async v => {
+              dialog(label, [[k, label, mdField(label, { breaks: true }), full[k]]], async v => {
                 await api('PATCH', '/speeches/' + s.id, { [k]: v[k] });
                 await reopen(s.id);
               }),

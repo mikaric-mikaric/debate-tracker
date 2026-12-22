@@ -428,6 +428,20 @@ const UPGRADES = [
       value TEXT NOT NULL
     );
   `),
+  // 12 (1.31.0): reference files that speakers add (by: the speaker; empty for the coach's own), and practised marks on
+  // motions outside a team's bank (from Debate Directory or from speeches), kept by the motion's text
+  () => {
+    addColumn('refs', 'by', 'INTEGER REFERENCES users(id) ON DELETE CASCADE');
+    db.exec(`
+    CREATE INDEX IF NOT EXISTS refs_by ON refs(by);
+    CREATE TABLE IF NOT EXISTS motion_marks (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      key TEXT NOT NULL,   -- the motion's text, in small letters with single spaces
+      date TEXT NOT NULL,
+      PRIMARY KEY (user_id, key)
+    );
+  `);
+  },
 ];
 const version = () => db.prepare('PRAGMA user_version').get().user_version;
 if (version() > UPGRADES.length)

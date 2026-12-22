@@ -231,57 +231,114 @@ function finder(D, R) {
   };
 }
 
-(async () => {
-  const waiting = () =>
-    all(
-      "SELECT u.id, u.name, u.directory, r.user_id saved FROM users u LEFT JOIN directory_records r ON r.user_id = u.id WHERE u.role = 'speaker' AND (r.user_id IS NULL OR r.refresh = 1)",
-    );
-  if (!waiting().length) return;
+// The motions of every round on Debate Directory, for the Motions tab: written to motions.json, newest first.
+// Each is [text, [motion type numbers], tournament, date, round]. The same motion at the same tournament is kept once.
+const WEEK = 7 * DAY;
+function motionsOf(D) {
+  const out = [],
+    seen = new Set();
+  for (const t of D.tournaments) {
+    if (!t?.rounds) continue;
+    for (const r of t.rounds)
+      for (const m of (Array.isArray(r?.[5]) && r[5]) || []) {
+        const text = typeof m?.t === 'string' ? m.t.replace(/\s+/g, ' ').trim() : '';
+        if (text.length < 8 || text.length > 1000) continue; // missing, or not a motion
+        const k = text.toLowerCase() + '|' + t.n;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push([
+          text,
+          (m.tg || []).filter(n => typeof D.tags[n] === 'string'),
+          t.n,
+          t.d.slice(0, 10),
+          String(r[2] ?? ''),
+        ]);
+      }
+  }
+  return out.sort((a, b) => (a[3] < b[3] ? 1 : a[3] > b[3] ? -1 : 0));
+}
+async function motions() {
   fs.mkdirSync(dir, { recursive: true });
   let meta = {};
   try {
     meta = read('meta');
   } catch {}
-  let failed = null,
-    files = null;
-  if (!(Date.now() - meta.checked < CHECK_GAP)) {
+  let D;
+  // The site's files are downloaded again at most once a week for this; an older copy is used if the site cannot be reached
+  if (!(Date.now() - meta.checked < WEEK) || !fs.existsSync(file('data')))
     try {
-      files = await update(meta);
+      D = (await update(meta))[0];
     } catch (e) {
-      failed = e;
       if (!meta.version) throw e;
+      log('Debate Directory motions: using the older copy:', e.message);
     }
+  if (!D) {
+    D = read('data');
+    check(D);
   }
-  // If the update did not work, the older copy still helps new speakers, but it is not an update for the others
-  const people = waiting().filter(u => !failed || !u.saved);
-  if (people.length) {
-    if (!files) {
-      files = [read('data'), read('rest')];
-      check(...files);
-      if (apart(...files)) throw new Error('the two data files do not belong together');
+  const list = motionsOf(D),
+    out = file('motions');
+  fs.writeFileSync(out + '.new', JSON.stringify({ built: D.built, made: Date.now(), tags: D.tags, list }));
+  fs.renameSync(out + '.new', out);
+}
+
+if (process.argv[2] === 'motions')
+  motions().catch(e => {
+    log('Debate Directory motions:', e.message);
+    process.exit(1);
+  });
+else
+  (async () => {
+    const waiting = () =>
+      all(
+        "SELECT u.id, u.name, u.directory, r.user_id saved FROM users u LEFT JOIN directory_records r ON r.user_id = u.id WHERE u.role = 'speaker' AND (r.user_id IS NULL OR r.refresh = 1)",
+      );
+    if (!waiting().length) return;
+    fs.mkdirSync(dir, { recursive: true });
+    let meta = {};
+    try {
+      meta = read('meta');
+    } catch {}
+    let failed = null,
+      files = null;
+    if (!(Date.now() - meta.checked < CHECK_GAP)) {
+      try {
+        files = await update(meta);
+      } catch (e) {
+        failed = e;
+        if (!meta.version) throw e;
+      }
     }
-    const [D, R] = files;
-    const find = finder(D, R),
-      rows = people.map(u => [
-        u,
-        JSON.stringify({ ...find(u.name, u.directory), fetched: new Date(meta.checked).toISOString() }),
-      ]);
-    // Only save if the person has not changed their name or choice meanwhile
-    tx(() =>
-      rows.forEach(([u, j]) =>
-        run(
-          'INSERT OR REPLACE INTO directory_records (user_id, version, json) SELECT id, ?, ? FROM users WHERE id = ? AND name = ? AND directory IS ?',
-          meta.version,
-          j,
-          u.id,
-          u.name,
-          u.directory,
+    // If the update did not work, the older copy still helps new speakers, but it is not an update for the others
+    const people = waiting().filter(u => !failed || !u.saved);
+    if (people.length) {
+      if (!files) {
+        files = [read('data'), read('rest')];
+        check(...files);
+        if (apart(...files)) throw new Error('the two data files do not belong together');
+      }
+      const [D, R] = files;
+      const find = finder(D, R),
+        rows = people.map(u => [
+          u,
+          JSON.stringify({ ...find(u.name, u.directory), fetched: new Date(meta.checked).toISOString() }),
+        ]);
+      // Only save if the person has not changed their name or choice meanwhile
+      tx(() =>
+        rows.forEach(([u, j]) =>
+          run(
+            'INSERT OR REPLACE INTO directory_records (user_id, version, json) SELECT id, ?, ? FROM users WHERE id = ? AND name = ? AND directory IS ?',
+            meta.version,
+            j,
+            u.id,
+            u.name,
+            u.directory,
+          ),
         ),
-      ),
-    );
-  }
-  if (failed) throw failed;
-})().catch(e => {
-  log('Debate Directory lookup:', e.message);
-  process.exit(1);
-});
+      );
+    }
+    if (failed) throw failed;
+  })().catch(e => {
+    log('Debate Directory lookup:', e.message);
+    process.exit(1);
+  });

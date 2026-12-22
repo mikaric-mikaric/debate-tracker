@@ -246,7 +246,7 @@ test('teams of 1 to 5, groups of 5 to 30, and reference files', async () => {
     w('POST', '/ref-files?name=' + encodeURIComponent(name), Buffer.from(data), {
       'Content-Type': 'application/octet-stream',
     });
-  await no(upload(s[0], 'notes.txt', 'hi'));
+  await ok(upload(s[0], 'notes.txt', 'hi'), 'speakers upload files too');
   await no(upload(coach, 'virus.exe', 'MZ'), 400);
   await no(upload(coach, 'fake.pdf', 'not a pdf'), 400);
   await no(upload(coach, 'empty.txt', ''), 400);
@@ -274,7 +274,7 @@ test('teams of 1 to 5, groups of 5 to 30, and reference files', async () => {
   await no(add(coach, { file: 999999, teams: [group] }), 400);
   await no(add(coach, { file: pdf.id, teams: [group], at: Date.parse('1999-12-31') }), 400);
   await no(add(coach, { file: pdf.id, teams: [group], at: Date.now() + 11 * 365 * 864e5 }), 400);
-  await no(add(g1, { file: pdf.id, teams: [group] }), 403);
+  await no(add(g1, { file: pdf.id, teams: [group] }), 400); // students add files, but only their own
   // Another coach cannot put this coach's file in a team of theirs
   const theirs = (await ok(other('POST', '/teams', { name: 'Theirs', emails: emails(1, 31) }))).id;
   let refused = await no(add(other, { file: pdf.id, teams: [theirs] }), 400);
@@ -451,4 +451,96 @@ test('learning materials that are reference files', async () => {
   const left = (await ok(p1('GET', '/teams/' + t1))).materials.find(m => m.id === g.id);
   assert.equal(left.link, 'Guide');
   assert.equal(left.file, null);
+});
+
+test("speakers' own reference files, editing Markdown, and the motions of speeches", async () => {
+  const up = async (name, role) => {
+    const c = client();
+    await ok(c('POST', '/signup', { name, email: name + '@k.org', role, password: 'long-password-1', lang: 'en' }));
+    c.me = (await c('GET', '/me')).user;
+    return c;
+  };
+  const coach = await up('kcoach', 'coach'),
+    [p1, p2, out] = await Promise.all(['kp1', 'kp2', 'kout'].map(n => up(n, 'speaker'))),
+    g = await Promise.all(['kg1', 'kg2', 'kg3', 'kg4', 'kg5'].map(n => up(n, 'speaker')));
+  const t = (await ok(coach('POST', '/teams', { name: 'K', emails: [p1.me.email, p2.me.email] }))).id,
+    grp = (await ok(coach('POST', '/teams', { name: 'KG', kind: 'group', emails: g.map(x => x.me.email) }))).id;
+  const upload = (who, name, data) =>
+    who('POST', '/ref-files?name=' + name, Buffer.from(data), { 'Content-Type': 'application/octet-stream' });
+
+  /* ---------- a speaker adds a file to their own team ---------- */
+  const f = await ok(upload(p1, 'mine.md', '# Mine\n'), 'speakers upload too');
+  await no(p1('POST', '/references', { file: f.id, teams: [grp], title: 'Mine' }), 404, 'not a team they are in');
+  const day = Date.now() + 864e5;
+  await ok(p1('POST', '/references', { file: f.id, teams: [t], title: 'Mine', at: day, share: 'public' }));
+  const seen = async who => (await ok(who('GET', `/teams/${t}/references`))).refs;
+  const [mine] = await seen(p1);
+  assert.deepEqual([mine.title, mine.by.id, mine.can], ['Mine', p1.me.id, true]);
+  assert.ok(mine.since <= Date.now(), 'shows at once, whatever date was sent');
+  assert.deepEqual(
+    (await seen(p2)).map(r => [r.title, r.can]),
+    [['Mine', false]],
+    'the partner sees it but cannot change it',
+  );
+  assert.equal((await seen(coach))[0].can, true, 'the coach can change it');
+  await no(p2('PATCH', '/references/' + mine.id, { title: 'Theirs' }));
+  await ok(p1('PATCH', '/references/' + mine.id, { title: 'Mine too', share: 'public' }));
+  await no(out('GET', `/references/${mine.id}/file`), 404);
+
+  // On the speaker's own shared page, not on the coach's
+  const key = (await ok(p1('GET', '/me'))).user.library;
+  const page = await ok(client()('GET', '/public/library/' + key));
+  assert.deepEqual([page.speaker, page.refs.map(r => r.title)], [true, ['Mine too']]);
+  await ok(coach('POST', '/me/library'));
+  const coachPage = await ok(client()('GET', '/public/library/' + (await ok(coach('GET', '/me'))).user.library));
+  assert.equal(coachPage.refs.length, 0);
+
+  /* ---------- editing a Markdown file on the page ---------- */
+  await ok(p1('PUT', `/references/${mine.id}/text`, { text: '# Changed\n' }));
+  assert.equal(await p2.raw(`/references/${mine.id}/file`).then(r => r.text()), '# Changed\n');
+  await no(p2('PUT', `/references/${mine.id}/text`, { text: 'no' }), 403);
+  await ok(coach('PUT', `/references/${mine.id}/text`, { text: '# Coach\n' }));
+  await no(p1('PUT', `/references/${mine.id}/text`, { text: '' }), 400, 'empty');
+  await no(p1('PUT', `/references/${mine.id}/text`, {}), 400);
+  const pdf = await ok(upload(coach, 'c.pdf', '%PDF-1.4\n%%EOF\n'));
+  await ok(coach('POST', '/references', { file: pdf.id, teams: [t], title: 'Coach PDF' }));
+  const cpdf = (await seen(coach)).find(r => r.title === 'Coach PDF');
+  await no(coach('PUT', `/references/${cpdf.id}/text`, { text: 'x' }), 400, 'not a PDF');
+  await no(p1('PUT', `/references/${cpdf.id}/text`, { text: 'x' }), 403, "not the coach's file");
+  await no(p1('DELETE', '/references/' + cpdf.id), 403);
+
+  /* ---------- in a group, a student's file is for the coach only ---------- */
+  const gf = await ok(upload(g[0], 'g.txt', 'group note\n'));
+  await ok(g[0]('POST', '/references', { file: gf.id, teams: [grp], title: 'Student file' }));
+  const gref = (await ok(g[0]('GET', `/teams/${grp}/references`))).refs[0];
+  assert.equal((await ok(g[1]('GET', `/teams/${grp}/references`))).refs.length, 0);
+  await no(g[1]('GET', `/references/${gref.id}/file`), 404);
+  assert.equal((await ok(coach('GET', `/teams/${grp}/references`))).refs.length, 1);
+  await ok(coach('DELETE', '/references/' + gref.id));
+
+  /* ---------- the motions of speeches ---------- */
+  const db = new DatabaseSync(path.join(dir, 'tracker.db'));
+  const speech = (who, motion, tournament, date) =>
+    db
+      .prepare(
+        "INSERT INTO speeches (user_id, uploaded, motion, tournament, tournament_date, status) VALUES (?, ?, ?, ?, ?, 'done')",
+      )
+      .run(who.me.id, Date.now(), motion, tournament, date);
+  speech(p1, 'THW ban zoos', 'Open A', '2026-02-01');
+  speech(p1, 'thw  ban ZOOS', 'Open B', '2026-01-01'); // the same motion, once
+  speech(p2, 'THW tax sugar', 'Open A', '2026-02-01');
+  db.close();
+  assert.deepEqual(
+    (await ok(p1('GET', `/teams/${t}/speech-motions`))).motions.map(m => m.text),
+    ['THW ban zoos'],
+    'a speaker: their own',
+  );
+  assert.deepEqual(
+    (await ok(coach('GET', `/teams/${t}/speech-motions`))).motions.map(m => m.text).sort(),
+    ['THW ban zoos', 'THW tax sugar'],
+    'the coach: the pupils of this team',
+  );
+  await no(out('GET', `/teams/${t}/speech-motions`), 404);
+  assert.equal((await ok(p1('GET', `/teams/${t}/weak-types`))).why, 'none', 'no record from Debate Directory here');
+  assert.equal((await ok(p1('GET', `/teams/${t}/dd-motions`))).state, 'off');
 });

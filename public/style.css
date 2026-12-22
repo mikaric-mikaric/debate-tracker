@@ -2809,7 +2809,8 @@ body:has(#public):has(#nav[hidden]) #login-tools {
 }
 /* POIs allowed, as a button: it counts a POI's 15 seconds, then flashes so the judge sees it is time to cut the POI off */
 .tm-poi {
-  display: block;
+  display: grid;
+  width: max-content;
   margin: 14px auto 0;
   min-height: 0;
   padding: 2px 12px;
@@ -2818,6 +2819,13 @@ body:has(#public):has(#nav[hidden]) #login-tools {
   background: var(--ink);
   color: var(--bg);
   border: 0;
+}
+.tm-poi > span {
+  grid-area: 1 / 1;
+  text-align: center;
+}
+.tm-poi .ghost {
+  visibility: hidden;
 }
 .tm-poi[hidden] {
   display: none;
@@ -3139,4 +3147,106 @@ body:has(#public):has(#nav[hidden]) #login-tools {
 }
 .bench-in:has(> #bench[hidden]) {
   display: none;
+}
+/* The Markdown editor: Write and Preview, a row of small formatting buttons, and the text box */
+.md-field > label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+.md-edit {
+  display: grid;
+  gap: 8px;
+}
+.md-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px 20px;
+}
+.md-bar .tabs {
+  border-bottom-width: 2px;
+}
+.md-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.md-tool {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  font-size: 15px;
+}
+.md-tool::before {
+  font-weight: 700;
+}
+.md-b::before {
+  content: 'B';
+}
+.md-i::before {
+  content: 'I';
+  font-style: italic;
+  font-weight: 400;
+}
+.md-h::before {
+  content: 'H';
+}
+.md-ul::before {
+  content: '\2022';
+}
+.md-ol::before {
+  content: '1.';
+}
+.md-q::before {
+  content: '\201C';
+}
+.md-a::before {
+  content: '\2197';
+}
+@media (hover: hover) {
+  .md-tool:hover {
+    border-color: var(--ink);
+  }
+}
+.md-edit textarea {
+  width: 100%;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.md-preview {
+  min-height: 8em;
+  padding: 10px 14px;
+  border: 1px dashed var(--line);
+}
+.md.breaks p {
+  white-space: pre-line;
+}
+.refs .by {
+  font-size: 15px;
+}
+/* Motions: the origin, and Random and Tough motion side by side. Tough motion looks switched off while it cannot work. */
+.m-filters .m-origin {
+  display: grid;
+  gap: 4px;
+  font-weight: 700;
+}
+.m-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+#m-tough.off {
+  opacity: 0.45;
+  cursor: help;
+}
+.reader .acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
 }

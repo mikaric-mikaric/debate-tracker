@@ -20,7 +20,8 @@ export function inline(t) {
   return out;
 }
 const FENCE = /^\s*(```|~~~)/;
-export function parse(text) {
+// With breaks, a single line break inside a paragraph is kept (for notes people type), instead of joining the lines
+export function parse(text, breaks = false) {
   const out = [];
   let para = [],
     list = null,
@@ -28,7 +29,7 @@ export function parse(text) {
     code = null;
   const flush = () => {
     if (para.length) {
-      const p = inline(para.join(' '));
+      const p = inline(para.join(breaks ? '\n' : ' '));
       if (quote) quote.paras.push(p);
       else out.push({ t: 'p', text: p });
     }

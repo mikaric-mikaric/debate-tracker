@@ -23,7 +23,8 @@ import {
 import { act, route } from './main.js';
 import { shareChoices, sharedNote } from './shared.js';
 import { folded, ticks } from './ticks.js';
-import { readText, reader } from './files.js';
+import { mdNote, readText, reader } from './files.js';
+import { mdField } from './mdedit.js';
 
 const LEVELS = Array.from({ length: Rules.LEVEL.max - Rules.LEVEL.min + 1 }, (_, i) => Rules.LEVEL.min + i);
 const opened = { rows: new Set(), by: new Set() }; // what the reader unfolded, kept when the page is drawn again
@@ -350,7 +351,7 @@ function skillRow(d) {
                 onclick: () =>
                   dialog(
                     s.id === state.me.id ? tr`${d.name}: your note` : tr`${d.name}: note for ${s.name}`,
-                    [['note', tr`Note`, 'area', x.note]],
+                    [['note', tr`Note`, mdField(tr`Note`, { breaks: true, rows: 8 }), x.note]],
                     async v => {
                       await put(v);
                       await route();
@@ -376,7 +377,7 @@ function skillRow(d) {
           }),
           el('span', { textContent: x.level ? tr('{0} of 10', x.level) : tr`Not rated` }),
         ),
-        x.note ? el('p', { textContent: x.note }) : null,
+        x.note ? mdNote(x.note, 'lv-note') : null,
       );
     }),
   );

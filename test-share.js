@@ -312,6 +312,6 @@ test('shared speeches, visitor comments and shared materials', async () => {
   const next = (await ok(coach('POST', '/me/library'))).library;
   await no(guest('GET', '/public/library/' + lib), 404);
   await ok(guest('GET', '/public/library/' + next));
-  await no(ana('POST', '/me/library'));
+  await ok(ana('POST', '/me/library'), 'speakers have a shared page for their own files too');
   db.close();
 });

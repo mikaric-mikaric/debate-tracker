@@ -1,5 +1,7 @@
 // The References tab: PDF, Markdown and text files from the coach. The coach chooses when pupils see each file: at once,
 // from a date and time, once each pupil ticks off a chosen debate or material, or both. Pupils see only what has appeared for them.
+// Speakers add their own files too, which their team and coach see at once (in a group, only the coach).
+// Markdown files can be edited on the page by whoever may change them.
 import {
   state,
   $,
@@ -11,6 +13,7 @@ import {
   editButton,
   el,
   isGroup,
+  label,
   pad,
   teamBoxes,
   ticked,
@@ -19,6 +22,7 @@ import {
 } from './core.js';
 import { route } from './main.js';
 import { about, readText, reader } from './files.js';
+import { mdEditor } from './mdedit.js';
 import { shareChoices, sharedNote } from './shared.js';
 
 // The value of a date and time box, in the reader's own time zone
@@ -28,6 +32,8 @@ const local = ms => {
 };
 const fileUrl = (r, save) => `/api/references/${r.id}/file` + (save ? '?download=1' : '');
 let reading = null; // the text file shown on the page: { id, title, type, text }
+let editing = null; // while that file is edited: the editor, kept across redraws so typing is never lost
+const pupil = () => !state.cur.manage && state.cur.speakers.some(s => s.id === state.me.id);
 
 /* ---------- the tab ---------- */
 // When pupils see a file, as the coach reads it
@@ -55,8 +61,9 @@ function row(r) {
     el('b', { textContent: r.title }),
     el('p', { className: 'soft', textContent: about(r) }),
     r.note ? el('p', { className: 'note', textContent: r.note }) : null,
-    manage && status(r) ? el('p', { className: 'when', textContent: status(r) }) : null,
-    manage && r.share ? el('p', { className: 'shared-mark', textContent: sharedNote(r.share) }) : null,
+    r.by ? el('p', { className: 'soft by', textContent: tr`Added by ${label(r.by)}` }) : null,
+    manage && r.by == null && status(r) ? el('p', { className: 'when', textContent: status(r) }) : null,
+    r.can && r.share ? el('p', { className: 'shared-mark', textContent: sharedNote(r.share) }) : null,
     el(
       'div',
       { className: 'acts' },
@@ -85,8 +92,8 @@ function row(r) {
         textContent: tr`Download`,
         ariaLabel: tr`Download ${r.title}`,
       }),
-      manage ? editButton('re-' + r.id, r.title, () => editRef(r)) : null,
-      manage
+      r.can ? editButton('re-' + r.id, r.title, () => editRef(r)) : null,
+      r.can
         ? deleteButton('rx-' + r.id, r.title, () =>
             confirmDelete(
               tr`Delete file?`,
@@ -106,7 +113,8 @@ function row(r) {
 }
 async function read(r) {
   try {
-    reading = { id: r.id, title: r.title, type: r.type, text: await readText(fileUrl(r)) };
+    editing = null;
+    reading = { id: r.id, title: r.title, type: r.type, can: r.can, text: await readText(fileUrl(r)) };
     $('refs').sig = null;
     drawRefs();
     $('ref-view')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -117,7 +125,7 @@ async function read(r) {
 }
 function close() {
   const id = reading?.id;
-  reading = null;
+  reading = editing = null;
   $('refs').sig = null;
   drawRefs();
   $('ro-' + id)?.focus();
@@ -125,9 +133,18 @@ function close() {
 export function drawRefs() {
   const list = state.cur.refs;
   if (!list) return;
-  if (reading && !list.some(r => r.id === reading.id)) reading = null; // deleted, or hidden again
+  if (reading && !list.some(r => r.id === reading.id)) reading = editing = null; // deleted, or hidden again
   const manage = state.cur.manage,
-    sig = JSON.stringify([state.cur.id, list, reading?.id, Lang.now(), manage, Math.floor(Date.now() / 60000)]);
+    adds = manage || pupil(),
+    sig = JSON.stringify([
+      state.cur.id,
+      list,
+      reading?.id,
+      !!editing,
+      Lang.now(),
+      manage,
+      Math.floor(Date.now() / 60000),
+    ]);
   if ($('refs').sig === sig) return;
   $('refs').sig = sig;
   const focus = document.activeElement?.id;
@@ -137,7 +154,7 @@ export function drawRefs() {
         'div',
         { className: 'row' },
         el('h2', { textContent: tr`References` }),
-        manage
+        adds
           ? el('button', { className: 'main', id: 'add-ref', textContent: tr`Add file`, onclick: () => editRef() })
           : null,
       ),
@@ -145,7 +162,9 @@ export function drawRefs() {
         className: 'soft',
         textContent: manage
           ? tr`PDF, Markdown and text files for your pupils. You choose when each one appears: at once, from a date and time, once each pupil finishes a debate or material, or both.`
-          : tr`Files from your coach. New ones appear here when your coach has planned them.`,
+          : isGroup()
+            ? tr`Files from your coach, and your own. Files you add are seen by you and your coach.`
+            : tr`Files from your coach and your team. Files you add are seen at once by your team and your coach.`,
       }),
       list.length
         ? el('ul', { className: 'refs', id: 'ref-list' }, ...list.map(row))
@@ -155,28 +174,79 @@ export function drawRefs() {
               ? tr`No files yet. Pupils see each file only from the moment you choose.`
               : tr`No files yet.`,
           }),
-      reading
-        ? reader(
-            'ref-view',
-            reading,
-            el('button', {
-              className: 'mini',
-              id: 'ref-close',
-              textContent: tr`Close`,
-              ariaLabel: tr`Close ${reading.title}`,
-              onclick: close,
-            }),
-          )
-        : null,
+      reading ? readerOf(reading) : null,
     ].filter(Boolean),
   );
   if (focus) $(focus)?.focus({ preventScroll: true });
+}
+
+// The file read on the page. A Markdown file someone may change has Edit, which swaps the text for the editor.
+function readerOf(f) {
+  const button = (id, text, onclick, cls = 'mini') => el('button', { className: cls, id, textContent: text, onclick });
+  if (editing)
+    return reader(
+      'ref-view',
+      f,
+      el(
+        'div',
+        { className: 'acts' },
+        button('ref-save', tr`Save`, save, 'main'),
+        button('ref-discard', tr`Discard changes`, discard),
+      ),
+      editing,
+    );
+  return reader(
+    'ref-view',
+    f,
+    el(
+      'div',
+      { className: 'acts' },
+      f.type === 'md' && f.can
+        ? button('ref-edit', tr`Edit`, () => {
+            editing = mdEditor('ref-text', f.text, { rows: 18 });
+            $('refs').sig = null;
+            drawRefs();
+            $('ref-text')?.focus();
+          })
+        : null,
+      el('button', {
+        className: 'mini',
+        id: 'ref-close',
+        textContent: tr`Close`,
+        ariaLabel: tr`Close ${f.title}`,
+        onclick: close,
+      }),
+    ),
+  );
+}
+async function save() {
+  const text = $('ref-text').value;
+  try {
+    await api('PUT', `/references/${reading.id}/text`, { text });
+    reading.text = text;
+    editing = null;
+    toast(tr`Saved.`);
+    await route();
+    $('refs').sig = null;
+    drawRefs();
+    $('ref-edit')?.focus();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+function discard() {
+  editing = null;
+  $('refs').sig = null;
+  drawRefs();
+  $('ref-edit')?.focus();
 }
 
 /* ---------- adding and changing a file ---------- */
 const field = (label, input, hint) =>
   el('label', {}, label, input, hint ? el('small', { className: 'soft', textContent: hint }) : null);
 function editRef(r) {
+  // A speaker's file shows at once, so it has no date or debate to wait for, and goes into this team only
+  const simple = !state.cur.manage || r?.by != null;
   const items = [
     ...state.cur.debates.map(d => [d.id, tr`Debate: ${d.motion}`]),
     ...state.cur.materials.map(d => [d.id, tr`Material: ${d.comment || d.link}`]),
@@ -201,7 +271,7 @@ function editRef(r) {
   item.value = r?.item ? String(r.item) : '';
   share.value = r?.share || '';
   // Several teams at once, as for debates and materials. A file that waits for a debate goes into this team only.
-  const teams = r ? null : teamBoxes(false, 'r-teams');
+  const teams = r || simple ? null : teamBoxes(false, 'r-teams');
   const onlyHere = () => {
     if (teams) teams.hidden = !!item.value;
   };
@@ -210,8 +280,8 @@ function editRef(r) {
     const v = {
       title: title.value,
       note: note.value,
-      at: at.value ? new Date(at.value).getTime() : null,
-      item: item.value ? +item.value : null,
+      at: !simple && at.value ? new Date(at.value).getTime() : null,
+      item: !simple && item.value ? +item.value : null,
       share: share.value,
     };
     if (at.value && isNaN(v.at)) throw new Error(tr`The date is not valid.`);
@@ -234,9 +304,9 @@ function editRef(r) {
       file ? field(tr`File (PDF, Markdown or text, up to 20 MB)`, file) : null,
       field(tr`Title (optional)`, title, r ? null : tr`Without one, the file name is used.`),
       field(tr`Description (optional)`, note),
-      el('h3', { textContent: tr`When pupils see it` }),
-      field(tr`From this date and time (optional)`, at, tr`Empty: from now.`),
-      items.length
+      simple ? null : el('h3', { textContent: tr`When pupils see it` }),
+      simple ? null : field(tr`From this date and time (optional)`, at, tr`Empty: from now.`),
+      !simple && items.length
         ? field(
             tr`Only after they finish (optional)`,
             item,
@@ -247,7 +317,9 @@ function editRef(r) {
       field(
         tr`Also share it outside the team`,
         share,
-        tr`Shared files show on your page of shared materials from their date and time. Waiting for a debate or material is only for pupils.`,
+        simple
+          ? tr`Shared files show on the shared page of whoever added them.`
+          : tr`Shared files show on your page of shared materials from their date and time. Waiting for a debate or material is only for pupils.`,
       ),
     ].filter(Boolean),
   );

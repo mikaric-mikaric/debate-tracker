@@ -37,17 +37,21 @@ function block(b) {
   if (b.t === 'pre') return el('pre', {}, el('code', { textContent: b.text }));
   return el('hr');
 }
-export const markdown = text => parse(text).map(block);
+export const markdown = (text, breaks) => parse(text, breaks).map(block);
 
-// A file read on the page: { title, type, text }, with an optional button that closes it
-export const reader = (id, file, close) =>
+// A note written in Markdown, with its line breaks kept
+export const mdNote = (text, className = 'note') =>
+  el('div', { className: className + ' md breaks' }, ...markdown(text, true));
+// A file read on the page: { title, type, text }, with optional buttons (close, edit), or an editor in place of the text
+export const reader = (id, file, buttons, editor) =>
   el(
     'section',
     { className: 'reader', id, ariaLabel: file.title },
-    close
-      ? el('div', { className: 'row' }, el('h3', { textContent: file.title }), close)
+    buttons
+      ? el('div', { className: 'row' }, el('h3', { textContent: file.title }), buttons)
       : el('h3', { textContent: file.title }),
-    file.type === 'md'
-      ? el('div', { className: 'md' }, ...markdown(file.text))
-      : el('pre', { className: 'plain', textContent: file.text }),
+    editor ||
+      (file.type === 'md'
+        ? el('div', { className: 'md' }, ...markdown(file.text))
+        : el('pre', { className: 'plain', textContent: file.text })),
   );

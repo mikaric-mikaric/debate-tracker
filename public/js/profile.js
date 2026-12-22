@@ -297,7 +297,7 @@ export function profileView() {
         ? section(tr`Email reminders`, note(tr`An email the day before something is due.`), ...remindersPart())
         : null,
       ['speaker', 'coach'].includes(state.me.role) ? section(tr`Google Calendar`, ...calendarPart()) : null,
-      state.me.role !== 'speaker' ? section(tr`Shared materials`, ...libraryPart()) : null,
+      state.me.role !== 'speaker' || state.me.library ? section(tr`Shared materials`, ...libraryPart()) : null,
       section(tr`Delete account`, ...deletePart()),
     ),
   );

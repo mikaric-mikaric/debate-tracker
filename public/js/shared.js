@@ -242,7 +242,12 @@ function libraryPage(key, d) {
     );
   frame(
     el('h1', { textContent: tr`Shared by ${d.coach}` }),
-    el('p', { className: 'soft', textContent: tr`Debates, materials and files that this coach shares.` }),
+    el('p', {
+      className: 'soft',
+      textContent: d.speaker
+        ? tr`Files that this speaker shares.`
+        : tr`Debates, materials and files that this coach shares.`,
+    }),
     d.hidden
       ? el(
           'p',
@@ -251,30 +256,34 @@ function libraryPage(key, d) {
           el('button', { className: 'mini', id: 'lib-sign', textContent: tr`Sign in`, onclick: signIn }),
         )
       : null,
-    block(
-      'lib-debates',
-      tr`Debates to watch`,
-      d.debates.map(x => item(x.motion, x.link, tr`Watch on YouTube`, x.comment)),
-      tr`No debates shared.`,
-    ),
-    block(
-      'lib-materials',
-      tr`Learning materials`,
-      d.materials.map(x =>
-        x.file
-          ? item(
-              x.comment || x.link,
-              `/api/public/library/${key}/items/${x.id}/file`,
-              x.file === 'pdf' ? tr`Open file` : tr`Download`,
-            )
-          : item(
-              x.comment || x.link,
-              x.link,
-              x.comment ? x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70) : tr`Open link`,
-            ),
-      ),
-      tr`No materials shared.`,
-    ),
+    d.speaker
+      ? null
+      : block(
+          'lib-debates',
+          tr`Debates to watch`,
+          d.debates.map(x => item(x.motion, x.link, tr`Watch on YouTube`, x.comment)),
+          tr`No debates shared.`,
+        ),
+    d.speaker
+      ? null
+      : block(
+          'lib-materials',
+          tr`Learning materials`,
+          d.materials.map(x =>
+            x.file
+              ? item(
+                  x.comment || x.link,
+                  `/api/public/library/${key}/items/${x.id}/file`,
+                  x.file === 'pdf' ? tr`Open file` : tr`Download`,
+                )
+              : item(
+                  x.comment || x.link,
+                  x.link,
+                  x.comment ? x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70) : tr`Open link`,
+                ),
+          ),
+          tr`No materials shared.`,
+        ),
     block(
       'lib-files',
       tr`Files`,
