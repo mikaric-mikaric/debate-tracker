@@ -1,0 +1,185 @@
+/* The page of a team or group: its orange header, the row of tabs, and the sheet under them. */
+/* Printed ink: fine grain, and a second tile with slow, uneven patches. They only darken, so the colour itself stays in --hot */
+header {
+  background:
+    url(/grain.webp) 0 0/256px,
+    url(/ink.webp) 0 0/1100px,
+    var(--hot);
+  background-blend-mode: multiply;
+  color: var(--on-hot);
+  overflow-x: clip;
+}
+header .in {
+  padding-bottom: 0;
+}
+header :focus-visible {
+  outline-color: #0a0a0a;
+}
+header h1 {
+  animation: rise 0.7s var(--out) backwards;
+}
+header .who {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 36px;
+  font-size: 18px;
+}
+header .who b {
+  font-weight: 750;
+}
+/* Folder tabs: the open one takes the colour of the sheet below it */
+.views {
+  display: flex;
+  align-items: flex-end;
+  margin-top: clamp(36px, 5vw, 64px);
+  gap: 0 4px;
+}
+/* The tabs after Upload speech: one row that scrolls sideways when it does not fit, with no scroll bar */
+.tab-strip {
+  display: flex;
+  flex: 1 1 0; /* takes the room that is left, so the arrows stay on its row */
+  min-width: 0;
+  gap: 0 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.tab-strip::-webkit-scrollbar {
+  display: none;
+}
+.tab-strip button {
+  flex: none;
+  white-space: nowrap;
+}
+/* The arrows that show there are more tabs on that side */
+.views .strip-arrow {
+  flex: none;
+  align-self: center;
+  width: 40px;
+  min-height: 40px;
+  height: 40px;
+  padding: 0;
+  background: none;
+}
+.views .strip-arrow[hidden] {
+  display: none;
+}
+/* The usual orange hover would vanish on the orange header. Instead, the arrow fills halfway with white, from its tail. */
+.views .strip-arrow.arrow::before {
+  background: linear-gradient(#fff, #fff) 0 0 / 0% 100% no-repeat currentColor;
+  transition: background-size 0.18s var(--out);
+}
+.views .strip-arrow.arrow.prev::before {
+  background-position: 100% 0;
+}
+@media (hover: hover) {
+  .views .strip-arrow.arrow:not(:disabled):hover::before {
+    color: inherit;
+    background-size: 50% 100%;
+  }
+}
+.views button {
+  min-height: 58px;
+  padding: 12px 24px;
+  font-size: 18px;
+  background: linear-gradient(var(--bg), var(--bg)) 0 100%/100% 0 no-repeat;
+  transition:
+    background-size 0.28s var(--out),
+    color 0.2s;
+}
+.views [aria-pressed='true'] {
+  background-size: 100% 100%;
+  color: var(--ink);
+}
+/* Upload speech is what most people come to do, so it comes first and looks like a button until it is open */
+.views [data-v='upload'] {
+  display: inline-flex;
+  flex: none;
+  white-space: nowrap;
+  align-items: center;
+  gap: 10px;
+  margin-right: 12px;
+  font-weight: 800;
+}
+.views [data-v='upload']::before {
+  content: '';
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+  background: var(--hot);
+  mask: var(--i-plus) center/contain no-repeat;
+}
+/* Ends a little above the sheet, so it does not look like an open tab on the black Training sheet */
+.views [data-v='upload'][aria-pressed='false'] {
+  align-self: flex-start;
+  min-height: 50px;
+  background-color: var(--black);
+  color: #fff;
+}
+@media (hover: hover) {
+  .views [aria-pressed='false']:hover {
+    background-size: 100% 6px;
+  }
+}
+@media (max-width: 760px) {
+  /* Upload speech gets a row of its own, a button the width of the page; the other tabs scroll in the row below */
+  .views {
+    flex-wrap: wrap;
+    margin-inline: -20px;
+  }
+  .views [data-v='upload'] {
+    flex: 1 1 100%;
+    justify-content: center;
+    margin: 0 20px 14px;
+  }
+  /* Open, it stays a button, with an orange line under it, so it does not look like a tab cut off from its sheet */
+  .views [data-v='upload'][aria-pressed='true'] {
+    align-self: auto;
+    min-height: 50px;
+    background-color: var(--black);
+    color: #fff;
+    box-shadow: inset 0 -5px 0 var(--hot);
+  }
+  .views button {
+    padding: 10px 8px;
+    font-size: 16px;
+    line-height: 1.2;
+  }
+}
+/* On narrow phones the tabs get smaller, so more of them show at once */
+@media (max-width: 560px) {
+  .views {
+    gap: 0 2px;
+  }
+  .views button {
+    min-width: min-content;
+    padding: 10px 4px;
+    font-size: 14px;
+    letter-spacing: -0.01em;
+  }
+  .views [data-v='upload'] {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+}
+/* A group's students, folded away */
+header .roster summary {
+  cursor: pointer;
+}
+header .roster p {
+  margin-top: 8px;
+  max-width: 80ch;
+  font-size: 16px;
+}
+#bench,
+#lists,
+#record,
+#speeches,
+#upload,
+#calendar,
+#timer,
+#refs,
+.panel {
+  animation: settle 0.5s var(--out) backwards;
+}

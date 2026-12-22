@@ -1,0 +1,142 @@
+/* Forms: labels and boxes, lists to choose from, tick boxes, and what went wrong. */
+select {
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) right 20px center/7px 7px no-repeat,
+    linear-gradient(-45deg, transparent 50%, currentColor 50%) right 14px center/7px 7px no-repeat,
+    var(--bg);
+  padding-right: 42px !important;
+  cursor: pointer;
+}
+form label {
+  display: block;
+  font-weight: 650;
+  margin-top: 24px;
+}
+form label > input:not([type='checkbox']),
+form textarea,
+form select {
+  display: block;
+  width: 100%;
+  min-height: 54px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  background-color: var(--bg);
+  font-weight: 450;
+}
+form :is(input, textarea, select):focus-visible {
+  outline: 3px solid var(--hot);
+  outline-offset: 0;
+}
+::file-selector-button {
+  font: inherit;
+  font-weight: 650;
+  border: 0;
+  background: var(--ink);
+  color: var(--bg);
+  padding: 4px 14px;
+  margin-right: 14px;
+  cursor: pointer;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 24px 0 0;
+}
+legend {
+  font-weight: 650;
+  padding: 0;
+}
+fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 50px;
+  margin: 0;
+  font-weight: 450;
+  cursor: pointer;
+}
+textarea {
+  resize: vertical;
+}
+form .err,
+#err {
+  color: var(--bad) !important;
+  font-weight: 600;
+  margin-top: 18px;
+}
+form .err:empty,
+#err:empty {
+  margin: 0;
+}
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+  cursor: pointer;
+}
+.tick:has(:disabled) {
+  cursor: default;
+}
+.tick span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.tick time,
+.tick small {
+  font-size: 16px;
+  color: var(--soft);
+  text-align: right;
+}
+.tick time {
+  color: var(--ink);
+  font-weight: 700;
+}
+input[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border: 2px solid var(--ink);
+  background: var(--bg);
+  display: grid;
+  place-items: center;
+  cursor: inherit;
+}
+input[type='checkbox']::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  background: var(--on-hot);
+  clip-path: polygon(14% 44%, 0 60%, 42% 96%, 100% 22%, 84% 8%, 40% 68%);
+  opacity: 0;
+}
+input[type='checkbox']:checked {
+  background: var(--hot);
+}
+input[type='checkbox']:checked::before {
+  opacity: 1;
+}
+input[type='checkbox']:disabled:not(:checked) {
+  border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+@media (hover: hover) {
+  .tick:hover input:enabled:not(:checked) {
+    box-shadow:
+      inset 0 0 0 4px var(--bg),
+      inset 0 0 0 14px var(--faint);
+  }
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 20px;
+}
+@media (max-width: 520px) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}

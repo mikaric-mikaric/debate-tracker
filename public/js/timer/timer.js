@@ -44,12 +44,12 @@ function build() {
     $('timer'),
     el('h2', { className: 'sr', textContent: tr`Speech timer` }),
     settingsPart(),
-    format.speeches.length > 1 ? speechList() : null,
+    format().speeches.length > 1 ? speechList() : null,
     clockPart(),
-    format.prep ? prepPart() : null,
+    format().prep ? prepPart() : null,
     el('p', {
       className: 'soft tm-help',
-      textContent: format.pois
+      textContent: format().pois
         ? tr`One bell when protected time ends and when it starts again, two bells at the end of the speech, three bells when the 15 seconds of grace are over.`
         : tr`Two bells at the end of the speech, three bells when the 15 seconds of grace are over.`,
     }),
@@ -63,10 +63,10 @@ function build() {
 }
 function settingsPart() {
   const names = [...FORMATS.map(f => [f.id, tr(f.name)]), ['custom', tr`Custom`]],
-    formats = select({ id: 'tm-format' }, names, format.id),
+    formats = select({ id: 'tm-format' }, names, format().id),
     box = el('div', { className: 'tm-set' }, field(tr`Format`, formats));
   formats.onchange = () => chooseFormat({ format: formats.value });
-  if (format.id === 'custom') {
+  if (format().id === 'custom') {
     const minutes = el('input', {
       id: 'tm-minutes',
       type: 'number',
@@ -115,7 +115,7 @@ const speechList = () =>
   el(
     'ol',
     { className: 'tm-list', ariaLabel: tr`Speeches in this format` },
-    ...format.speeches.map((s, i) =>
+    ...format().speeches.map((s, i) =>
       el(
         'li',
         {},
@@ -130,7 +130,7 @@ const speechList = () =>
 function clockPart() {
   const s = speech(),
     at = speechIndex(),
-    last = format.speeches.length - 1;
+    last = format().speeches.length - 1;
   const icon = (id, kind, label, onclick, disabled = false) =>
     iconButton('ic tm-ic ic-' + kind, 'tm-' + id, label, onclick, { disabled });
   return el(
@@ -147,7 +147,7 @@ function clockPart() {
     el('p', { className: 'tm-clock', id: 'tm-clock', role: 'timer' }),
     el('p', { className: 'tm-left', id: 'tm-left' }),
     el('p', { className: 'tm-state', id: 'tm-state', ariaLive: 'polite' }),
-    format.pois ? poiButton() : null,
+    format().pois ? poiButton() : null,
     el(
       'div',
       { className: 'tm-acts' },
@@ -179,7 +179,7 @@ const prepPart = () =>
     el(
       'div',
       { className: 'tm-sides' },
-      ...format.prep.sides.map((name, side) =>
+      ...format().prep.sides.map((name, side) =>
         el(
           'div',
           { className: 'tm-side', id: 'tm-pside-' + side },
@@ -217,7 +217,7 @@ function show() {
   setText('tm-go', isRunning() ? tr`Pause` : tr`Start`);
   $('tm-go').ariaPressed = String(isRunning());
   showState(now);
-  format.prep?.sides.forEach(showPrep);
+  format().prep?.sides.forEach(showPrep);
 }
 // What a speech's state says: nothing in a format without points of information, until the time is up
 function stateText(now) {
@@ -225,7 +225,7 @@ function stateText(now) {
   if (now === 'protected') return tr`Protected time`;
   if (now === 'grace') return tr`Grace period`;
   if (now === 'over') return tr`Time is up`;
-  return format.pois ? tr`No POIs in this speech` : '';
+  return format().pois ? tr`No POIs in this speech` : '';
 }
 // While POIs are allowed, or one is being timed, the state is a button that counts a POI's 15 seconds and then flashes
 function showState(now) {

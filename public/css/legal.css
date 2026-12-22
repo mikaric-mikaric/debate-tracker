@@ -1,0 +1,44 @@
+/* Privacy policy and terms: plain pages that work without JavaScript. */
+.doc {
+  max-width: 760px;
+}
+.doc h1 {
+  font-size: clamp(36px, 6vw, 58px);
+  margin-bottom: 12px;
+}
+.doc .updated {
+  color: var(--soft);
+  margin-bottom: 36px;
+}
+.doc h2 {
+  font-size: clamp(24px, 3vw, 30px);
+  margin: 44px 0 14px;
+}
+.doc p {
+  margin: 0 0 14px;
+  max-width: 68ch;
+}
+.doc ul {
+  list-style: square;
+  padding-left: 24px;
+  margin: 0 0 14px;
+}
+.doc li {
+  margin: 0 0 8px;
+  max-width: 66ch;
+}
+.doc li::marker {
+  color: var(--hot);
+}
+.doc a {
+  font-weight: 600;
+}
+/* Each page holds the text in every language; the chosen one shows. Without JavaScript, English shows. */
+.doc[lang^='sr'],
+html[lang^='sr'] .doc[lang='en'] {
+  display: none;
+}
+html[lang='sr-Latn'] .doc[lang='sr-Latn'],
+html[lang='sr-Cyrl'] .doc[lang='sr-Cyrl'] {
+  display: block;
+}

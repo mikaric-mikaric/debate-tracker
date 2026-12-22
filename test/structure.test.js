@@ -2,6 +2,7 @@
 // The rules that keep the code easy to add to (docs/code.md explains them): no two files need each other, the browser's
 // core and the server's small tools stand on their own, every part that a file asks for exists, and no file grows too long.
 const { ROOT } = require('./helpers');
+const { joinModules } = require('../lib/http/join');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -61,20 +62,30 @@ test('every file that is asked for exists, and none is left over', () => {
   for (const f of Object.keys(page)) assert.ok(asked.has(f) || f === 'public/js/main.js', `${f} is never used`);
 });
 
-test('what the browser modules ask of each other is there', () => {
-  // Also the names behind export * from
-  const exported = f => [
-    ...[...read(f).matchAll(/^export (?:async )?(?:const|let|function) (?:\{([^}]*)\}|([\w$]+))/gm)].flatMap(m =>
-      m[1] ? m[1].split(',').map(s => s.trim()) : m[2],
-    ),
-    ...[...read(f).matchAll(/^export \* from '([^']+)'/gm)].flatMap(m => exported(path.join(path.dirname(f), m[1]))),
-  ];
-  for (const f of Object.keys(page))
-    for (const [, names, from] of read(f).matchAll(/^import \{([^}]*)\} from '([^']+)'/gm)) {
-      const there = exported(path.join(path.dirname(f), from));
-      for (const name of names.split(',').map(s => s.trim().split(' as ')[0]))
-        if (name) assert.ok(there.includes(name), `${f}: ${from} has no ${name}`);
-    }
+test('the modules of the page are joined into one file', () => {
+  const join = modules => joinModules('/a.js', address => modules[address]),
+    run = modules => new Function(`${join(modules)}\nreturn $modules['/a.js'];`)();
+  const c = `export const [one] = [1];`; // not a way that join.js knows
+  assert.deepEqual(
+    run({
+      '/a.js': `import './x/side.js';\nimport { add, n as start } from './x/b.js';\nexport const sum = add(start);`,
+      '/x/side.js': `import { list } from './b.js';\nlist.push('side');`,
+      '/x/b.js': `export * from './c.js';\nexport const list = [];\nexport function add(x) {\n  return x + two + list.length;\n}\nconst two = 2;`,
+      '/x/c.js': `export const { n, m: other } = { n: 10, m: 5 };\nexport async function later() {}`,
+    }),
+    { sum: 13 },
+  );
+  assert.throws(() => join({ '/a.js': `import { b } from './b.js';`, '/b.js': `const b = 1;` }), /does not export/);
+  assert.throws(
+    () => join({ '/a.js': `import { b } from './b.js';` }),
+    /\/a\.js imports \/b\.js, which does not exist/,
+  );
+  assert.throws(() => join({ '/a.js': c }), /does not know this way/);
+  assert.throws(() => join({ '/a.js': `import b from './b.js';`, '/b.js': '' }), /does not know this way/);
+  assert.throws(
+    () => join({ '/a.js': `import { b } from './b.js';`, '/b.js': `import './a.js';\nexport const b = 1;` }),
+    /need each other: \/a\.js → \/b\.js → \/a\.js/,
+  );
 });
 
 test("the browser's core needs nothing outside itself, and the server's tools need no feature", () => {
@@ -85,8 +96,19 @@ test("the browser's core needs nothing outside itself, and the server's tools ne
     if (f.startsWith('lib/util/')) for (const n of list) assert.ok(n.startsWith('lib/util/'), `${f} needs ${n}`);
 });
 
+test('the styles: every part is used, and every colour a part uses is there', () => {
+  const parts = files('public/css', '.css'),
+    listed = [...read('public/style.css').matchAll(/^@import '(.*?)';$/gm)].map(m => 'public/' + m[1]);
+  assert.deepEqual([...listed].sort(), parts.sort());
+  const given = f => [...read(f).matchAll(/(--[\w-]+):/g)].map(m => m[1]),
+    everywhere = ['base', 'icons'].flatMap(f => given(`public/css/${f}.css`)); // in :root
+  for (const f of parts)
+    for (const [, name] of read(f).matchAll(/var\((--[\w-]+)/g))
+      assert.ok(everywhere.includes(name) || given(f).includes(name), `${f} uses ${name}`);
+});
+
 test('no file is so long that nobody wants to read it', () => {
   const mayGrow = f => f.startsWith('lib/translations/') || f === 'lib/db/upgrades.js'; // lists, which only get longer
-  for (const f of [...Object.keys(page), ...Object.keys(server)])
+  for (const f of [...Object.keys(page), ...Object.keys(server), ...files('public/css', '.css')])
     if (!mayGrow(f)) assert.ok(lines(f) <= 400, `${f} has ${lines(f)} lines`);
 });

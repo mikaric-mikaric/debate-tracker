@@ -24,8 +24,10 @@ const saved = () => {
   }
 };
 // minutes and protect are for the custom format; down: the big clock shows the time left
-export let settings = { format: 'bp', minutes: 5, protect: false, down: false, ...saved() };
-export let format = formatById(settings.format, settings.minutes, settings.protect);
+export const settings = { format: 'bp', minutes: 5, protect: false, down: false, ...saved() };
+const chosenFormat = () => formatById(settings.format, settings.minutes, settings.protect);
+let current = chosenFormat();
+export const format = () => current;
 let at = 0, // which speech
   speechClock = stopped(),
   prepClocks = [], // one for each side, in formats with prep time
@@ -38,13 +40,13 @@ export const connectTimer = functions => (shows = functions);
 export const POI = 15;
 const FLASH = 3; // seconds the button flashes after a POI's time is over
 export const speechIndex = () => at;
-export const speech = () => format.speeches[at];
+export const speech = () => current.speeches[at];
 export const elapsed = () => counted(speechClock);
 export const isRunning = () => speechClock.since != null;
 const poiOn = () => poiEnds != null && now() < poiEnds + FLASH;
 // Whole seconds left of a point of information, 0 while it flashes, or null
 export const poiLeft = () => (poiOn() ? Math.max(0, Math.ceil(poiEnds - now())) : null);
-export const prepLeft = side => Math.max(0, format.prep.length - counted(prepClocks[side]));
+export const prepLeft = side => Math.max(0, current.prep.length - counted(prepClocks[side]));
 export const isPreparing = side => prepClocks[side].since != null;
 
 /* ---------- what the buttons and keys do ---------- */
@@ -70,7 +72,7 @@ export function reset() {
   tick();
 }
 export function goToSpeech(i) {
-  if (i < 0 || i >= format.speeches.length) return;
+  if (i < 0 || i >= current.speeches.length) return;
   at = i;
   shows.change();
   reset();
@@ -87,23 +89,23 @@ export function startOrPausePrep(side) {
   }
   tick();
 }
-const newPrepClocks = () => (format.prep?.sides || []).map(stopped);
+const newPrepClocks = () => (current.prep?.sides || []).map(stopped);
 export function resetPrep() {
   prepClocks = newPrepClocks();
   setBells();
   tick();
 }
 export function countDown(down) {
-  settings = { ...settings, down };
+  settings.down = down;
   kept.set(KEY, JSON.stringify(settings));
   shows.tick();
 }
 // values: format, minutes or protect
 export function chooseFormat(values) {
-  settings = { ...settings, ...values };
+  Object.assign(settings, values);
   settings.minutes = Math.min(CUSTOM.max, Math.max(CUSTOM.min, Math.round(Number(settings.minutes)) || CUSTOM.min));
   kept.set(KEY, JSON.stringify(settings));
-  format = formatById(settings.format, settings.minutes, settings.protect);
+  current = chosenFormat();
   at = 0;
   prepClocks = newPrepClocks();
   shows.change();

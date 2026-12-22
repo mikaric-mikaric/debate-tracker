@@ -1,0 +1,263 @@
+/* Fonts, colours, and what every page has: type, spacing, links, lists, the movement of things that appear. */
+/* ---------- fonts and colours ---------- */
+@font-face {
+  font-family: Archivo;
+  src: url(/fonts/archivo-latin-ext.woff2) format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  unicode-range: U+0100-02FF, U+1E00-1EFF, U+20A0-20C0;
+}
+@font-face {
+  font-family: Archivo;
+  src: url(/fonts/archivo-latin.woff2) format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+/* Archivo has no Cyrillic, so Cyrillic letters come from a typeface of the same build. It loads only when needed. */
+@font-face {
+  font-family: 'Archivo Cyrillic';
+  src: url(/fonts/roboto-flex-cyrillic.woff2) format('woff2');
+  font-weight: 100 1000;
+  font-stretch: 25% 151%;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #121212);
+  --ink: light-dark(#0a0a0a, #fff);
+  --soft: light-dark(#474747, #c9c9c9);
+  --line: light-dark(#0a0a0a, #6b6b6b);
+  --faint: light-dark(#dcdcdc, #383838);
+  --black: light-dark(#0a0a0a, #000);
+  --hot: #ff5126;
+  --on-hot: #0a0a0a;
+  --bad: light-dark(#b00020, #ff9c9c);
+  --green: light-dark(#127a3a, #5bd68a);
+  --blue: light-dark(#1553b7, #6aa5ff);
+  --purple: light-dark(#6b2fb3, #c39bff);
+  --out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:root[data-theme='light'] {
+  color-scheme: light !important;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark !important;
+}
+/* ---------- type and spacing ---------- */
+* {
+  box-sizing: border-box;
+  min-width: 0;
+  border-radius: 0;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    17px/1.6 Archivo,
+    'Archivo Cyrillic',
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+  /* The footer stays at the bottom of the window, or lower */
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+#view {
+  flex: 1 0 auto;
+}
+h1,
+h2,
+h3 {
+  font-stretch: 118%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+h1 {
+  font-size: clamp(38px, 7vw, 76px);
+}
+h2 {
+  font-size: clamp(27px, 3.4vw, 36px);
+}
+h3 {
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+:lang(sr-Cyrl) :is(h1, h2, h3) {
+  font-stretch: 151%;
+  font-weight: 850;
+}
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+/* Only for screen readers */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* The width of the page */
+.in {
+  max-width: 1320px;
+  margin: auto;
+  padding: clamp(40px, 6vw, 80px) max(20px, 5vw);
+}
+/* A heading with buttons on the right */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+.soft {
+  color: var(--soft);
+}
+.bad {
+  color: var(--bad);
+  font-weight: 600;
+}
+.empty {
+  color: var(--soft);
+  padding: 24px 0;
+  max-width: 60ch;
+}
+details {
+  margin-top: 44px;
+  border-top: 1px solid var(--line);
+}
+summary {
+  min-height: 56px;
+  padding: 16px 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+progress {
+  appearance: none;
+  display: block;
+  width: min(420px, 100%);
+  height: 14px;
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  background: none;
+}
+progress::-webkit-progress-bar {
+  background: none;
+}
+progress::-webkit-progress-value {
+  background: var(--hot);
+}
+progress::-moz-progress-bar {
+  background: var(--hot);
+}
+/* The control panel and the profile */
+.panel {
+  display: grid;
+  gap: 88px;
+}
+.panel > h1 {
+  animation: rise 0.7s var(--out) backwards;
+}
+/* ---------- movement ---------- */
+/* Switching theme: the new sheet is laid over the old one from the top */
+::view-transition-old(root) {
+  animation: none;
+}
+::view-transition-new(root) {
+  animation: lay 0.5s var(--out);
+}
+@keyframes lay {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(0.5em);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    transform: none;
+    clip-path: inset(0 0 -0.2em 0);
+  }
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes drop {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(-16px);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes pop {
+  from {
+    transform: translateY(calc(100% + 28px));
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes draw {
+  from {
+    clip-path: inset(-9px 100% -9px -9px);
+  }
+  to {
+    clip-path: inset(-9px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop,
+  ::view-transition-new(root) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

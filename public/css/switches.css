@@ -1,0 +1,219 @@
+/* The language switch and the theme switch. */
+/* Language switch: c is English, ć Serbian in Latin script, ћ Serbian in Cyrillic. The block slides to the chosen letter */
+.lang {
+  position: relative;
+  display: flex;
+  flex: none;
+  height: 48px;
+  border: 2px solid #fff;
+  background: #0a0a0a;
+  color: #fff;
+}
+.lang label {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+.lang input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.lang > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  background: var(--hot);
+  transition: transform 0.38s var(--out);
+}
+.lang:has(label:nth-of-type(2) :checked) > i {
+  transform: translateX(100%);
+}
+.lang:has(label:nth-of-type(3) :checked) > i {
+  transform: translateX(200%);
+}
+.lang svg {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  transition: color 0.2s;
+}
+.lang :checked ~ svg {
+  color: #0a0a0a;
+}
+.lang path {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.lang label:has(:focus-visible) {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+  z-index: 1;
+}
+@media (hover: hover) {
+  .lang label:hover :not(:checked) ~ svg {
+    transform: translateY(-2px);
+  }
+}
+/* c rolls in, the accent drops onto ć, ћ gets its stem, bar and arch one after the other */
+.lang.go > i {
+  animation: squash 0.42s;
+}
+.lang.go :checked ~ svg .c {
+  animation: roll 0.55s var(--out);
+}
+.lang.go.back :checked ~ svg .c {
+  animation-name: rollback;
+}
+.lang.go :checked ~ svg .accent {
+  animation: land 0.6s 0.12s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+.lang.go :checked ~ svg .stem {
+  transform-origin: bottom;
+  animation: stand 0.35s 0.05s var(--out) backwards;
+}
+.lang.go :checked ~ svg .bar {
+  animation: slide 0.35s 0.22s var(--out) backwards;
+}
+.lang.go :checked ~ svg .arch {
+  transform-origin: 0 100%;
+  animation: stand 0.4s 0.32s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+@keyframes squash {
+  40% {
+    clip-path: inset(5px 0);
+  }
+}
+@keyframes roll {
+  from {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes rollback {
+  from {
+    transform: rotate(360deg);
+  }
+}
+@keyframes land {
+  from {
+    transform: translate(8px, -26px) rotate(70deg);
+  }
+}
+@keyframes stand {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(-22px);
+    opacity: 0;
+  }
+}
+.lang:empty {
+  display: none;
+}
+/* The theme switch: a box the size and style of the language switch, with the sun or moon of the theme it switches to */
+.theme {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid #fff;
+  background: #0a0a0a;
+  color: #fff;
+}
+.theme::before {
+  --m: var(--i-moon);
+  width: 26px;
+  height: 26px;
+  transition: transform 0.2s;
+}
+.theme[data-to='light']::before {
+  --m: var(--i-sun);
+}
+@media (hover: hover) {
+  .theme:hover::before {
+    transform: translateY(-2px);
+  }
+}
+.theme.turn::before {
+  animation: moon-in 0.6s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.theme.turn[data-to='light']::before {
+  animation-name: sun-in;
+}
+@keyframes sun-in {
+  from {
+    transform: rotate(-140deg) scale(0.35);
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+}
+@keyframes moon-in {
+  from {
+    transform: rotate(80deg) translate(5px, -5px) scale(0.5);
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+}
+#login-tools .theme:focus-visible {
+  outline-color: #fff;
+  outline-offset: 4px;
+}
+/* In the menu on a phone both are smaller, so the first row fits */
+@media (max-width: 760px) {
+  nav .lang {
+    height: 44px;
+  }
+  nav .lang label,
+  nav .lang > i,
+  nav .lang svg {
+    width: 40px;
+    height: 40px;
+  }
+  nav .theme {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 480px) {
+  nav .lang {
+    height: 40px;
+  }
+  nav .lang label,
+  nav .lang > i,
+  nav .lang svg {
+    width: 36px;
+    height: 36px;
+  }
+  nav .theme {
+    width: 40px;
+    height: 40px;
+  }
+  nav .theme::before {
+    width: 22px;
+    height: 22px;
+  }
+}

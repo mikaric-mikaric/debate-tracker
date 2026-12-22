@@ -11,7 +11,6 @@ const zlib = require('node:zlib');
 
 const site = sharedSite();
 const PUBLIC = path.join(ROOT, 'public');
-const source = file => fs.readFileSync(path.join(PUBLIC, file), 'utf8');
 // Without fetch, which would unpack what is compressed
 const get = (url, headers = {}) =>
   new Promise((yes, fail) =>
@@ -81,25 +80,14 @@ test('files are named with a code from their contents, so no cache can serve an 
   assert.doesNotMatch(css, /@import/, 'the parts are joined into one file');
 });
 
-test("the page's modules have one address each, so none runs twice", async () => {
-  const home = (await get('/')).text,
-    [, all] = /src="\/js\/main\.js\?v=([0-9a-f]{8})"/.exec(home);
-  const modules = fs.readdirSync(path.join(PUBLIC, 'js'), { recursive: true }).filter(f => f.endsWith('.js'));
-  for (const f of modules) {
-    const served = (await get('/js/' + f)).text;
-    for (const [, file, v] of served.matchAll(/\b(?:from |import |import\()'(\.[^']+?)(?:\?v=(\w+))?'/g)) {
-      assert.ok(fs.existsSync(path.join(PUBLIC, 'js', path.dirname(f), file)), `${f} imports ${file}`);
-      assert.equal(v, all, `${f} imports ${file}`);
-    }
-    assert.equal(served.replace(/\?v=[0-9a-f]{8}'/g, "'"), source('js/' + f), f);
-  }
-  // The page asks for them all at once, under the same addresses
-  const preloaded = [...home.matchAll(/<link rel="modulepreload" href="\/js\/([^"?]+)\?v=(\w+)">/g)];
-  assert.ok(preloaded.length > 5);
-  for (const [, f, v] of preloaded) {
-    assert.ok(modules.includes(f), f);
-    assert.equal(v, all, f);
-  }
+test("the page's modules are one file, so a first visit asks for few files", async () => {
+  const home = (await get('/')).text;
+  assert.equal([...home.matchAll(/(?:src|href)="\/[^"]+\?v=/g)].length, 9, 'styles, scripts and the logo');
+  const all = (await get('/js/main.js')).text;
+  for (const f of fs.readdirSync(path.join(PUBLIC, 'js'), { recursive: true }).filter(f => f.endsWith('.js')))
+    assert.ok(all.includes(`/* ---------- /js/${f} ---------- */`), f);
+  assert.doesNotMatch(all, /^(import|export)\b/m);
+  assert.equal((await get('/js/core.js')).status, 404, 'a part is not sent on its own');
 });
 
 test('privacy policy and terms are public, filled in, and describe only what this site uses', async t => {

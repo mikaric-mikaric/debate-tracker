@@ -1,0 +1,118 @@
+/* Icons. They are drawn with masks, so they take the colour of the text around them. Each one is a small picture in this file. */
+:root {
+  --i-plus: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M9.5 1h5v8.5H23v5h-8.5V23h-5v-8.5H1v-5h8.5z'/></svg>");
+  --i-pen: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 21l1.3-5.3L15.6 4.4l4 4L8.3 19.7zM17 3l1.4-1.4 4 4L21 7z'/></svg>");
+  --i-up: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l9 9h-6v11H9V11H3z'/></svg>");
+  --i-down: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 22l-9-9h6V2h6v11h6z'/></svg>");
+  --i-prev: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M2 12l9-9v6h11v6H11v6z'/></svg>");
+  --i-next: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M22 12l-9 9v-6H2V9h11V3z'/></svg>");
+  --i-sun: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='5'/><path d='M11 0h2v4h-2zM11 20h2v4h-2zM0 11h4v2H0zM20 11h4v2h-4zM3.5 4.9l1.4-1.4 2.8 2.8-1.4 1.4zM16.3 17.7l1.4-1.4 2.8 2.8-1.4 1.4zM3.5 19.1l2.8-2.8 1.4 1.4-2.8 2.8zM16.3 6.3l2.8-2.8 1.4 1.4-2.8 2.8z'/></svg>");
+  --i-moon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M21 14.5A9.5 9.5 0 1 1 9.5 3a7.5 7.5 0 0 0 11.5 11.5z'/></svg>");
+  --i-flag: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 1h3v22H4zM8 2h14l-4 6 4 6H8z'/></svg>");
+  --i-plan: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M4 1h3v22H4zM8 2h14l-4 6 4 6H8zM10.5 4.5v7h7l-2.4-3.5 2.4-3.5z'/></svg>");
+  --i-mic: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M9 1h6v12a3 3 0 0 1-6 0zM4 10h2.5v2a5.5 5.5 0 0 0 11 0v-2H20v2a8 8 0 0 1-6.7 7.9V23h-2.6v-3.1A8 8 0 0 1 4 12z'/></svg>");
+  --i-clock: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22zm0 3.2a7.8 7.8 0 1 0 0 15.6 7.8 7.8 0 0 0 0-15.6z'/><path d='M10.6 6h2.8v5.2H17V14h-6.4z'/></svg>");
+  --i-check: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M1 13l3.5-3.5 4.5 4.5L19.5 3.5 23 7 9 21z'/></svg>");
+  --i-rise: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l11 19H1z'/></svg>");
+  --i-reset: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 4a8 8 0 1 0 8 8h-3a5 5 0 1 1-5-5v3l5-4.5L12 1z'/></svg>");
+  --i-trash: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M8 1h8v2h6v3H2V3h6zM4 8h16l-1.5 15h-13zm5 3v9h2v-9zm4 0v9h2v-9z'/></svg>");
+  --i-note: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M3 1h13l5 5v17H3zm3 7v2h12V8zm0 4v2h12v-2zm0 4v2h8v-2z'/></svg>");
+  --i-fall: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 22L1 3h22z'/></svg>");
+}
+/* .ed is the pencil before Edit, .arrow an arrow in one of four directions, .theme the sun or moon, .ev a calendar mark */
+.ed::before,
+.arrow::before,
+.theme::before,
+.ev {
+  content: '';
+  background: currentColor;
+  mask: var(--m) center/contain no-repeat;
+}
+.ed::before {
+  --m: var(--i-pen);
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.45em;
+  vertical-align: -0.12em;
+}
+.arrow {
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+}
+.arrow::before {
+  width: 20px;
+  height: 20px;
+}
+.arrow.up {
+  --m: var(--i-up);
+}
+.arrow.down {
+  --m: var(--i-down);
+}
+.arrow.prev {
+  --m: var(--i-prev);
+}
+.arrow.next {
+  --m: var(--i-next);
+}
+td .mini.arrow {
+  width: 40px;
+  height: 44px;
+  margin-left: 6px;
+  padding: 0;
+  vertical-align: middle;
+}
+td .mini.arrow + .mini.arrow {
+  margin-left: 2px;
+}
+td .mini.arrow + .mini:not(.arrow) {
+  margin-left: 16px;
+}
+@media (hover: hover) {
+  .arrow:not(:disabled):hover::before {
+    color: var(--hot);
+  }
+}
+/* Small icon buttons: edit, delete and a speaker's note. Their names are read out and shown on hover. */
+.ic {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  vertical-align: middle;
+  color: inherit;
+}
+.ic::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: var(--m) center/contain no-repeat;
+}
+.ic-edit {
+  --m: var(--i-pen);
+}
+.ic-del {
+  --m: var(--i-trash);
+}
+.ic-note {
+  --m: var(--i-note);
+}
+.ic-note.has {
+  color: var(--hot);
+}
+@media (hover: hover) {
+  .ic:hover {
+    color: var(--hot);
+  }
+}
+.ic-acts {
+  display: inline-flex;
+  margin-left: 6px;
+  vertical-align: middle;
+}
