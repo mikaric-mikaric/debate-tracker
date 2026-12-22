@@ -60,7 +60,6 @@ export function itemRow(list, item) {
       off: tr(texts.not),
       count: (done, of) => tr`Done by ${done} of ${of}`,
       opened: view.ticks,
-      own: true, // only one's own box, or the coach's summary: one box for every speaker cluttered the list
     }),
   );
 }

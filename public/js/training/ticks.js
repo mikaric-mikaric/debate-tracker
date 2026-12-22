@@ -1,8 +1,9 @@
-// The boxes on a debate, material or motion: one for each speaker, with the day they ticked it. A speaker ticks their own;
-// a coach or an admin ticks anyone's. Unticking can be undone from the message that follows.
+// The boxes on a debate, material or motion, with the day it was ticked. A speaker sees and ticks only their own. A coach or
+// an admin sees one line, such as "Done by 1 of 2", which unfolds to a box for each speaker; they tick anyone's.
+// Unticking can be undone from the message that follows.
 import { act, el, isGroup, label, refresh, state, toast, today, tr } from '../core.js';
 
-// A group's coach sees each item's boxes folded away, because a group can have 30 students
+// A group's coach sees lists with a line for each student folded away, because a group can have 30
 export const folded = () => isGroup() && state.cur.manage;
 
 // t.id       the start of the boxes' ids
@@ -12,17 +13,14 @@ export const folded = () => isGroup() && state.cur.manage;
 // t.on       (day) the text beside a ticked box; t.off beside an empty one
 // t.count    (how many, of how many) the line over the folded boxes
 // t.opened   a Set that remembers which are unfolded
-// t.own      a speaker sees only their own box, and whoever runs the team always sees the folded ones
 export function ticks(t) {
-  const { speakers, manage } = state.cur,
-    shown = t.own && !manage ? speakers.filter(s => s.id === state.me.id) : speakers,
-    boxes = shown.map(s => box(t, s));
-  if (!folded() && !(t.own && manage)) return boxes;
+  const { speakers, manage } = state.cur;
+  if (!manage) return speakers.filter(s => s.id === state.me.id).map(s => box(t, s));
   const all = el(
     'details',
     { className: 'who-done', open: t.opened.has(t.id) },
     el('summary', { textContent: t.count(speakers.filter(s => t.done[s.id]).length, speakers.length) }),
-    el('div', {}, ...boxes),
+    el('div', {}, ...speakers.map(s => box(t, s))),
   );
   all.ontoggle = () => (all.open ? t.opened.add(t.id) : t.opened.delete(t.id));
   return [all];
@@ -30,12 +28,7 @@ export function ticks(t) {
 function box(t, s) {
   const date = t.done[s.id],
     mine = s.id === state.me.id,
-    input = el('input', {
-      type: 'checkbox',
-      id: `${t.id}-${s.id}`,
-      checked: !!date,
-      disabled: !(state.cur.manage || mine),
-    });
+    input = el('input', { type: 'checkbox', id: `${t.id}-${s.id}`, checked: !!date });
   input.onchange = async () => {
     const on = input.checked;
     try {

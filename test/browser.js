@@ -132,6 +132,22 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   await coach.locator('#cal-who-both').waitFor();
   assert.deepEqual(await texts(coach, '[id^=cal-who-]'), ['Both speakers', 'ana', 'ben']);
 
+  // Motions: a speaker sees only their own box; the coach sees how many practised, and unfolds the boxes to tick them
+  await coach.locator('#view-motions').click();
+  await coach.locator('#m-origin').selectOption('bank');
+  await coach.locator('#motions').getByRole('button', { name: 'Add motion' }).click();
+  await coach.locator('#f-text').fill('This house would test');
+  await coach.locator('#save').click();
+  await coach.locator('#m-list').getByText('Practised by 0 of 2').click();
+  assert.equal(await coach.locator('#m-list .tick').count(), 2);
+  await ana.locator('#view-motions').click();
+  await ana.locator('#m-origin').selectOption('bank');
+  await ana.locator('#m-list .tick').first().click();
+  await ana.locator('#toast').getByText('Marked as practised.').waitFor();
+  assert.match((await texts(ana, '#m-list .tick')).join(), /^YouPractised [^,]*$/);
+  await ana.locator('.m-about').getByRole('button', { name: 'Prepare' }).click();
+  await ana.locator('#m-shown').getByText('This house would test').waitFor();
+
   // The speeches are there again after the coach saves the team, also when nothing in it changed
   await coach.locator('#view-speeches').click();
   await coach.locator('#talk-note').waitFor();

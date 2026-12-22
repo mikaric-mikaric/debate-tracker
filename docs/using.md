@@ -21,7 +21,7 @@ What each tab does, and who may do what. Setting the site up is in [hosting.md](
 | Add reference files | Own files, shown at once | Own teams, with a schedule | All teams |
 | Change, edit, delete reference files | Own files | All in own teams | All |
 | Add, import, edit, delete motions in the motion bank | No | Own teams | All teams |
-| Mark motions as practised (from any origin) | Own (in a group, sees only their own marks) | Every speaker's | Anyone's |
+| Mark motions as practised (from any origin) | Own, and sees only their own | Every speaker's | Anyone's |
 | Share debates, materials and files on a page of their own | Own reference files | Own teams | All teams (on the page of whoever added it) |
 | Create teams and groups, replace speakers, delete them | No | Own teams | All teams |
 | Add planned tournaments to the calendar | Own, and optionally the partner's | Current pupils' | Everyone's |
@@ -97,7 +97,7 @@ The team's own motions, kept for that team or group. Everyone in it sees them.
 - The coach adds a motion with **Add motion**, also to several teams and groups at once, and changes or deletes it later. **Import** takes many motions at once, one per line, with the same category, level and format for all of them: up to 500 at a time. Empty lines are skipped, and so are motions the team already has, whatever their capital letters. A team or group holds at most 2000 motions.
 - The list can be filtered by category, level and format, and searched. The newest motions are at the top. Each motion's info slide is folded under it.
 - **Random motion** picks one of the motions that the filters show, never the same one twice in a row, and shows it large with its info slide. **Prepare** on a motion shows that one. Under it is a countdown of 15 or 30 minutes, with **Start**, **Pause** and **Reset**. It keeps time by the clock, so it stays right when the page is in the background.
-- Each pupil ticks the motions they practised. The coach and admins can tick them for any pupil. In a team, everyone sees everyone's ticks; in a group, each student sees only their own, and the coach sees how many have practised each motion.
+- Each pupil ticks the motions they practised, and sees only their own tick. The coach and admins see how many pupils have practised each motion. Opening that line shows who and when, and there they can tick it for any pupil.
 
 ## Timer
 

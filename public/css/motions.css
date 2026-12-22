@@ -125,6 +125,23 @@
   font-size: 16px;
   overflow-wrap: anywhere;
 }
+/* Where a motion is from, and after it its buttons */
+.m-about span:not(:empty) {
+  margin-right: 22px;
+}
+.m-about .mini {
+  color: var(--ink);
+}
+/* The buttons are taller than the text. On a phone they may stand under each other, so there they keep their whole height. */
+@media (min-width: 761px) {
+  .m-about .mini {
+    margin-block: -8px;
+  }
+}
+/* No line above "Practised by 1 of 3": here, a line starts the next motion */
+.motions .who-done {
+  border-top: 0;
+}
 .m-slide {
   margin: 6px 0;
   border-top: 0;
