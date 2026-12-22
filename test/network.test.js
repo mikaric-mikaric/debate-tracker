@@ -1,6 +1,6 @@
 'use strict';
 // Connections: what is kept and compressed, what is refused, and what happens when someone is slow, leaves or sends too much
-const { sharedSite, startSite, ok, no } = require('./helpers');
+const { sharedSite, startSite, ok, no, until } = require('./helpers');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -185,6 +185,37 @@ test('a request body that is too long, or never ends, is refused without waiting
   await no(stranger.answer, 401);
   for (const { req } of [long, slow, slowLong, stranger]) req.destroy();
   await ok(c('PUT', '/me/name', { name: 'Still here' }), 'the server goes on working');
+});
+
+test('someone who is still sending gets the answer first; the connection closes a moment later', async () => {
+  const { hostname, port } = new URL(site.root);
+  // Asks to send size bytes. Gives the connection, and what has come back on it so far.
+  const begin = async size => {
+    const c = net.connect(port, hostname),
+      seen = { text: '', error: null, closed: false };
+    c.setEncoding('utf8')
+      .on('data', d => (seen.text += d))
+      .on('error', e => (seen.error = e.code))
+      .on('close', () => (seen.closed = true));
+    c.write(`POST /api/login HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: ${size}\r\n\r\n`);
+    await until(() => seen.text.endsWith('}'), 'The answer');
+    assert.match(seen.text, /^HTTP\/1\.1 413 [^]*connection: close[^]*That is too much text\./i);
+    return { c, seen };
+  };
+  const size = 2e6,
+    whole = await begin(size);
+  await pause(100); // the answer has arrived, and the rest is still on its way
+  assert.equal(whole.seen.closed, false);
+  whole.c.write('a'.repeat(size));
+  await until(() => whole.seen.closed, 'The end of the connection');
+  assert.equal(whole.seen.error, null, 'nothing went wrong while they were sending');
+
+  const endless = await begin(1e12),
+    began = Date.now(),
+    more = setInterval(() => endless.c.writable && endless.c.write('a'.repeat(50000)), 20);
+  await until(() => endless.seen.closed, 'The end of an endless connection');
+  clearInterval(more);
+  assert.ok(Date.now() - began < 3000);
 });
 
 test('people who leave in the middle do not fill the log or stop the server', async () => {
