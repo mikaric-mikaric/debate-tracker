@@ -2,8 +2,8 @@
 *.md
 *.html
 package-lock.json
-node_modules/
-data/
-backups/
-coverage/
-venv/
+/node_modules/
+/data/
+/backups/
+/coverage/
+/venv/

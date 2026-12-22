@@ -3,6 +3,7 @@
 // core and the server's small tools stand on their own, every part that a file asks for exists, and no file grows too long.
 const { ROOT } = require('./helpers');
 const { joinModules } = require('../lib/http/join');
+const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -60,6 +61,16 @@ test('every file that is asked for exists, and none is left over', () => {
       for (const f of list) assert.ok(fs.existsSync(path.join(ROOT, f)), `${file} needs ${f}`);
   const asked = new Set(Object.values(page).flat());
   for (const f of Object.keys(page)) assert.ok(asked.has(f) || f === 'public/js/main.js', `${f} is never used`);
+});
+
+test('git leaves no part of the code out', t => {
+  const git = spawnSync('git', ['ls-files', '--others', '--ignored', '--exclude-standard', 'lib', 'public', 'test'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  if (git.status) return t.skip('this is not a git repository, such as an unzipped copy');
+  const left = git.stdout.split('\n').filter(f => f && !f.includes('.DS_Store'));
+  assert.deepEqual(left, [], '.gitignore hides these files, so they would be missing from the repository and the zip');
 });
 
 test('the modules of the page are joined into one file', () => {
