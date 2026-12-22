@@ -7,6 +7,7 @@ const links = require('./lib/accounts/links');
 const sessions = require('./lib/accounts/sessions');
 const tries = require('./lib/accounts/tries');
 const backups = require('./lib/backups/backups');
+const directory = require('./lib/directory/jobs');
 const records = require('./lib/directory/records');
 const { createServer, closeServer } = require('./lib/http/server');
 const reminders = require('./lib/mail/reminders');
@@ -45,5 +46,6 @@ setInterval(() => {
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, () => {
     queue.shutdown();
+    directory.shutdown();
     closeServer(server, () => process.exit(0));
   });

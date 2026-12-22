@@ -1,6 +1,6 @@
 'use strict';
 // Checks the Debate Directory lookup against a small made-up directory. Nothing is downloaded from the real site.
-const { ROOT, startSite } = require('./helpers');
+const { ROOT, startSite, tempDir, removeDir, until } = require('./helpers');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
@@ -272,4 +272,29 @@ test('Debate Directory records', async t => {
     { [b.id]: '2026-01-03' },
     'cleared; in a team, speakers see the marks of the others',
   );
+});
+
+test('a lookup stops together with the app, and starts again with it', async t => {
+  // A site that takes the question and never answers
+  let asked = 0;
+  const open = new Set();
+  const slow = http.createServer(() => asked++).on('connection', c => open.add(c.on('close', () => open.delete(c))));
+  await new Promise(yes => slow.listen(0, '127.0.0.1', yes));
+  t.after(() => {
+    slow.closeAllConnections();
+    slow.close();
+  });
+  const more = { DIRECTORY: 'on', DIRECTORY_URL: `http://127.0.0.1:${slow.address().port}` },
+    dir = tempDir('stop');
+  t.after(() => removeDir(dir));
+  for (const signal of ['SIGTERM', 'SIGKILL']) {
+    const site = await startSite(t, more, dir);
+    if (signal === 'SIGTERM') await site.signUp('ana', 'speaker');
+    const before = asked;
+    await until(() => asked > 0 && open.size > 0, 'The lookup');
+    await site.stop(signal);
+    await until(() => open.size === 0, `The end of the lookup after ${signal}`);
+    assert.ok(asked >= before);
+  }
+  assert.equal(asked, 2, 'once each time the app ran');
 });

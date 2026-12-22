@@ -73,9 +73,15 @@ test('the app makes the backup, and can start from one', async t => {
   let site = await startSite(t, {}, dir); // backups are off in tests
   await site.stop();
   assert.equal(fs.existsSync(DIR), false);
+  // What a stop in the middle of a copy leaves behind goes at the next start; files with other names stay
+  fs.mkdirSync(DIR);
+  for (const f of ['download-a_b-1.db', 'download-c.db.new', 'tracker-2020-01-01.db.new', 'mine.db.new'])
+    fs.writeFileSync(path.join(DIR, f), 'x');
   site = await startSite(t, { BACKUP: 'on' }, dir);
   await site.heard(/Backup saved: .*tracker-\d{4}-\d\d\.db/);
   await site.stop();
+  assert.equal(list()[0], 'mine.db.new');
+  fs.rmSync(path.join(DIR, 'mine.db.new'));
   assert.equal(list().length, 2);
   assert.match(list()[0], /^tracker-\d{4}-\d\d-\d\d\.db$/);
   assert.match(list()[1], /^tracker-\d{4}-\d\d\.db$/);
