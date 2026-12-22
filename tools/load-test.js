@@ -17,10 +17,10 @@ const PORT = 3999,
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'debate-load-'));
 const sha = t => crypto.createHash('sha256').update(t).digest('hex');
 
-// Fills the database. db.js reads DATA_DIR when it loads, so it is loaded only here.
+// Fills the database. The settings are read when a file is loaded, so that happens only here.
 function seed() {
   process.env.DATA_DIR = dir;
-  const { run, tx } = require(path.join(ROOT, 'db.js'));
+  const { run, tx } = require('../lib/db');
   const coaches = Math.max(1, Math.round(PEOPLE * 0.06)),
     speakers = PEOPLE - coaches - 1,
     teams = Math.floor(speakers / 2);
