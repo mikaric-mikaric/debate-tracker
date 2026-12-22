@@ -3,6 +3,7 @@
 import { state, $, api, dialog, el, toast, tr } from './core.js';
 import { route } from './main.js';
 import { linkBox, sharedLink } from './shared.js';
+import { login } from './auth.js';
 
 // Messages for the address Google sends the person back to after connecting
 export const googleBack = hash =>
@@ -236,6 +237,52 @@ function libraryPart() {
   ];
 }
 
+// Deleting the account: a dialog that asks for the password, and whose Delete button only works after 5 seconds
+const WAIT = 5;
+function deletePart() {
+  const coach = state.me.role !== 'speaker';
+  const open = () => {
+    const pw = state.me.hasPassword;
+    dialog(
+      tr`Delete your account?`,
+      [pw ? ['password', tr`Your password`, 'password'] : ['email', tr`Your email address`, 'email']],
+      async v => {
+        await api('DELETE', '/me', v);
+        state.me = null;
+        state.cur = null;
+        state.teams = [];
+        state.tab = 'upload';
+        history.replaceState(null, '', location.pathname);
+        login(tr`Your account was deleted.`);
+      },
+      {
+        button: tr`Delete account`,
+        text: coach
+          ? tr`This cannot be undone. Your account goes, with your speeches, notes and comments, and every team and group you coach, with its debates, materials, files and motions. Your pupils keep their own speeches and records.`
+          : tr`This cannot be undone. Your account goes, with your speeches, notes, comments, completed work, skill levels, planned tournaments and records. You leave your teams; a team with nobody left in it is deleted.`,
+      },
+    );
+    // The button counts down, so there is time to think again
+    const save = $('save');
+    let left = WAIT;
+    const step = () => {
+      if (!$('dlg').open || $('dt').textContent !== tr`Delete your account?`) return; // closed, or another dialog
+      save.disabled = left > 0;
+      save.textContent = left > 0 ? tr`Delete account (${left})` : tr`Delete account`;
+      if (left-- > 0) setTimeout(step, 1000);
+    };
+    step();
+  };
+  return [
+    note(
+      coach
+        ? tr`Deletes your account and the teams and groups you coach, for good.`
+        : tr`Deletes your account and everything in it, for good.`,
+    ),
+    el('button', { className: 'mini danger', id: 'pf-delete', textContent: tr`Delete account`, onclick: open }),
+  ];
+}
+
 export function profileView() {
   const speaker = state.me.role === 'speaker';
   $('view').replaceChildren(
@@ -251,6 +298,7 @@ export function profileView() {
         : null,
       ['speaker', 'coach'].includes(state.me.role) ? section(tr`Google Calendar`, ...calendarPart()) : null,
       state.me.role !== 'speaker' ? section(tr`Shared materials`, ...libraryPart()) : null,
+      section(tr`Delete account`, ...deletePart()),
     ),
   );
 }

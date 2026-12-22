@@ -25,7 +25,10 @@ let set = load(),
   started = null, // when the clock was last started, in seconds, or null while it is paused
   before = 0, // seconds counted before that
   prep = [], // for each side: seconds used before the last start, and when it was started
+  poi = null, // when the 15 seconds of a point of information end, or null when none is being timed
   ticker = null;
+const POI = 15,
+  FLASH = 3; // seconds the button flashes after a POI's time is over
 const now = () => performance.now() / 1000;
 const speech = () => fmt.speeches[at];
 const elapsed = () => before + (started == null ? 0 : now() - started);
@@ -35,6 +38,7 @@ const prepLeft = i => {
   return Math.max(0, fmt.prep.length - p.used - (p.since == null ? 0 : now() - p.since));
 };
 const running = () => started != null || prep.some(p => p.since != null);
+const poiOn = () => poi != null && now() < poi + FLASH;
 resetPrep();
 
 /* ---------- bells: a short tone from the Web Audio API, no sound files. Without it (or muted) there are no bells. ---------- */
@@ -104,9 +108,15 @@ function toggle() {
   }
   tick();
 }
+// The judge presses POIs allowed when a point of information starts, and again to stop timing it
+function poiToggle() {
+  poi = poiOn() ? null : now() + POI;
+  tick();
+}
 function reset() {
   started = null;
   before = 0;
+  poi = null;
   plan();
   tick();
 }
@@ -115,6 +125,7 @@ function go(i) {
   at = i;
   started = null;
   before = 0;
+  poi = null;
   plan();
   build();
 }
@@ -163,8 +174,10 @@ function tick() {
       p.since = null;
     }
   });
-  if (running() && !ticker) ticker = setInterval(tick, 200);
-  if (!running() && ticker) {
+  if (poi != null && !poiOn()) poi = null;
+  const busy = running() || poi != null;
+  if (busy && !ticker) ticker = setInterval(tick, 200);
+  if (!busy && ticker) {
     clearInterval(ticker);
     ticker = null;
   }
@@ -207,6 +220,17 @@ function show() {
     if ($(id)) $(id).ariaPressed = String(on);
   put('tm-state', says(p.phase));
   $('tm-state').dataset.p = p.phase;
+  // While POIs are allowed, or one is being timed, the state is a button that counts a POI's 15 seconds and then flashes
+  const b = $('tm-poi'),
+    asButton = !!b && (p.phase === 'open' || poi != null);
+  if (b) {
+    $('tm-state').hidden = asButton;
+    b.hidden = !asButton;
+    const left = poi == null ? null : Math.max(0, Math.ceil(poi - now()));
+    put('tm-poi', left == null ? tr`POIs allowed` : tr`POI: ${left}`);
+    b.ariaPressed = String(poi != null);
+    b.classList.toggle('flash', left === 0);
+  }
   box.classList.toggle('last', p.last);
   box.classList.toggle('grace', p.phase === 'grace');
   box.classList.toggle('over', p.phase === 'over');
@@ -238,6 +262,8 @@ function build() {
     s = speech(),
     n = fmt.speeches.length;
   const button = (id, textContent, onclick, o = {}) => el('button', { id, textContent, onclick, ...o });
+  const icon = (id, kind, label, onclick, disabled = false) =>
+    el('button', { id, className: 'ic tm-ic ' + kind, ariaLabel: label, title: label, onclick, disabled });
   const pick = el(
     'select',
     { id: 'tm-format', onchange: () => choose({ format: pick.value }) },
@@ -321,27 +347,29 @@ function build() {
       el(
         'section',
         { className: 'tm', id: 'tm-box', ariaLabel: tr`Speech timer` },
-        n > 1 ? el('p', { className: 'tm-count', textContent: tr`Speech ${at + 1} of ${n}` }) : null,
+        // Only the short name (PM); the long one is for screen readers and the tooltip
         el(
           'p',
-          { className: 'tm-role' },
-          s.role ? el('b', { textContent: s.role }) : null,
-          el('span', { textContent: tr(s.name) }),
+          { className: 'tm-role', title: s.role ? tr(s.name) : null },
+          s.role
+            ? el('b', { textContent: s.role, ariaLabel: `${s.role}, ${tr(s.name)}` })
+            : el('span', { textContent: tr(s.name) }),
         ),
         el('p', { className: 'tm-clock', id: 'tm-clock', role: 'timer' }),
         el('p', { className: 'tm-left', id: 'tm-left' }),
         el('p', { className: 'tm-state', id: 'tm-state', ariaLive: 'polite' }),
+        fmt.pois ? button('tm-poi', '', poiToggle, { className: 'tm-poi', hidden: true }) : null,
         el(
           'div',
           { className: 'tm-acts' },
-          n > 1
-            ? button('tm-prev', tr`Previous speech`, () => go(at - 1), { className: 'mini', disabled: at === 0 })
-            : null,
           button('tm-go', '', toggle, { className: 'main' }),
-          button('tm-reset', tr`Reset`, reset, { className: 'mini' }),
-          n > 1
-            ? button('tm-next', tr`Next speech`, () => go(at + 1), { className: 'mini', disabled: at === n - 1 })
-            : null,
+          el(
+            'div',
+            { className: 'tm-icons' },
+            n > 1 ? icon('tm-prev', 'ic-prev', tr`Previous speech`, () => go(at - 1), at === 0) : null,
+            icon('tm-reset', 'ic-reset', tr`Reset`, reset),
+            n > 1 ? icon('tm-next', 'ic-next', tr`Next speech`, () => go(at + 1), at === n - 1) : null,
+          ),
         ),
       ),
       fmt.prep

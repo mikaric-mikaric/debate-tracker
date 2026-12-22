@@ -60,6 +60,10 @@ Click your name at the top of the page to open your profile. There you can:
   - for a coach: their teams' due dates that not both speakers have ticked off, and both speakers' planned tournaments (a tournament both planned is shown once).
 
   Google Calendar reads the link by itself, usually every few hours, so changes show up there later. Anyone with the link can read these events. **Turn off the calendar link** stops it; connecting again makes a new link. An admin's **Reset password** turns it off too. The link is `/cal/<secret>.ics`; Google can only read it if the site is reachable on the internet.
+- delete your account. You type your password (an account with only Google types its email), and the **Delete account** button works only after 5 seconds. It cannot be undone:
+  - a speaker's speeches, notes, comments, ticks, skill levels, planned tournaments and records go. They leave their teams; a team with nobody left in it is deleted.
+  - a coach's teams and groups go, with their debates, materials, reference files and motions. Their pupils keep their accounts, speeches and records.
+  - the last admin cannot delete their account; another admin has to exist first.
 
 ## References
 
@@ -126,6 +130,8 @@ Each team and group page has a **Timer** tab for practice rounds. Choose a forma
 
 - **Count up** shows the time spoken, with the time left under it; **Count down** shows the time left (time over with a minus), with the time spoken under it. Switching keeps the time, and the choice is remembered in this browser. In formats with points of information, it shows whether they are allowed or it is protected time. The last 30 seconds are in the hot colour, and the whole box changes colour once time is up.
 - Bells: one when protected time ends and one when it starts again, two at the end of the speech, and three when the 15 seconds of grace are over. **Mute bells** turns them off in this browser. The bells are made by the browser itself, with no sound files.
+- Only the short name of the speech shows (PM); the long one is in its tooltip. **Start** sits in the middle of the box, with previous speech, reset and next speech as icons under it.
+- While POIs are allowed, **POIs allowed** is a button. Pressing it counts 15 seconds for a point of information, and the button flashes when they are over, so the judge sees it is time to cut it off. Pressing it again stops the count. There is no bell for it.
 - Prep time counts down for each side, with its own **Start**. Only one side prepares at a time. Two bells ring when a side has used it all.
 - Keys: Space starts and pauses, N goes to the next speech and P to the previous one. They do nothing while you type in a box.
 - The time is taken from the computer's clock, so it stays right when the tab is in the background. The timer keeps running while you look at other tabs of the same team, and stops when the page is closed or reloaded. Nothing is saved on the server.
@@ -133,6 +139,8 @@ Each team and group page has a **Timer** tab for practice rounds. Choose a forma
 ## Accounts
 
 Anyone who can open the site can sign up with a name, email and password, as a speaker or a coach. Nobody can sign up as an admin. A coach then creates a team or a group by entering the email addresses of its speakers, one per line. They need accounts first. Speakers do not have to accept.
+
+An admin can give a team to another coach, or change its pupils, with **Edit** in the control panel. Its debates, materials, files and motions stay with the team, whoever added them; what was shared outside the team moves to the new coach's page of shared materials. The control panel's **Tab order** sets the order of the tabs on every team page, for everyone; Upload speech always stays first. People see a new order the next time they open the site.
 
 Without email (see below), the app cannot check that an address belongs to the person who signs up, so coaches should confirm addresses with their pupils. An admin then resets forgotten passwords in the control panel.
 
@@ -334,7 +342,7 @@ Recordings can be up to 200 MB and 30 minutes (`TRANSCRIBE_MAX_MINUTES`). They a
 
 ## Update from an older version
 
-Stop the app, make a backup, replace all files except the `data`, `backups` and `venv` folders and `.env`, and start it again. Version 1.28 also upgrades the database by itself, so that a learning material can be a reference file. Versions 1.23 and 1.24 upgrade the database by themselves the first time they start: existing teams keep their two speakers and everything else, and can then grow to five, and nothing is shared until someone shares it. They need no new folders or settings. Version 1.14 adds a `lib` folder and a `public/js` folder; `public/app.js` is no longer used and can be deleted. Version 1.16 doubles existing skill levels once, for the new scale from 1 to 10. With the Linux service, versions before 1.10 have no `backups` folder: create it as shown in Run it with Node, copy the service file again, and run `sudo systemctl daemon-reload`. With Docker, run `docker compose up -d --build`. Accounts with a username from version 1.0 keep working: type the username in the Email box. An admin can change it to an email in the control panel.
+Stop the app, make a backup, replace all files except the `data`, `backups` and `venv` folders and `.env`, and start it again. Versions 1.28 and 1.30 also upgrade the database by themselves (1.30 adds a table for the tab order), so that a learning material can be a reference file. Versions 1.23 and 1.24 upgrade the database by themselves the first time they start: existing teams keep their two speakers and everything else, and can then grow to five, and nothing is shared until someone shares it. They need no new folders or settings. Version 1.14 adds a `lib` folder and a `public/js` folder; `public/app.js` is no longer used and can be deleted. Version 1.16 doubles existing skill levels once, for the new scale from 1 to 10. With the Linux service, versions before 1.10 have no `backups` folder: create it as shown in Run it with Node, copy the service file again, and run `sudo systemctl daemon-reload`. With Docker, run `docker compose up -d --build`. Accounts with a username from version 1.0 keep working: type the username in the Email box. An admin can change it to an email in the control panel.
 
 ## Backup
 
@@ -371,7 +379,7 @@ Run `create-admin.js` again with the same email. It prints a new temporary passw
 
 ## Tests
 
-`npm test` checks the permissions, sign-in, email, speeches, the calendar, backups, database upgrades, team and group sizes and reference files (`test-groups.js`), sharing and visitors' comments (`test-share.js`), the motion bank (`test-motions.js`), answers the browser may keep and the limits on uploads and request sizes (`test-security.js`), email and reminders through a stand-in mail server (`test-smtp.js`), the control panel, `create-admin.js` and how the server answers bad requests (`test-admin.js`) against a temporary database, and some small functions on their own, such as the speech timer's formats and bells (`test-units.js`). It needs no packages.
+`npm test` checks the permissions, sign-in, email, speeches, the calendar, backups, database upgrades, team and group sizes and reference files (`test-groups.js`), sharing and visitors' comments (`test-share.js`), the motion bank (`test-motions.js`), answers the browser may keep and the limits on uploads and request sizes (`test-security.js`), email and reminders through a stand-in mail server (`test-smtp.js`), the control panel, `create-admin.js` and how the server answers bad requests (`test-admin.js`), deleting an account, giving a team to another coach and the tab order (`test-goodbye.js`) against a temporary database, and some small functions on their own, such as the speech timer's formats and bells (`test-units.js`). It needs no packages.
 
 The other checks use tools that `npm install` puts in `node_modules`. The app itself does not need them.
 
@@ -402,6 +410,8 @@ The app needs no packages and has no build step. The browser loads the files in 
 | `lib/refs.js` | Reference files, and when pupils see them |
 | `lib/motions.js` | The motion bank, and the motions each pupil practised |
 | `lib/share.js` | Sharing speeches and materials outside the team, and visitors' comments |
+| `lib/goodbye.js` | Deleting your own account, with everything that is yours |
+| `lib/settings.js` | Settings for the whole site, such as the order of the tabs |
 | `lib/feed.js` | The calendar link for Google Calendar and other calendar apps (`/cal/<secret>.ics`) |
 | `lib/access.js` | Who may see and change what |
 | `lib/sessions.js` | Sessions, limits on wrong passwords, links sent by email |

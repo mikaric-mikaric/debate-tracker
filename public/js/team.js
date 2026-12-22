@@ -12,15 +12,23 @@ import { drawMotions } from './motions.js';
 import { bench, drawTraining, lists, resetTraining } from './training.js';
 
 // The tabs: [name, the part of the page it shows, how it is drawn, whether it loads a list from the server when opened]
+// The tabs after Upload speech come in the order the admin set for the whole site
+const ordered = list => {
+  const order = state.config?.tabs || [],
+    at = t => (order.includes(t[0]) ? order.indexOf(t[0]) : order.length);
+  return [...list].sort((a, b) => at(a) - at(b));
+};
 const TABS = () => [
   ['upload', tr`Upload speech`, 'upload', drawUpload, true],
-  ['training', tr`Training`, 'lists', drawTraining],
-  ['speeches', tr`Speeches`, 'speeches', drawTalks, true],
-  ...(state.cur.records ? [['record', tr`Competition record`, 'record', drawRecords]] : []),
-  ['calendar', tr`Calendar`, 'calendar', drawCalendar],
-  ['motions', tr`Motions`, 'motions', drawMotions, true],
-  ['timer', tr`Timer`, 'timer', drawTimer],
-  ['references', tr`References`, 'refs', drawRefs, true],
+  ...ordered([
+    ['training', tr`Training`, 'lists', drawTraining],
+    ['speeches', tr`Speeches`, 'speeches', drawTalks, true],
+    ...(state.cur.records ? [['record', tr`Competition record`, 'record', drawRecords]] : []),
+    ['calendar', tr`Calendar`, 'calendar', drawCalendar],
+    ['motions', tr`Motions`, 'motions', drawMotions, true],
+    ['timer', tr`Timer`, 'timer', drawTimer],
+    ['references', tr`References`, 'refs', drawRefs, true],
+  ]),
 ];
 const PARTS = ['lists', 'record', 'speeches', 'upload', 'calendar', 'motions', 'timer', 'refs'];
 let shown = null; // the tab last brought into view
@@ -178,10 +186,11 @@ export function shell() {
         ),
         who(),
         tabs,
-        bench(),
       ),
     ),
     lists(),
+    // Skills come after the debates and materials, on a black panel of their own
+    el('div', { className: 'in bench-in' }, bench()),
     ...PARTS.slice(1).map(id => el('main', { className: 'in', id })),
   );
   talkOpen.clear();

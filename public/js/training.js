@@ -260,7 +260,9 @@ export function drawTraining() {
     for (const b of $('tabs-' + k).children) b.setAttribute('aria-pressed', b.dataset.f === String(f));
     fill(
       $('list-' + k),
-      all.filter(d => f === 'all' || (f === 'done' ? allDone(d) : f === 'open' ? !allDone(d) : !d.done[f])),
+      all
+        .filter(d => f === 'all' || (f === 'done' ? allDone(d) : f === 'open' ? !allDone(d) : !d.done[f]))
+        .map(d => ({ ...d, f })), // a row looks different in each filter, so the filter is part of its signature
       d => itemRow(k, d),
       !all.length
         ? tr(state.cur.manage ? K[k].first : K[k].none)
@@ -382,6 +384,10 @@ function skillRow(d) {
 function itemRow(k, d) {
   const title = titleOf(k, d),
     note = k === 'debates' ? d.comment : '';
+  // A speaker looking at what someone else has left, or at what everyone has done, needs only the names
+  const f = state.filt[k];
+  if (!state.cur.manage && (f === 'done' || (f !== 'all' && String(f) !== String(state.me.id))))
+    return el('li', { className: 'brief' + (allDone(d) ? ' done' : '') }, el('b', { textContent: title }));
   return el(
     'li',
     { className: allDone(d) ? 'done' : '' },
