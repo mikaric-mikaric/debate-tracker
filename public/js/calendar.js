@@ -19,7 +19,7 @@ import {
   tr,
   word,
 } from './core.js';
-import { KINDS, lastDay, marks, monthCells, monthOf, shift } from './calgrid.js';
+import { KINDS, firstKind, lastDay, marks, monthCells, monthOf, shift } from './calgrid.js';
 
 let first = null,
   picked = null,
@@ -44,7 +44,6 @@ const NAMES = {
   up: 'Skill level went up',
   down: 'Skill level went down',
 };
-const MAX_MARKS = 3;
 const mark = kind => el('i', { className: 'ev ' + kind, ariaHidden: 'true' });
 const monthName = ym =>
   new Date(ym + '-15T12:00:00Z').toLocaleDateString(Lang.locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -141,7 +140,8 @@ function month(ym, days) {
         if (!d) return el('span', { className: 'blank' });
         const list = days.get(d) || [],
           kinds = [...new Set(list.map(x => x.kind))],
-          more = kinds.length - MAX_MARKS; // the day's list shows every event
+          top = firstKind(list),
+          more = kinds.length - 1; // one icon fits in the box; the day's list shows every event
         const b = el(
           'button',
           {
@@ -160,7 +160,7 @@ function month(ym, days) {
           el(
             'span',
             { className: 'marks' },
-            ...kinds.slice(0, MAX_MARKS).map(mark),
+            top ? mark(top) : null,
             more > 0 ? el('small', { textContent: '+' + more }) : null,
           ),
         );

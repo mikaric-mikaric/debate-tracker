@@ -70,6 +70,10 @@ Each team and group page has a **References** tab, where the coach adds PDF, Mar
 
 The coach sees every file, when it appears and how many pupils see it now; pupils see only the files released to them, never the plan. A file can go to several teams and groups at once, unless it waits for a debate or material. PDFs open in the browser; Markdown and text files are shown on the page, and every file can be downloaded. Files are kept in the database, so the backups hold them too.
 
+### A reference file as a learning material
+
+When a coach adds or edits a learning material, the box **Link or local material name** takes a web link or the name of a reference file. Typing suggests the files of this team's References tab and the files the coach shares on their page. Pupils open a file through the material at once, even if References would show it to them later. Shared on the coach's page, the material's file opens there too. If the file is deleted from References, the material keeps its name but no longer opens it.
+
 ## Motion bank
 
 Each team and group page has a **Motions** tab: motions to practise with, kept for that team or group. Everyone in it sees them.
@@ -100,6 +104,7 @@ Each team page has a **Calendar** tab. Everyone in the team sees the same calend
 - **Tournaments**, by colour: recorded speeches and a Debate Directory entry (green), recorded speeches only (orange), Debate Directory only (blue), or planned (outline). A tournament from recorded speeches and one from Debate Directory are counted as the same when the speeches are dated on its first day or up to 3 days later. A tournament is shown on its first day.
 - **Planned tournaments** are added with **Add planned tournament**: a name, a first day and an optional last day (31 days at most). A speaker adds them for themselves; the box **Also add it to my partner's calendar** is ticked at first and adds the same tournament for the other speaker. Coaches and admins choose the speaker. Once a recorded or Debate Directory tournament falls within a plan's days (or within 3 days of its first day), the plan is no longer shown.
 - **Practice speeches** (no tournament) on the day they were uploaded, **due dates** of debates and materials, the days they were **completed**, and **skill level changes**. Level changes are saved from version 1.16 on; earlier ones are not known.
+- A day's box shows one icon, with a small count of the other kinds that day, such as +2. The icon is the first of: planned tournament, tournament with recorded speeches and a Debate Directory entry, recorded speeches only, Debate Directory only, practice speech, due date, completed, level up, level down. Clicking the day lists everything.
 - The legend's boxes hide or show each kind, and the tabs above it show everyone or only one speaker. A group's coach chooses a student from a list.
 
 Speeches belong to the speaker, not to a team. When a speaker moves to another team, their new partner and new coach see all their earlier speeches, and the old ones no longer do. Deleting a team keeps its speakers' speeches.
@@ -117,7 +122,7 @@ Each team and group page has a **Timer** tab for practice rounds. Choose a forma
 | Public Forum | Constructives 4, crossfire 3, rebuttals 4, crossfire 3, summaries 3, grand crossfire 3, final focus 2 minutes, Pro first; 3 minutes of prep time for each team | None |
 | Custom | One speech of 1 to 60 minutes, with or without a protected first and last minute | Between the protected minutes |
 
-- The clock counts up, and shows the time left under it. In formats with points of information, it shows whether they are allowed or it is protected time. The last 30 seconds are in the hot colour, and the whole box changes colour once time is up.
+- **Count up** shows the time spoken, with the time left under it; **Count down** shows the time left (time over with a minus), with the time spoken under it. Switching keeps the time, and the choice is remembered in this browser. In formats with points of information, it shows whether they are allowed or it is protected time. The last 30 seconds are in the hot colour, and the whole box changes colour once time is up.
 - Bells: one when protected time ends and one when it starts again, two at the end of the speech, and three when the 15 seconds of grace are over. **Mute bells** turns them off in this browser. The bells are made by the browser itself, with no sound files.
 - Prep time counts down for each side, with its own **Start**. Only one side prepares at a time. Two bells ring when a side has used it all.
 - Keys: Space starts and pauses, N goes to the next speech and P to the previous one. They do nothing while you type in a box.
@@ -327,7 +332,7 @@ Recordings can be up to 200 MB and 30 minutes (`TRANSCRIBE_MAX_MINUTES`). They a
 
 ## Update from an older version
 
-Stop the app, make a backup, replace all files except the `data`, `backups` and `venv` folders and `.env`, and start it again. Versions 1.23 and 1.24 upgrade the database by themselves the first time they start: existing teams keep their two speakers and everything else, and can then grow to five, and nothing is shared until someone shares it. They need no new folders or settings. Version 1.14 adds a `lib` folder and a `public/js` folder; `public/app.js` is no longer used and can be deleted. Version 1.16 doubles existing skill levels once, for the new scale from 1 to 10. With the Linux service, versions before 1.10 have no `backups` folder: create it as shown in Run it with Node, copy the service file again, and run `sudo systemctl daemon-reload`. With Docker, run `docker compose up -d --build`. Accounts with a username from version 1.0 keep working: type the username in the Email box. An admin can change it to an email in the control panel.
+Stop the app, make a backup, replace all files except the `data`, `backups` and `venv` folders and `.env`, and start it again. Version 1.28 also upgrades the database by itself, so that a learning material can be a reference file. Versions 1.23 and 1.24 upgrade the database by themselves the first time they start: existing teams keep their two speakers and everything else, and can then grow to five, and nothing is shared until someone shares it. They need no new folders or settings. Version 1.14 adds a `lib` folder and a `public/js` folder; `public/app.js` is no longer used and can be deleted. Version 1.16 doubles existing skill levels once, for the new scale from 1 to 10. With the Linux service, versions before 1.10 have no `backups` folder: create it as shown in Run it with Node, copy the service file again, and run `sudo systemctl daemon-reload`. With Docker, run `docker compose up -d --build`. Accounts with a username from version 1.0 keep working: type the username in the Email box. An admin can change it to an email in the control panel.
 
 ## Backup
 

@@ -377,3 +377,78 @@ test('teams of 1 to 5, groups of 5 to 30, and reference files', async () => {
   assert.equal(refused.error, 'This team has too many reference files. Delete some first.');
   db.close();
 });
+
+test('learning materials that are reference files', async () => {
+  const up = async (name, role) => {
+    const c = client();
+    await ok(c('POST', '/signup', { name, email: name + '@m.org', role, password: 'long-password-1', lang: 'en' }));
+    c.me = (await c('GET', '/me')).user;
+    return c;
+  };
+  const coach = await up('mcoach', 'coach'),
+    rival = await up('mrival', 'coach'),
+    [p1, p2, p3] = await Promise.all(['mp1', 'mp2', 'mp3'].map(n => up(n, 'speaker')));
+  const t1 = (await ok(coach('POST', '/teams', { name: 'M1', emails: [p1.me.email, p2.me.email] }))).id,
+    t2 = (await ok(coach('POST', '/teams', { name: 'M2', emails: [p3.me.email] }))).id,
+    t3 = (await ok(rival('POST', '/teams', { name: 'M3', emails: [p1.me.email] }))).id;
+  const upload = (name, data) =>
+    ok(coach('POST', '/ref-files?name=' + name, Buffer.from(data), { 'Content-Type': 'application/octet-stream' }));
+  const pdf = await upload('case.pdf', '%PDF-1.4\n%%EOF\n'),
+    md = await upload('guide.md', '# Guide\n'),
+    txt = await upload('private.txt', 'only for M2\n');
+  // The PDF in M1 from tomorrow; the guide shared on the coach's page; the text file only in M2
+  await ok(coach('POST', '/references', { file: pdf.id, teams: [t1], title: 'Case', at: Date.now() + 864e5 }));
+  await ok(coach('POST', '/references', { file: md.id, teams: [t2], title: 'Guide', share: 'public' }));
+  await ok(coach('POST', '/references', { file: txt.id, teams: [t2], title: 'Private' }));
+  const refOf = async (t, title) =>
+    (await ok(coach('GET', `/teams/${t}/references`))).refs.find(r => r.title === title);
+  const caseRef = await refOf(t1, 'Case'),
+    guide = await refOf(t2, 'Guide'),
+    secret = await refOf(t2, 'Private');
+
+  // The suggestions: this team's files and the coach's shared ones, only for the coach and admins
+  const offered = (await ok(coach('GET', `/teams/${t1}/material-files`))).files;
+  assert.deepEqual(offered.map(f => f.title).sort(), ['Case', 'Guide']);
+  await no(p1('GET', `/teams/${t1}/material-files`));
+  await no(rival('GET', `/teams/${t1}/material-files`), 404);
+
+  const material = body => coach('POST', '/items', { teams: [t1], kind: 'material', share: '', ...body });
+  await ok(material({ file: caseRef.id }));
+  await ok(material({ file: guide.id, share: 'public' }));
+  const refused = await no(material({ file: secret.id }), 400, 'a file of another team that is not shared');
+  assert.equal(refused.error, 'Choose one of the files from the list.');
+  await no(material({ file: 999999 }), 400);
+  await no(
+    rival('POST', '/items', { teams: [t3], kind: 'material', file: caseRef.id }),
+    400,
+    "another coach cannot use this coach's file",
+  );
+
+  // Pupils open it through the material, even before the file shows in References
+  const [g, c] = (await ok(p1('GET', '/teams/' + t1))).materials;
+  assert.equal(c.link, 'Case');
+  assert.equal(c.file, 'pdf');
+  assert.equal(g.file, 'md');
+  assert.equal((await ok(p1('GET', `/teams/${t1}/references`))).refs.length, 0, 'not in References yet');
+  const got = await p1('GET', `/items/${c.id}/file`);
+  assert.equal(got.status, 200);
+  assert.match(got.file.toString(), /^%PDF/);
+  await no(p3('GET', `/items/${c.id}/file`), 404, 'not in the team');
+
+  // Shared on the coach's page, the file opens there too; a material that is not shared does not
+  const key = (await ok(coach('GET', '/me'))).user.library,
+    guest = client();
+  const lib = await ok(guest('GET', '/public/library/' + key));
+  assert.equal(lib.materials.find(m => m.id === g.id).file, 'md');
+  assert.equal((await guest('GET', `/public/library/${key}/items/${g.id}/file`)).status, 200);
+  await no(guest('GET', `/public/library/${key}/items/${c.id}/file`), 404);
+
+  // Back to a web link; and a material whose file is deleted keeps its name without the file
+  await ok(coach('PATCH', '/items/' + c.id, { link: 'example.org/case', comment: '', share: '' }));
+  assert.equal((await ok(p1('GET', '/teams/' + t1))).materials.find(m => m.id === c.id).file, null);
+  await no(p1('GET', `/items/${c.id}/file`), 404);
+  await ok(coach('DELETE', '/references/' + guide.id));
+  const left = (await ok(p1('GET', '/teams/' + t1))).materials.find(m => m.id === g.id);
+  assert.equal(left.link, 'Guide');
+  assert.equal(left.file, null);
+});

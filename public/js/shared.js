@@ -223,14 +223,20 @@ function libraryPage(key, d) {
     el(
       'li',
       {},
-      el('b', { textContent: title }),
-      el('a', { href: link, target: '_blank', rel: 'noopener', textContent: linkText }),
+      // The name and its link side by side with a gap, or on two lines when they do not fit
+      el(
+        'div',
+        { className: 'lib-head' },
+        el('b', { textContent: title }),
+        el('a', { href: link, target: '_blank', rel: 'noopener', textContent: linkText }),
+      ),
       note ? el('p', { className: 'note', textContent: note }) : null,
     );
-  const block = (title, list, empty) =>
+  // Each kind has its own panel, so the three are told apart at a glance
+  const block = (kind, title, list, empty) =>
     el(
       'section',
-      {},
+      { className: 'lib ' + kind },
       el('h2', { textContent: title }),
       list.length ? el('ul', { className: 'refs' }, ...list) : el('p', { className: 'soft', textContent: empty }),
     );
@@ -246,22 +252,31 @@ function libraryPage(key, d) {
         )
       : null,
     block(
+      'lib-debates',
       tr`Debates to watch`,
       d.debates.map(x => item(x.motion, x.link, tr`Watch on YouTube`, x.comment)),
       tr`No debates shared.`,
     ),
     block(
+      'lib-materials',
       tr`Learning materials`,
       d.materials.map(x =>
-        item(
-          x.comment || x.link,
-          x.link,
-          x.comment ? x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70) : tr`Open link`,
-        ),
+        x.file
+          ? item(
+              x.comment || x.link,
+              `/api/public/library/${key}/items/${x.id}/file`,
+              x.file === 'pdf' ? tr`Open file` : tr`Download`,
+            )
+          : item(
+              x.comment || x.link,
+              x.link,
+              x.comment ? x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70) : tr`Open link`,
+            ),
       ),
       tr`No materials shared.`,
     ),
     block(
+      'lib-files',
       tr`Files`,
       d.refs.map(r =>
         el(
