@@ -288,13 +288,12 @@ test('a lookup stops together with the app, and starts again with it', async t =
     dir = tempDir('stop');
   t.after(() => removeDir(dir));
   for (const signal of ['SIGTERM', 'SIGKILL']) {
-    const site = await startSite(t, more, dir);
+    const before = asked,
+      site = await startSite(t, more, dir);
     if (signal === 'SIGTERM') await site.signUp('ana', 'speaker');
-    const before = asked;
-    await until(() => asked > 0 && open.size > 0, 'The lookup');
+    await until(() => asked > before, 'The lookup');
     await site.stop(signal);
     await until(() => open.size === 0, `The end of the lookup after ${signal}`);
-    assert.ok(asked >= before);
   }
   assert.equal(asked, 2, 'once each time the app ran');
 });
