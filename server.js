@@ -17,7 +17,7 @@ const queue = require('./lib/speeches/queue');
 const log = require('./lib/util/log');
 
 problems.forEach(p => console.error(p));
-files.start(); // before the first request, because it removes what an earlier run left behind
+files.cleanup(); // also now, because some hosts stop the app when nobody uses it, long before the 15 minutes below
 
 const server = createServer(routes);
 server.on('error', e => {

@@ -37,7 +37,7 @@ export const speeches = {
 function draw() {
   const { talks, speakers } = state.cur,
     box = $('speeches');
-  if (!talks) return box.replaceChildren(el('p', { className: 'soft', textContent: tr`Loading…` }));
+  if (!talks) return update(box, 'loading', () => [el('p', { className: 'soft', textContent: tr`Loading…` })]);
   checkPlace(talks.speeches, inGroup);
   const { speech, tournament } = place,
     full = speech && fullSpeech(speech);

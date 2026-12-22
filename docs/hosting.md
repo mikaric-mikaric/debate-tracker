@@ -260,7 +260,7 @@ The app is made for about 100 people at once on a small server, and for phones o
 |---|---|
 | Connections at the same time | 1000; more are refused until some close |
 | A connection on which nothing moves | closed after 2 minutes |
-| Text that is sent, such as a form | 300 KB (transcripts and other long texts 1.5 MB), and 1 minute to arrive |
+| Text that is sent, such as a form | 300 KB, and 1 minute to arrive (transcripts and other long texts: 1.5 MB, and 5 minutes) |
 | A recording | 200 MB, and an hour to arrive |
 | A reference file | 20 MB |
 | Transcriptions at the same time | 1; the others wait in line |

@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const net = require('node:net');
 const zlib = require('node:zlib');
+const { setTimeout: pause } = require('node:timers/promises');
 
 const site = sharedSite({ BODY_TIME_MS: '700' });
 
@@ -174,12 +175,15 @@ test('a request body that is too long, or never ends, is refused without waiting
   assert.equal((await long.answer).status, 413); // comes while the request is still open
   const slow = c.open('PUT', '/me/name', json);
   slow.req.write('{"name":');
+  const slowLong = c.open('PUT', '/references/1/text', json); // a long text gets more time
+  slowLong.req.write('{"text":');
   await no(slow.answer, 408);
+  assert.equal(await Promise.race([slowLong.answer, pause(300).then(() => 'waiting')]), 'waiting');
   // Someone who is not signed in is refused before they send anything
   const stranger = site.client().open('PUT', '/me/name', json);
   stranger.req.flushHeaders();
   await no(stranger.answer, 401);
-  for (const { req } of [long, slow, stranger]) req.destroy();
+  for (const { req } of [long, slow, slowLong, stranger]) req.destroy();
   await ok(c('PUT', '/me/name', { name: 'Still here' }), 'the server goes on working');
 });
 

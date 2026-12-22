@@ -132,6 +132,31 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   await coach.locator('#cal-who-both').waitFor();
   assert.deepEqual(await texts(coach, '[id^=cal-who-]'), ['Both speakers', 'ana', 'ben']);
 
+  // The speeches are there again after the coach saves the team, also when nothing in it changed
+  await coach.locator('#view-speeches').click();
+  await coach.locator('#talk-note').waitFor();
+  await coach.locator('#view-training').click();
+  await coach.locator('#edit-team').click();
+  await coach.locator('#dlg').getByRole('button', { name: 'Save' }).click();
+  await coach.locator('#dlg').waitFor({ state: 'hidden' });
+  await coach.locator('#view-speeches').click();
+  await coach.locator('#talk-note').waitFor();
+
+  // Coming back to the page looks at the server once, though the browser reports it in two ways
+  await coach.waitForLoadState('networkidle');
+  let looks = 0;
+  coach.on('request', r => (looks += r.url().endsWith('/api/me')));
+  await coach.evaluate(() => {
+    const real = Date.now;
+    Date.now = () => real() + 6000; // as if the last look was a while ago
+    globalThis.document.dispatchEvent(new Event('visibilitychange'));
+    globalThis.dispatchEvent(new Event('focus'));
+    Date.now = real;
+  });
+  await coach.waitForLoadState('networkidle');
+  await coach.waitForTimeout(300);
+  assert.equal(looks, 1);
+
   // The profile page opens from the name in the header
   await ana.locator('#me').click();
   await ana.getByRole('heading', { name: 'Your profile' }).waitFor();

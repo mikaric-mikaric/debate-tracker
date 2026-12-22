@@ -10,7 +10,7 @@ const USUAL = 20, // seconds between two looks
   STILL_WAITING = 10,
   LONGEST = 300; // each time the server does not answer, the next look is twice as late, up to this
 let timer = null,
-  loadedAt = 0, // when the page was last loaded from the server
+  loadedAt = 0, // when the page was last loaded from the server, or began to look
   soonLooks = 0,
   failures = 0;
 
@@ -42,6 +42,7 @@ const mayLook = () =>
 
 async function look() {
   if (!mayLook()) return plan();
+  loadedAt = Date.now(); // coming back to the page can call this twice at the same moment
   const page = state.seq;
   try {
     const { user, teams } = await api('GET', '/me');

@@ -103,6 +103,12 @@ at('copies of reference files stay on the disk for 15 minutes after the last use
   await new Promise(r => setTimeout(r, 50));
   assert.deepEqual([fs.existsSync(c.path), fs.existsSync(d.path)], [false, true]);
 
+  // A copy that something else deleted, such as a second app during a restart, is made again
+  fs.rmSync(d.path);
+  const [e, f] = await Promise.all([copies.copyOf(two), copies.copyOf(two)]);
+  assert.equal(fs.readFileSync(e.path, 'utf8'), 'changed');
+  assert.equal(e.path, f.path);
+
   await assert.rejects(copies.copyOf(987654), { status: 404 });
   // Files that nobody added to a team go after a day
   files.cleanup();
@@ -110,4 +116,19 @@ at('copies of reference files stay on the disk for 15 minutes after the last use
   later(2 * DAY);
   files.cleanup();
   assert.equal(all('SELECT id FROM ref_files').length, 0);
+});
+
+at('what an earlier run left behind goes, but not what is still being written', async () => {
+  const put = (name, age) => {
+    const file = path.join(dir, name),
+      time = new Date(now - age);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'x');
+    fs.utimesSync(file, time, time);
+    return file;
+  };
+  const before = ['incoming/a', 'copies/9-a'].map(name => put(name, 16 * MINUTE)),
+    recent = ['incoming/b', 'copies/9-b'].map(name => put(name, MINUTE));
+  files.cleanup();
+  assert.deepEqual([...before, ...recent].map(fs.existsSync), [false, false, true, true]);
 });

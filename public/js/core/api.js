@@ -4,6 +4,7 @@ import { state } from './state.js';
 import { tr } from './text.js';
 
 const PATIENCE = 30; // seconds to wait for data
+const SLOWEST = 5000; // letters a second: a long text that is sent gets this much extra time, also on a slow connection
 const FILE_PATIENCE = 300; // and for a file of up to 20 MB on a slow connection
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -46,7 +47,8 @@ const failure = async answer => {
 
 // data is an object, or a file (a recording, a reference file), which goes as it is and may take as long as it needs
 export async function api(method, url, data) {
-  const file = data instanceof Blob;
+  const file = data instanceof Blob,
+    body = file ? data : JSON.stringify(data || {});
   const answer =
     method === 'GET'
       ? await read('/api' + url, PATIENCE)
@@ -55,9 +57,9 @@ export async function api(method, url, data) {
           {
             method,
             headers: { 'Content-Type': file ? 'application/octet-stream' : 'application/json' },
-            body: file ? data : JSON.stringify(data || {}),
+            body,
           },
-          file ? 0 : PATIENCE,
+          file ? 0 : PATIENCE + body.length / SLOWEST,
         );
   if (answer.ok)
     try {
