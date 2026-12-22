@@ -229,6 +229,7 @@ test('Google sign-in is off unless it is set up completely, and only with https 
   }
   assert.deepEqual(google({ BASE_URL: 'http://localhost:3000/' }), [true, []]);
   assert.deepEqual(google({ BASE_URL: 'https://debate.example.com' }), [true, []]);
+  assert.match(google({ BASE_URL: 'debate.example.com' })[1][0], /BASE_URL is ignored. It must be a whole address/);
   assert.deepEqual(
     google({ GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' }),
     [false, []],
