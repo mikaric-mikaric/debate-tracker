@@ -145,8 +145,8 @@ const Lang = (() => {
       'Nijedan tvoj govor još nema tezu. Dodaj je u detaljima govora.',
     '{0} motions': n => '{0} ' + plural(n, 'teza', 'teze', 'teza'),
     'Added by {0}': 'Dodao/la: {0}',
-    'Files from your coach, and your own. Files you add are seen by you and your coach.':
-      'Fajlovi od trenera i tvoji. Fajlove koje dodaš vidite ti i trener.',
+    'Files from your coach and your group. Files you add are seen at once, with your name, by everyone in the group and your coach.':
+      'Fajlovi od trenera i grupe. Fajlove koje dodaš odmah vide svi u grupi i trener, sa tvojim imenom.',
     'Files from your coach and your team. Files you add are seen at once by your team and your coach.':
       'Fajlovi od trenera i tima. Fajlove koje dodaš odmah vide tvoj tim i trener.',
     'Discard changes': 'Odbaci izmene',

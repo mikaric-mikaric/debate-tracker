@@ -1,6 +1,6 @@
 // The References tab: PDF, Markdown and text files from the coach. The coach chooses when pupils see each file: at once,
 // from a date and time, once each pupil ticks off a chosen debate or material, or both. Pupils see only what has appeared for them.
-// Speakers add their own files too, which their team and coach see at once (in a group, only the coach).
+// Speakers add their own files too, which everyone in the team or group and the coach see at once, with the speaker's name.
 // Markdown files can be edited on the page by whoever may change them.
 import {
   state,
@@ -163,7 +163,7 @@ export function drawRefs() {
         textContent: manage
           ? tr`PDF, Markdown and text files for your pupils. You choose when each one appears: at once, from a date and time, once each pupil finishes a debate or material, or both.`
           : isGroup()
-            ? tr`Files from your coach, and your own. Files you add are seen by you and your coach.`
+            ? tr`Files from your coach and your group. Files you add are seen at once, with your name, by everyone in the group and your coach.`
             : tr`Files from your coach and your team. Files you add are seen at once by your team and your coach.`,
       }),
       list.length

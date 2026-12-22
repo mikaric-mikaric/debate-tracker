@@ -17,7 +17,7 @@ A website for debate teams. It needs Node.js 22.13 or newer. Speech transcriptio
 | Delete visitors' comments on a speech | Own speeches' | Current pupils' speeches' | All |
 | Comment on paragraphs of a speech | Speeches they can read | Speeches they can read | All |
 | Add, edit, delete skills, debates, materials | No | Own teams | All teams |
-| See reference files | Those released to them, and teammates' own files (not in a group) | All in own teams | All |
+| See reference files | Those released to them, and files that others in their team or group added | All in own teams | All |
 | Add reference files | Own files, shown at once | Own teams, with a schedule | All teams |
 | Change, edit, delete reference files | Own files | All in own teams | All |
 | Add, import, edit, delete motions in the motion bank | No | Own teams | All teams |
@@ -41,7 +41,7 @@ A group is like a team for a class: one coach and from 5 to 30 students. Whether
 
 - A group has no skills. Everything else works as in a team: debates to watch, learning materials, due dates, reference files, speeches and the calendar.
 - The coach adds a debate or material once, and every student in the group gets it. In the add dialog, **Add to these teams and groups** adds the same thing to several teams and groups at once.
-- Each student sees only themselves: their own ticks, progress, speeches and planned tournaments. They see how many students the group has, but not their names. Students in a group do not read each other's speeches.
+- Each student sees only themselves: their own ticks, progress, speeches and planned tournaments. They see how many students the group has, but not their names, except on reference files that students add. Students in a group do not read each other's speeches.
 - The coach sees one progress bar for the whole group, and each student's bar under **By student**. Each debate or material shows how many have finished it; opening it shows everyone's box.
 
 New teams start with the **default skills**, which an admin sets in the control panel and can put in order. Each team gets its own copy: its coach can change or delete those skills, and later changes to the default list do not change teams that already exist. The list is empty until an admin fills it.
@@ -77,7 +77,7 @@ Each team and group page has a **References** tab, where the coach adds PDF, Mar
 
 The coach sees every file, when it appears and how many pupils see it now; pupils see only the files released to them, never the plan.
 
-Speakers can add files too. A speaker's file shows at once, with no date or debate to wait for. In a team, the other speakers and the coach see it; in a group, only the coach does. The speaker who added it, the coach and admins can change or delete it. A speaker can also share their own files outside the team, on a shared page of their own, as the coach does.
+Speakers can add files too. A speaker's file shows at once, with no date or debate to wait for. Everyone in the team or group and the coach see it, with the name of the speaker who added it. The speaker who added it, the coach and admins can change or delete it. A speaker can also share their own files outside the team, on a shared page of their own, as the coach does.
 
 **Editing Markdown and text files.** Whoever may change a file can edit a Markdown or text file on the page: open it, then **Edit**. The editor has **Write** and **Preview**, and buttons for bold, italic, headings, lists, quotes and links. **Save** keeps the changes, **Discard changes** drops them. A file that is in several teams changes in all of them. The same editor is used for the notes on speeches (self-study note and coach feedback) and on skill levels. A file can go to several teams and groups at once, unless it waits for a debate or material. PDFs open in the browser; Markdown and text files are shown on the page, and every file can be downloaded. Files are kept in the database, so the backups hold them too.
 

@@ -509,13 +509,27 @@ test("speakers' own reference files, editing Markdown, and the motions of speech
   await no(p1('PUT', `/references/${cpdf.id}/text`, { text: 'x' }), 403, "not the coach's file");
   await no(p1('DELETE', '/references/' + cpdf.id), 403);
 
-  /* ---------- in a group, a student's file is for the coach only ---------- */
+  /* ---------- in a group, everyone sees a student's file, with the student's name ---------- */
   const gf = await ok(upload(g[0], 'g.txt', 'group note\n'));
   await ok(g[0]('POST', '/references', { file: gf.id, teams: [grp], title: 'Student file' }));
   const gref = (await ok(g[0]('GET', `/teams/${grp}/references`))).refs[0];
-  assert.equal((await ok(g[1]('GET', `/teams/${grp}/references`))).refs.length, 0);
-  await no(g[1]('GET', `/references/${gref.id}/file`), 404);
-  assert.equal((await ok(coach('GET', `/teams/${grp}/references`))).refs.length, 1);
+  const fellow = (await ok(g[1]('GET', `/teams/${grp}/references`))).refs;
+  assert.deepEqual(
+    fellow.map(r => [r.title, r.by, r.can]),
+    [['Student file', { id: g[0].me.id, name: 'kg1' }, false]],
+    'a fellow student sees the file and who added it, and cannot change it',
+  );
+  assert.equal(await g[1].raw(`/references/${gref.id}/file`).then(r => r.text()), 'group note\n');
+  await no(g[1]('PATCH', '/references/' + gref.id, { title: 'Mine now' }));
+  await no(g[1]('PUT', `/references/${gref.id}/text`, { text: 'mine now' }));
+  await no(g[1]('DELETE', '/references/' + gref.id));
+  await no(p1('GET', `/references/${gref.id}/file`), 404, 'not for people outside the group');
+  assert.equal((await ok(g[1]('GET', '/teams/' + grp))).speakers.length, 1, 'the group itself still lists only them');
+  // A file that the coach adds still waits for its date, also when a student's file shows at once
+  const later = await ok(upload(coach, 'later.txt', 'later\n'));
+  await ok(coach('POST', '/references', { file: later.id, teams: [grp], title: 'Later', at: day }));
+  assert.equal((await ok(g[1]('GET', `/teams/${grp}/references`))).refs.length, 1);
+  assert.equal((await ok(coach('GET', `/teams/${grp}/references`))).refs.length, 2);
   await ok(coach('DELETE', '/references/' + gref.id));
 
   /* ---------- the motions of speeches ---------- */
