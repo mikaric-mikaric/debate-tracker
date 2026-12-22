@@ -4,11 +4,11 @@
 import { state, $, el, kept, tr } from './core.js';
 import { CUSTOM, FORMATS, bellsAfter, clock, formatById, phase, remaining } from './timing.js';
 
-// The chosen format and custom length, and whether the bells are muted. Kept in this browser, like the theme.
+// The chosen format and custom length, which way the clock counts, and whether the bells are muted. Kept in this browser, like the theme.
 const KEY = 'timer',
   MUTE = 'timer-mute';
 const load = () => {
-  const start = { format: 'bp', minutes: 5, protect: false };
+  const start = { format: 'bp', minutes: 5, protect: false, down: false }; // down: the big clock shows the time left
   try {
     return { ...start, ...JSON.parse(kept.get(KEY) || '{}') };
   } catch {
@@ -137,6 +137,11 @@ function prepToggle(i) {
   }
   tick();
 }
+function direction(down) {
+  set = { ...set, down };
+  keep(set);
+  show();
+}
 function choose(v) {
   set = { ...set, ...v };
   set.minutes = Math.min(CUSTOM.max, Math.max(CUSTOM.min, Math.round(Number(set.minutes)) || CUSTOM.min));
@@ -187,8 +192,19 @@ function show() {
   if (!box) return;
   const e = elapsed(),
     p = phase(speech(), e);
-  put('tm-clock', clock(e));
-  put('tm-left', p.left > 0 ? tr`${remaining(p.left)} left` : tr`${clock(-p.left)} over`);
+  // Counting up shows the time spoken and, under it, the time left. Counting down swaps them; time over shows with a minus.
+  if (set.down) {
+    put('tm-clock', p.left > 0 ? remaining(p.left) : '\u2212' + clock(-p.left));
+    put('tm-left', tr`${clock(e)} spoken`);
+  } else {
+    put('tm-clock', clock(e));
+    put('tm-left', p.left > 0 ? tr`${remaining(p.left)} left` : tr`${clock(-p.left)} over`);
+  }
+  for (const [id, on] of [
+    ['tm-up', !set.down],
+    ['tm-down', !!set.down],
+  ])
+    if ($(id)) $(id).ariaPressed = String(on);
   put('tm-state', says(p.phase));
   $('tm-state').dataset.p = p.phase;
   box.classList.toggle('last', p.last);
@@ -244,6 +260,13 @@ function build() {
     checked: !!set.protect,
     onchange: () => choose({ protect: protect.checked }),
   });
+  // Which way the clock counts. Changing it keeps the time and only changes what the big clock shows.
+  const way = el(
+    'div',
+    { className: 'tabs tm-way', role: 'group', ariaLabel: tr`Clock` },
+    button('tm-up', tr`Count up`, () => direction(false)),
+    button('tm-down', tr`Count down`, () => direction(true)),
+  );
   const mute = Sound
     ? el('button', {
         className: 'mini',
@@ -275,6 +298,7 @@ function build() {
               ),
             ]
           : []),
+        way,
         mute,
       ),
       n > 1

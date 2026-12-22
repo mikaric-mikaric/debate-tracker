@@ -108,10 +108,11 @@ export function drawTalks() {
     fid = box.contains(a) ? a.id : '';
   if (state.talkAt?.s)
     box.replaceChildren(
+      // replaceChildren would show a missing part as the word "null", so empty parts are left out
       ...talkView(
         t.speeches.find(s => s.id === state.talkAt.s),
         full,
-      ),
+      ).filter(x => x != null),
     );
   else
     box.replaceChildren(

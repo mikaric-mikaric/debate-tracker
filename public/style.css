@@ -2060,6 +2060,7 @@ td .mini.arrow + .mini:not(.arrow) {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
+  container-type: inline-size; /* the day boxes get smaller contents when the month is narrow, on any screen */
 }
 .grid > span {
   font-size: 14px;
@@ -2075,7 +2076,8 @@ td .mini.arrow + .mini:not(.arrow) {
   gap: 2px;
   min-height: 0;
   aspect-ratio: 1;
-  padding: 6px 2px;
+  padding: 4px 2px;
+  overflow: hidden; /* nothing may stick out of the day's box */
   border: 1px solid var(--faint);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -2099,7 +2101,7 @@ td .mini.arrow + .mini:not(.arrow) {
 }
 .marks {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
   align-items: center;
   gap: 2px;
@@ -2191,6 +2193,7 @@ td .mini.arrow + .mini:not(.arrow) {
 .cal-nav .arrow {
   flex: none;
   width: 48px;
+  padding: 0; /* the button's usual side padding pushed the icon off centre */
   border: 2px solid var(--ink);
 }
 .legend li label {
@@ -2471,6 +2474,19 @@ header .roster p {
 .share-link {
   margin-top: 10px;
 }
+/* The same arrow alone, after a title on the Training tab */
+.shared-ic {
+  display: inline-block;
+  margin-left: 10px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--hot);
+  cursor: help;
+}
+.shared-ic::before {
+  content: '\2197';
+}
 .shared-mark {
   font-size: 16px;
   font-weight: 600;
@@ -2482,7 +2498,8 @@ header .roster p {
   margin-right: 6px;
   color: var(--hot);
 }
-body:has(#public) #login-tools {
+/* Visitors who are not signed in get the language and theme switches; signed-in people have them in the header */
+body:has(#public):has(#nav[hidden]) #login-tools {
   display: flex;
 }
 #public {
@@ -2512,6 +2529,50 @@ body:has(#public) #login-tools {
   line-height: 1.65;
   margin-top: 14px;
 }
+/* The shared page's three sections: each a panel with its own faint tint and texture, and an underlined heading */
+#public .lib {
+  margin-top: 36px;
+  padding: clamp(20px, 3vw, 36px);
+  border: 1px solid var(--line);
+  background-color: color-mix(in srgb, var(--tint) 7%, var(--bg));
+}
+#public .lib-debates {
+  --tint: var(--hot);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ink) 4%, transparent) 0 1px,
+    transparent 1px 12px
+  );
+}
+#public .lib-materials {
+  --tint: var(--c-directory);
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1.5px);
+  background-size: 14px 14px;
+}
+#public .lib-files {
+  --tint: var(--c-up);
+  background-image: repeating-linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--ink) 4%, transparent) 0 1px,
+    transparent 1px 16px
+  );
+}
+#public section.lib > h2 {
+  margin-top: 0;
+  text-decoration: underline;
+  text-decoration-thickness: 4px;
+  text-underline-offset: 8px;
+  text-decoration-color: var(--hot);
+}
+#public .lib .refs {
+  margin-top: 20px;
+}
+.lib-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 2.5em;
+}
 #public .more {
   margin-top: 16px;
   font-weight: 600;
@@ -2537,6 +2598,10 @@ body:has(#public) #login-tools {
   font-weight: 600;
 }
 
+/* Count up or down: the two choices look like the filters on the Training tab */
+.tm-way {
+  border-bottom-width: 2px;
+}
 /* Speech timer: big digits that do not jump as they change, the hot colour in the last 30 seconds, the whole box after time */
 .tm-set {
   display: flex;
@@ -2878,4 +2943,29 @@ body:has(#public) #login-tools {
 }
 #m-more {
   margin-top: 18px;
+}
+/* A material that is a Markdown or text file: its Read button on a line of its own, like a link */
+#lists li .read-item {
+  display: table;
+  margin: 8px 0;
+}
+/* Day boxes under about 56px (placed last, so it wins over the rules above): a smaller number and icon, so both fit inside the box */
+@container (max-width: 420px) {
+  .grid button {
+    padding: 2px 1px;
+    gap: 1px;
+  }
+  .grid button b {
+    font-size: 14px;
+  }
+  .marks {
+    min-height: 11px;
+  }
+  .ev {
+    width: 11px;
+    height: 11px;
+  }
+  .marks small {
+    font-size: 10px;
+  }
 }

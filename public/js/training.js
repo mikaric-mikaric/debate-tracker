@@ -17,6 +17,7 @@ import {
   nice,
   pair,
   teamField,
+  toast,
   today,
   tr,
   withTeams,
@@ -24,6 +25,7 @@ import {
 import { act, route } from './main.js';
 import { shareChoices, sharedNote } from './shared.js';
 import { folded, ticks } from './ticks.js';
+import { readText, reader } from './files.js';
 
 const LEVELS = Array.from({ length: Rules.LEVEL.max - Rules.LEVEL.min + 1 }, (_, i) => Rules.LEVEL.min + i);
 const opened = { rows: new Set(), by: new Set() }; // what the reader unfolded, kept when the page is drawn again
@@ -372,7 +374,12 @@ function itemRow(k, d) {
     'li',
     { className: allDone(d) ? 'done' : '' },
     el('b', { textContent: title }),
-    /^https?:\/\//.test(d.link)
+    // Shared outside the team: an icon after the title, with the words on hover and for screen readers
+    state.cur.manage && d.share
+      ? el('span', { className: 'shared-ic', role: 'img', title: sharedNote(d.share), ariaLabel: sharedNote(d.share) })
+      : null,
+    d.file ? fileLink(d, title) : null,
+    !d.file && /^https?:\/\//.test(d.link)
       ? el('a', {
           href: d.link,
           target: '_blank',
@@ -387,7 +394,6 @@ function itemRow(k, d) {
       : null,
     note ? el('p', { className: 'note', textContent: note }) : null,
     d.due ? el('p', { className: isLate(d) ? 'due late' : 'due', textContent: dueText(d) }) : null,
-    state.cur.manage && d.share ? el('p', { className: 'shared-mark', textContent: sharedNote(d.share) }) : null,
     ...ticks({
       id: 'c' + d.id,
       done: d.done,
@@ -417,6 +423,38 @@ function itemRow(k, d) {
   );
 }
 
+// A material that is a reference file: a PDF opens in a new tab, a Markdown or text file is read below the material
+const fileUrl = d => `/api/items/${d.id}/file`;
+function fileLink(d, title) {
+  if (d.file === 'pdf')
+    return el('a', { href: fileUrl(d), target: '_blank', rel: 'noopener', textContent: tr`Open file` });
+  const b = el('button', {
+    className: 'mini read-item',
+    id: 'ir-' + d.id,
+    textContent: tr`Read`,
+    ariaLabel: tr`Read ${title}`,
+    onclick: async () => {
+      const li = b.closest('li'),
+        open = li.querySelector('.reader');
+      if (open) {
+        open.remove();
+        b.textContent = tr`Read`;
+        b.ariaLabel = tr`Read ${title}`;
+        return;
+      }
+      try {
+        const text = await readText(fileUrl(d));
+        b.after(reader('iv-' + d.id, { title, type: d.file, text }));
+        b.textContent = tr`Close`;
+        b.ariaLabel = tr`Close ${title}`;
+      } catch (e) {
+        toast(e.message);
+      }
+    },
+  });
+  return b;
+}
+
 /* ---------- adding and changing ---------- */
 const editSkill = d =>
   dialog(
@@ -427,11 +465,32 @@ const editSkill = d =>
       await route();
     },
   );
-const editItem = (k, d) =>
+// A material can be a web link or one of the coach's reference files. Typing in the box suggests the files' names.
+async function editItem(k, d) {
+  let files = [];
+  if (k === 'materials')
+    try {
+      files = (await api('GET', `/teams/${state.cur.id}/material-files`)).files;
+    } catch (e) {
+      return toast(e.message);
+    }
+  // Two files with the same title are told apart by their file names
+  const nameOf = f => (files.filter(x => x.title === f.title).length > 1 ? `${f.title} (${f.name})` : f.title);
+  const withFile = v => {
+    if (k !== 'materials') return v;
+    const typed = String(v.link || '').trim(),
+      f = files.find(x => nameOf(x) === typed);
+    if (f) return { ...v, file: f.id };
+    // An unchanged name keeps the material's file, even if the file was renamed meanwhile
+    if (d?.ref_id && d.file && typed === d.link) return { ...v, file: d.ref_id };
+    return v;
+  };
   dialog(
     tr(d ? K[k].edit : K[k].add),
     [
-      ['link', k === 'debates' ? tr`YouTube link` : tr`Link`, 'url', d?.link],
+      k === 'debates'
+        ? ['link', tr`YouTube link`, 'url', d?.link]
+        : ['link', tr`Link or local material name`, { suggest: files.map(nameOf) }, d?.link],
       ...(k === 'debates' ? [['motion', tr`Motion`, 'area', d?.motion]] : []),
       ['comment', k === 'debates' ? tr`Comments (optional)` : tr`Comment`, 'area', d?.comment],
       ['due', tr`Due date (optional)`, 'date', d?.due],
@@ -439,8 +498,10 @@ const editItem = (k, d) =>
       ...(d ? [] : teamField()),
     ],
     async v => {
+      v = withFile(v);
       await (d ? api('PATCH', '/items/' + d.id, v) : api('POST', '/items', withTeams({ ...v, kind: K[k].kind })));
       if (state.filt[k] === 'done') state.filt[k] = 'all';
       await route();
     },
   );
+}

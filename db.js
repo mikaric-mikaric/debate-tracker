@@ -415,6 +415,11 @@ const UPGRADES = [
     CREATE INDEX IF NOT EXISTS refs_item ON refs(item_id);
     CREATE INDEX IF NOT EXISTS ref_files_user ON ref_files(user_id);
   `),
+  // 10 (1.28.0): a learning material can be one of the coach's reference files instead of a web link
+  () => {
+    addColumn('items', 'ref_id', 'INTEGER REFERENCES refs(id) ON DELETE SET NULL');
+    db.exec('CREATE INDEX IF NOT EXISTS items_ref ON items(ref_id)');
+  },
 ];
 const version = () => db.prepare('PRAGMA user_version').get().user_version;
 if (version() > UPGRADES.length)

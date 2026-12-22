@@ -28,6 +28,9 @@ export function daysFrom(a, b) {
 }
 // The kinds of mark, in the order they are drawn and listed
 export const KINDS = ['both', 'recorded', 'directory', 'planned', 'practice', 'due', 'done', 'up', 'down'];
+// A day's box shows one icon: the first of its kinds in this order. The day's list shows everything.
+export const FIRST = ['planned', 'both', 'recorded', 'directory', 'practice', 'due', 'done', 'up', 'down'];
+export const firstKind = list => FIRST.find(k => list.some(x => x.kind === k)) || null;
 // Every mark on every day, after the filters. who is 'both' or a speaker's id; hide holds kinds that are switched off.
 export function marks(data, who = 'both', hide = new Set()) {
   const days = new Map(),

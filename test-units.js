@@ -314,3 +314,19 @@ test('markdown: headings, paragraphs, lists, quotes, code and rules', async () =
   assert.deepEqual(parse('#no space\r\nnext'), [{ t: 'p', text: t('#no space next') }]);
   assert.deepEqual(parse(''), []);
 });
+
+test("a calendar day's one icon follows the order the user chose", async () => {
+  const { firstKind, FIRST, KINDS } = await grid();
+  const day = (...kinds) => kinds.map(kind => ({ kind }));
+  assert.deepEqual([...FIRST].sort(), [...KINDS].sort(), 'every kind has a place');
+  assert.equal(firstKind(day('both', 'planned', 'practice')), 'planned');
+  assert.equal(firstKind(day('directory', 'recorded', 'both')), 'both');
+  assert.equal(firstKind(day('directory', 'recorded')), 'recorded');
+  assert.equal(firstKind(day('practice', 'directory')), 'directory');
+  assert.equal(firstKind(day('due', 'practice', 'up')), 'practice');
+  assert.equal(firstKind(day('done', 'due')), 'due');
+  assert.equal(firstKind(day('down', 'up', 'done')), 'done');
+  assert.equal(firstKind(day('down', 'up')), 'up');
+  assert.equal(firstKind(day('down')), 'down');
+  assert.equal(firstKind([]), null);
+});

@@ -93,6 +93,13 @@ const Lang = (() => {
     Team: 'Tim',
     Teams: 'Timovi',
     'Open a team': 'Otvori tim',
+    'Choose one of the files from the list.': 'Izaberi jedan od fajlova sa spiska.',
+    'Link or local material name': 'Link ili naziv materijala sa sajta',
+    'Open file': 'Otvori fajl',
+    '{0} spoken': 'Govoreno {0}',
+    Clock: 'Sat',
+    'Count up': 'Broji unapred',
+    'Count down': 'Broji unazad',
     'No team yet': 'Još nema tima',
     'Give your coach the email you signed up with: {0}. Your team shows up here once they add you.':
       'Daj treneru imejl sa kojim je napravljen nalog: {0}. Tim će se pojaviti ovde kada te trener doda.',
