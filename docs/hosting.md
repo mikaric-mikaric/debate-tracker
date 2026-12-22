@@ -109,7 +109,7 @@ SITE_OWNER='Your Name'
 CONTACT_EMAIL=you@example.com
 ```
 
-The pages describe only the features this site has turned on (Google sign-in, email, speech transcription, competition records). The text is in `public/privacy.html` and `public/terms.html`, in English and in Serbian Latin script. The Cyrillic version is made from the Latin one when the app starts, so edit only the Latin text. Words in `[[double brackets]]` stay in Latin script. Each page shows the language that the visitor chose; without JavaScript, it shows English. Parts between `<!--if google-->` and `<!--end-->` show only when that feature is on. Change the date at the top when you change the text. The text is a starting point, not legal advice.
+The pages describe only the features this site has turned on (Google sign-in, email, speech transcription, competition records). The text is in `lib/http/html/privacy.html` and `lib/http/html/terms.html`, in English and in Serbian Latin script. The Cyrillic version is made from the Latin one when the app starts, so edit only the Latin text. Words in `[[double brackets]]` stay in Latin script. Each page shows the language that the visitor chose; without JavaScript, it shows English. Parts between `<!--if google-->` and `<!--end-->` show only when that feature is on. Change the date at the top when you change the text. The text is a starting point, not legal advice.
 
 ## Sign in with Google (optional)
 
@@ -210,6 +210,7 @@ The database is brought up to date by itself, from any older version, the first 
 
 Changes to know about, when you come from a version before:
 
+- **1.33.1**: 1.33.0 stayed at "Loading…" on hosts where the web server sends the files in `public` itself, such as LiteSpeed on cPanel. Use 1.33.1 or newer there.
 - **1.33**: `db.js`, `mail.js`, `reminders.js`, `backup.js`, `directory.js`, the files that start with `test` and the folder `test-files` are no longer in the app's main folder. The old ones do nothing and can be deleted. The `data` folder can now also have `copies` and `incoming` in it, for files that are being sent; the app empties them itself.
 - **1.23**: teams keep their speakers, and can then grow to five.
 - **1.16**: skill levels from 1 to 5 are doubled once, for the new scale from 1 to 10.

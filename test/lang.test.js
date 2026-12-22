@@ -100,7 +100,7 @@ test('every translation keeps the places for names and numbers', () => {
 
 test('every text of the page has a translation', () => {
   for (const f of ['index', 'privacy', 'terms'])
-    for (const [, s] of read(`public/${f}.html`).matchAll(/data-t="(.*?)"/g)) has(s);
+    for (const [, s] of read(`lib/http/html/${f}.html`).matchAll(/data-t="(.*?)"/g)) has(s);
   const texts = templates(page);
   assert.ok(texts.length > 200 && texts.some(t => t.includes('{1}')));
   texts.forEach(has);

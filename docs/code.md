@@ -36,9 +36,10 @@ Each feature has a folder in `lib/` (server) and one with the same or a similar 
 | `admin/` | The control panel |
 | `translations/` | Serbian, one file for each part of the site |
 
+`lib/http/html/` has the pages themselves: `index.html` is what is always on the page (the header, the dialog and the footer; the modules draw the rest in `#view`), and `privacy.html` and `terms.html` are the legal pages.
+
 | In `public/` | What |
 |---|---|
-| `index.html` | What is always on the page: the header, the dialog and the footer. The modules draw the rest in `#view` |
 | `js/` | The page's modules, see [The page](#the-page) |
 | `css/`, `style.css` | The styles, one file for each part of the page. `style.css` lists them in order |
 | `rules.js` | Rounds, positions, results, sizes of teams, file types, tabs and other lists. The page and the server both use it |
@@ -85,12 +86,14 @@ A `GET` answer has an `ETag`, a code made from its contents. The page asks for t
 
 A part of the page imports them from `core.js`: `import { api, el, tr } from '../core.js';`.
 
-When the app starts, `lib/http/join.js` puts all modules into one file, and `lib/http/pages.js` does the same with the styles, so that a first visit downloads two files and not a hundred. The names of the original files are in comments in the joined file, which helps when you look for something in the browser. The files in `public/` are read when the app starts, so restart it after a change.
+When the app starts, `lib/http/join.js` puts all modules into one file, and `lib/http/pages.js` does the same with the styles, so that a first visit downloads two files and not a hundred. The names of the original files are in comments in the joined file, which helps when you look for something in the browser. The files are read when the app starts, so restart it after a change.
+
+The finished files have addresses in `/made/`, and there must never be a folder `public/made/`. Some web servers in front of the app, such as LiteSpeed on cPanel, send what they find in `public/` themselves, without asking the app. So a file in `public/` that the page asks for by its own name has to be complete as it is; anything that the app still changes needs another address (see `make` in `pages.js`). A test checks this.
 
 Important habits:
 
 - **What people typed is only ever set as text**, through `el(…)` or `textContent`. Never use `innerHTML`. The strict Content-Security-Policy is the second line of defence, not the first.
-- A module does nothing when it loads, except making constants and attaching handlers to parts of `index.html`.
+- A module does nothing when it loads, except making constants and attaching handlers to parts of `lib/http/html/index.html`.
 - `draw()` runs again after every refresh, every 20 seconds. It should change only what is different, so nobody loses their place or the box they are typing in.
 - After an `await`, the reader may have opened something else. Compare `state.seq`, as `main.js` does, before you draw.
 
