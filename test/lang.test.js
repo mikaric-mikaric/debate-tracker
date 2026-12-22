@@ -49,7 +49,6 @@ const plain = s =>
     .replace(/\\u([0-9a-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
     .replace(/\\n/g, '\n')
     .replace(/\\(.)/g, '$1');
-const STRING = /'((?:[^'\\]|\\.)*)'/g;
 
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 // Every JavaScript file in a folder, in one text, without the comments
@@ -106,9 +105,10 @@ test('every text of the page has a translation', () => {
   assert.ok(texts.length > 200 && texts.some(t => t.includes('{1}')));
   texts.forEach(has);
   for (const [, s] of page.matchAll(/\btr\('((?:[^'\\]|\\.)*)'/g)) has(s);
-  const lists = /const K = \{([^]*?)\n\};/.exec(page)[1];
-  for (const m of lists.replace(/kind: '\w+'/g, '').matchAll(STRING)) has(m[1]); // headings and labels of the two lists
-  for (const m of /const NAMES = \{([^]*?)\};/.exec(page)[1].matchAll(STRING)) has(m[1]); // the calendar's legend
+  // Texts in lists, which are translated when they are shown
+  const phrases = calls(page, 'phrase').flatMap(strings);
+  assert.ok(phrases.length > 20, String(phrases.length));
+  phrases.forEach(has);
   for (const [, s] of read('public/theme.js').matchAll(/'((?:Light|Dark) theme)'/g)) has(s);
 });
 
@@ -135,7 +135,7 @@ test('every error message has a translation', () => {
 });
 
 test("the speech timer's formats, speeches and sides", async () => {
-  const { FORMATS, custom } = await import(pathToFileURL(path.join(ROOT, 'public/js/timing.js')).href);
+  const { FORMATS, custom } = await import(pathToFileURL(path.join(ROOT, 'public/js/timer/timing.js')).href);
   for (const f of [...FORMATS, custom(5, true)]) {
     for (const k of [f.name, ...f.speeches.map(s => s.name), ...(f.prep?.sides || [])])
       assert.ok(Object.hasOwn(SR, k), `No translation for: ${k}`);

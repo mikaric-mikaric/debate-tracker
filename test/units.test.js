@@ -16,9 +16,9 @@ const { addDays, daysBetween, dayOf } = require('../lib/util/days');
 
 // The page's modules that need no page
 const load = file => import(pathToFileURL(path.join(ROOT, 'public/js', file)).href);
-const grid = () => load('calgrid.js');
-const timing = () => load('timing.js');
-const md = () => load('markdown.js');
+const grid = () => load('calendar/grid.js');
+const timing = () => load('timer/timing.js');
+const md = () => load('markdown/parse.js');
 
 test('months: shifting, last days, and weeks that start on Monday', async () => {
   const { shift, lastDay, monthCells, daysFrom, monthOf } = await grid();
