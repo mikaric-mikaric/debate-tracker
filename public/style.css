@@ -396,9 +396,45 @@ header .who b {
 /* Folder tabs: the open one takes the colour of the sheet below it */
 .views {
   display: flex;
-  flex-wrap: wrap;
+  align-items: flex-end;
   margin-top: clamp(36px, 5vw, 64px);
   gap: 0 4px;
+}
+/* The tabs after Upload speech: one row that scrolls sideways when it does not fit, with no scroll bar */
+.tab-strip {
+  display: flex;
+  flex: 1 1 0; /* takes the room that is left, so the arrows stay on its row */
+  min-width: 0;
+  gap: 0 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.tab-strip::-webkit-scrollbar {
+  display: none;
+}
+.tab-strip button {
+  flex: none;
+  white-space: nowrap;
+}
+/* The arrows that show there are more tabs on that side */
+.views .strip-arrow {
+  flex: none;
+  align-self: center;
+  width: 40px;
+  min-height: 40px;
+  height: 40px;
+  padding: 0;
+  background: none;
+}
+.views .strip-arrow[hidden] {
+  display: none;
+}
+/* The usual orange hover would vanish on the orange header */
+@media (hover: hover) {
+  .views .strip-arrow:hover::before {
+    color: #fff;
+  }
 }
 .views button {
   min-height: 58px;
@@ -422,6 +458,8 @@ header .who b {
 /* Upload speech is what most people come to do, so it comes first and looks like a button until it is open */
 .views [data-v='upload'] {
   display: inline-flex;
+  flex: none;
+  white-space: nowrap;
   align-items: center;
   gap: 10px;
   margin-right: 12px;
@@ -1499,16 +1537,25 @@ progress::-moz-progress-bar {
     width: 100%;
     max-width: none;
   }
-  /* With up to eight tabs, the row scrolls sideways instead of squeezing them; the open tab is scrolled into view */
+  /* Upload speech gets a row of its own, a button the width of the page; the other tabs scroll in the row below */
   .views {
+    flex-wrap: wrap;
     margin-inline: -20px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    overscroll-behavior-x: contain;
+  }
+  .views [data-v='upload'] {
+    flex: 1 1 100%;
+    justify-content: center;
+    margin: 0 20px 14px;
+  }
+  /* Open, it stays a button, with an orange line under it, so it does not look like a tab cut off from its sheet */
+  .views [data-v='upload'][aria-pressed='true'] {
+    align-self: auto;
+    min-height: 50px;
+    background-color: var(--black);
+    color: #fff;
+    box-shadow: inset 0 -5px 0 var(--hot);
   }
   .views button {
-    flex: 1 1 auto;
     padding: 10px 8px;
     font-size: 16px;
     line-height: 1.2;
@@ -1921,6 +1968,8 @@ nav .lang {
   --i-clock: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22zm0 3.2a7.8 7.8 0 1 0 0 15.6 7.8 7.8 0 0 0 0-15.6z'/><path d='M10.6 6h2.8v5.2H17V14h-6.4z'/></svg>");
   --i-check: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M1 13l3.5-3.5 4.5 4.5L19.5 3.5 23 7 9 21z'/></svg>");
   --i-rise: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l11 19H1z'/></svg>");
+  --i-trash: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M8 1h8v2h6v3H2V3h6zM4 8h16l-1.5 15h-13zm5 3v9h2v-9zm4 0v9h2v-9z'/></svg>");
+  --i-note: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M3 1h13l5 5v17H3zm3 7v2h12V8zm0 4v2h12v-2zm0 4v2h8v-2z'/></svg>");
   --i-fall: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 22L1 3h22z'/></svg>");
 }
 .ed::before,
@@ -2287,7 +2336,6 @@ td .mini.arrow + .mini:not(.arrow) {
   }
   .views [data-v='upload'] {
     gap: 6px;
-    margin-right: 4px;
     padding-inline: 10px;
   }
 }
@@ -2968,4 +3016,68 @@ body:has(#public):has(#nav[hidden]) #login-tools {
   .marks small {
     font-size: 10px;
   }
+}
+/* Small icon buttons: edit, delete and a speaker's note. Their names are read out and shown on hover. */
+.ic {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  vertical-align: middle;
+  color: inherit;
+}
+.ic::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: var(--m) center/contain no-repeat;
+}
+.ic-edit {
+  --m: var(--i-pen);
+}
+.ic-del {
+  --m: var(--i-trash);
+}
+.ic-note {
+  --m: var(--i-note);
+}
+.ic-note.has {
+  color: var(--hot);
+}
+@media (hover: hover) {
+  .ic:hover {
+    color: var(--hot);
+  }
+}
+.ic-acts {
+  display: inline-flex;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+#skills .lv .lv-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+}
+/* Only one line under the Skills heading, none between the skills */
+#heads {
+  border-bottom: 1px solid #8a8a8a;
+}
+#skills li {
+  border-top: 0;
+}
+/* A thin line under the Debates to watch and Learning materials headings */
+#lists > section > .row {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
 }

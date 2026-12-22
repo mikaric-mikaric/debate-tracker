@@ -36,8 +36,7 @@ function status(r) {
     item = `"${r.itemTitle}"`;
   if (r.after && !r.item)
     return tr`Hidden: the debate or material it waited for was deleted. Edit it to choose when it appears.`;
-  if (!r.after)
-    return !r.at || r.at <= now ? tr`Everyone sees it.` : tr`Appears on ${dateTime(r.at)}. Nobody sees it yet.`;
+  if (!r.after) return !r.at || r.at <= now ? '' : tr`Appears on ${dateTime(r.at)}. Nobody sees it yet.`; // a file everyone sees needs no line
   const seen = tr`${r.seen} of ${r.of} see it now.`;
   return (
     (r.at && r.at > now
@@ -56,7 +55,7 @@ function row(r) {
     el('b', { textContent: r.title }),
     el('p', { className: 'soft', textContent: about(r) }),
     r.note ? el('p', { className: 'note', textContent: r.note }) : null,
-    manage ? el('p', { className: 'when', textContent: status(r) }) : null,
+    manage && status(r) ? el('p', { className: 'when', textContent: status(r) }) : null,
     manage && r.share ? el('p', { className: 'shared-mark', textContent: sharedNote(r.share) }) : null,
     el(
       'div',

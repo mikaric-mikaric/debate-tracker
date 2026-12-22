@@ -7,8 +7,11 @@ import { act, route } from './main.js';
 export const folded = () => isGroup() && state.cur.manage;
 
 // o: { id, done (the day for each speaker), put(speaker, day), said(ticked, speaker), on(day), off, count(done, all), opened }
+// o.own (the Training tab): a speaker sees only their own box, and the coach always sees the folded summary
 export function ticks(o) {
-  const boxes = state.cur.speakers.map(s => {
+  const fold = folded() || (o.own && state.cur.manage),
+    shown = o.own && !state.cur.manage ? state.cur.speakers.filter(s => s.id === state.me.id) : state.cur.speakers;
+  const boxes = shown.map(s => {
     const on = o.done[s.id],
       c = el('input', {
         type: 'checkbox',
@@ -38,8 +41,8 @@ export function ticks(o) {
       on ? el('time', { dateTime: on, textContent: o.on(on) }) : el('small', { textContent: o.off }),
     );
   });
-  if (!folded()) return boxes;
-  // In a group, the coach sees how many are done, and each student's box when they unfold the row
+  if (!fold) return boxes;
+  // The coach sees how many are done, and each speaker's box when they unfold the row
   const key = o.id,
     who = el(
       'details',

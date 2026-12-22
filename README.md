@@ -32,6 +32,8 @@ Each team has one coach and from 1 to 5 speakers, so it fits every format from L
 
 In a team of two, each speaker sees "You" and "Partner". In a larger team, the others are shown by name. When a speaker adds a planned tournament, **Also add it to my teammates' calendars** adds it for everyone else in the team.
 
+On the Training tab, each speaker sees only their own box on a debate or material. The coach sees how many have finished it (Done by 1 of 3); opening that shows everyone's box. The filters (Left for…, Done by everyone) still show everyone's progress.
+
 ## Groups
 
 A group is like a team for a class: one coach and from 5 to 30 students. Whether it is a team or a group is chosen when it is created, and it stays that way.
@@ -305,7 +307,7 @@ Each team page has a **Competition record** tab. It shows both speakers' data fr
 
 Each team page has two tabs for this:
 
-- **Upload speech**: the first tab, and the one a team page opens on, since adding a speech is what people do most. A recording, and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated. These names are the same in every language.
+- **Upload speech**: the first tab, and the one a team page opens on, since adding a speech is what people do most. It always stays in view; when the other tabs do not fit, they scroll sideways with arrows at their ends. On phones it is a row of its own. A recording, and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated. These names are the same in every language.
 - **Speeches**: the three newest speeches at the top (a speaker's own; for a coach, the team's), then the tournaments, newest first, then the rounds of the chosen tournament. Speeches without a tournament are under Practice. A speech has a self-study note by the speaker, feedback by the coach, and comments on single paragraphs, which sit beside the text on wide screens.
 
 The server turns each recording into text with Whisper, an open speech model that runs on the server itself. Recordings are not sent to any other company, and each one is deleted once it has been transcribed.

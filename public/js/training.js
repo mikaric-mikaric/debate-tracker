@@ -6,9 +6,7 @@ import {
   and,
   api,
   confirmDelete,
-  deleteButton,
   dialog,
-  editButton,
   el,
   firstName,
   isGroup,
@@ -228,9 +226,17 @@ function fill(ul, rows, make, empty) {
     if (fid) $(fid)?.focus();
   }
 }
+// Edit and delete as two small icons after a name, for the coach and admins. Their names are read out and shown on hover.
+const icon = (kind, id, label, onclick) =>
+  el('button', { className: 'ic ' + kind, id, ariaLabel: label, title: label, onclick });
 const acts = (id, what, edit, del) =>
   state.cur.manage
-    ? el('div', { className: 'acts' }, editButton('e-' + id, what, edit), deleteButton('d-' + id, what, del))
+    ? el(
+        'span',
+        { className: 'ic-acts' },
+        icon('ic-edit', 'e-' + id, tr`Edit ${what}`, edit),
+        icon('ic-del', 'd-' + id, tr`Delete ${what}`, del),
+      )
     : null;
 const allDone = d => state.cur.speakers.every(s => d.done[s.id]);
 
@@ -301,7 +307,7 @@ function skillRow(d) {
     {},
     el(
       'div',
-      {},
+      { className: 'title-row' },
       el('b', { textContent: d.name }),
       acts(
         's' + d.id,
@@ -324,10 +330,33 @@ function skillRow(d) {
       const x = d.levels[s.id] || { level: null, note: '' },
         can = s.id === state.me.id || state.me.role === 'admin',
         put = v => api('PUT', `/skills/${d.id}/levels/${s.id}`, { ...x, ...v });
+      const noteLabel = x.note ? tr`Edit note on ${d.name} for ${s.name}` : tr`Add note on ${d.name} for ${s.name}`;
       return el(
         'div',
         { className: 'lv' },
-        el('p', { className: 'name', textContent: label(s) }),
+        // The speaker's name, with a small note icon after it for whoever may write the note
+        el(
+          'p',
+          { className: 'lv-top' },
+          el('span', { className: 'name', textContent: label(s) }),
+          can
+            ? el('button', {
+                className: 'ic ic-note' + (x.note ? ' has' : ''),
+                id: `n${d.id}-${s.id}`,
+                ariaLabel: noteLabel,
+                title: noteLabel,
+                onclick: () =>
+                  dialog(
+                    s.id === state.me.id ? tr`${d.name}: your note` : tr`${d.name}: note for ${s.name}`,
+                    [['note', tr`Note`, 'area', x.note]],
+                    async v => {
+                      await put(v);
+                      await route();
+                    },
+                  ),
+              })
+            : null,
+        ),
         el(
           'div',
           { className: 'seg', role: 'group', ariaLabel: tr`${s.name}, level` },
@@ -346,23 +375,6 @@ function skillRow(d) {
           el('span', { textContent: x.level ? tr('{0} of 10', x.level) : tr`Not rated` }),
         ),
         x.note ? el('p', { textContent: x.note }) : null,
-        can
-          ? el('button', {
-              className: x.note ? 'mini ed' : 'mini',
-              id: `n${d.id}-${s.id}`,
-              textContent: x.note ? tr`Edit note` : tr`Add note`,
-              ariaLabel: x.note ? tr`Edit note on ${d.name} for ${s.name}` : tr`Add note on ${d.name} for ${s.name}`,
-              onclick: () =>
-                dialog(
-                  s.id === state.me.id ? tr`${d.name}: your note` : tr`${d.name}: note for ${s.name}`,
-                  [['note', tr`Note`, 'area', x.note]],
-                  async v => {
-                    await put(v);
-                    await route();
-                  },
-                ),
-            })
-          : null,
       );
     }),
   );
@@ -378,6 +390,22 @@ function itemRow(k, d) {
     state.cur.manage && d.share
       ? el('span', { className: 'shared-ic', role: 'img', title: sharedNote(d.share), ariaLabel: sharedNote(d.share) })
       : null,
+    acts(
+      'i' + d.id,
+      title,
+      () => editItem(k, d),
+      () =>
+        confirmDelete(
+          tr(K[k].del),
+          n() === 2
+            ? tr`"${title}" and its completion dates will be deleted for both speakers. This cannot be undone.`
+            : tr`"${title}" and its completion dates will be deleted for everyone. This cannot be undone.`,
+          async () => {
+            await api('DELETE', '/items/' + d.id);
+            await route();
+          },
+        ),
+    ),
     d.file ? fileLink(d, title) : null,
     !d.file && /^https?:\/\//.test(d.link)
       ? el('a', {
@@ -403,23 +431,8 @@ function itemRow(k, d) {
       off: tr(K[k].not),
       count: (got, of) => tr`Done by ${got} of ${of}`,
       opened: opened.rows,
+      own: true, // only one's own box, or the coach's summary: one box for every speaker cluttered the list
     }),
-    acts(
-      'i' + d.id,
-      title,
-      () => editItem(k, d),
-      () =>
-        confirmDelete(
-          tr(K[k].del),
-          n() === 2
-            ? tr`"${title}" and its completion dates will be deleted for both speakers. This cannot be undone.`
-            : tr`"${title}" and its completion dates will be deleted for everyone. This cannot be undone.`,
-          async () => {
-            await api('DELETE', '/items/' + d.id);
-            await route();
-          },
-        ),
-    ),
   );
 }
 
