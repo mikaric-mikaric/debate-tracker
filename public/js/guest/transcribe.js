@@ -3,7 +3,8 @@ import { $, api, dayOf, el, field, state, tr, update } from '../core.js';
 import { progress, underWay } from '../speeches/groups.js';
 import { chosenFile, fileField, languageField, sendRecording } from '../speeches/recording.js';
 
-const SOON = 4; // seconds between two looks while something is not ready
+const SOON = 4, // seconds between two looks while something is not ready
+  SENDING = 20; // seconds between two signs that a recording is still being sent, which keep its place in line
 
 let timer = null,
   sending = false, // one recording at a time, also when the page is drawn again during a long upload
@@ -145,17 +146,21 @@ function emptyForm(file, { name, title }) {
 async function send(isReady) {
   if (sending) return;
   sending = true;
+  let signs;
   $('g-err').textContent = '';
   try {
     const file = chosenFile('g-file'),
       details = { language: $('g-lang').value, name: $('g-name').value, title: $('g-title').value };
     showSending(isReady());
     const { id } = await api('POST', '/guest/speeches', details);
-    await sendRecording('/guest/speeches/' + id, file);
+    const address = '/guest/speeches/' + id;
+    signs = setInterval(() => api('PUT', address + '/sending').catch(() => {}), SENDING * 1000);
+    await sendRecording(address, file);
     emptyForm(file, details);
   } catch (e) {
     if ($('g-err')) $('g-err').textContent = e.message;
   } finally {
+    clearInterval(signs);
     sending = false;
     showSending(isReady());
     look?.(); // the new one, or that too many are waiting

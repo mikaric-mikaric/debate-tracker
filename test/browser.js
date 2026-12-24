@@ -395,3 +395,30 @@ test('admin: backup and the speeches of guests have sections of their own', asyn
   await speeches.getByText('THW test the panel').waitFor({ state: 'detached' });
   noErrors(boss);
 });
+
+test('without signing in: during a long upload the page says that it is still sending', async () => {
+  const page = await open();
+  await page.clock.install();
+  await page.goto(site.root + '/#transcribe');
+  await page.reload();
+  const held = Promise.withResolvers();
+  await page.route('**/audio', async route => {
+    await held.promise;
+    await route.continue();
+  });
+  await page
+    .locator('#g-file')
+    .setInputFiles({ name: 'a.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('Long upload.') });
+  const sent = page.waitForRequest('**/audio');
+  await page.locator('#g-send').click();
+  await sent;
+  let signs = 0;
+  page.on('request', r => (signs += r.url().endsWith('/sending')));
+  await page.clock.runFor(41000);
+  await until(() => signs === 2, 'Two signs');
+  held.resolve();
+  await page.locator('#g-send').getByText('Upload', { exact: true }).waitFor();
+  await page.clock.runFor(41000);
+  assert.equal(signs, 2, 'none after the upload');
+  noErrors(page);
+});

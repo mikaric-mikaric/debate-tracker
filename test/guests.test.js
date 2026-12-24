@@ -203,3 +203,28 @@ test('a place in line is lost when no recording comes', windows, async t => {
   assert.match((await no(send(a, late[1], 'too late'), 400)).error, /Try transcribing yours again later/);
   assert.equal(await listed(a, late[1]), undefined);
 });
+
+test(
+  'a slow upload that the app does not see yet keeps its place while the page says it is sending',
+  windows,
+  async t => {
+    const site = await start(t, { GUEST_WAIT_MS: '600' }),
+      [a, b] = [site.client(), site.client()],
+      ids = [];
+    for (let i = 0; i < 3; i++) ids.push((await ok(create(a))).id);
+    const sign = (who, id) => who('PUT', `/guest/speeches/${id}/sending`);
+    await no(sign(b, ids[0]), 404);
+    for (const end = Date.now() + 1500; Date.now() < end; await new Promise(z => setTimeout(z, 100)))
+      for (const id of ids) await ok(sign(a, id));
+    assert.equal((await ok(b('GET', '/guest/speeches'))).full, true, 'long after 600 ms');
+    await ok(send(a, ids[0], 'slow, it came late'));
+
+    // Two pages go silent, others take the places, and a late sign does not take them back
+    await until(async () => !(await ok(b('GET', '/guest/speeches'))).full, 'A place');
+    await add(b, 'one');
+    const last = (await ok(create(b))).id;
+    await ok(sign(a, ids[1]));
+    await ok(send(b, last, 'two'));
+    await no(send(a, ids[1], 'too late'), 400);
+  },
+);
