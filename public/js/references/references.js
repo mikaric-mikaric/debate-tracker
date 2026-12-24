@@ -20,7 +20,16 @@ import {
 import { sharedNote } from '../sharing/share.js';
 import { editFile } from './edit.js';
 import { about, fileButtons } from './files.js';
-import { fileUrl, isReading, keepReading, readingNow, readingPart, stopReading, toggleReading } from './reading.js';
+import {
+  editText,
+  fileUrl,
+  isReading,
+  keepReading,
+  readingNow,
+  readingPart,
+  stopReading,
+  toggleReading,
+} from './reading.js';
 
 export const references = {
   name: 'references',
@@ -80,6 +89,15 @@ function row(r) {
       'div',
       { className: 'acts' },
       ...fileButtons(r, fileUrl(r), 'ro-' + r.id, isReading(r), () => toggleReading(r)),
+      r.can && r.type !== 'pdf'
+        ? el('button', {
+            className: 'mini ed',
+            id: 'rt-' + r.id,
+            textContent: tr`Edit text`,
+            ariaLabel: tr`Edit the text of ${r.title}`,
+            onclick: () => editText(r),
+          })
+        : null,
       r.can ? editButton('re-' + r.id, r.title, () => editFile(r)) : null,
       r.can ? deleteButton('rx-' + r.id, r.title, () => remove(r)) : null,
     ),

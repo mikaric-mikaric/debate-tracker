@@ -222,6 +222,31 @@ test('learning materials that are reference files', async t => {
   assert.equal((await guest('GET', `/public/library/${key}/items/${g.id}/file`)).status, 200);
   await no(guest('GET', `/public/library/${key}/items/${c.id}/file`), 404);
 
+  // Whoever may change the file edits its text from the material: the coach, admins, and the speaker who added it.
+  // What the page is told (canEdit) is what the server then allows.
+  const mine = await ok(upload(p1, 'mine.txt', 'mine\n'));
+  await ok(p1('POST', '/references', { file: mine.id, teams: [t1], title: 'Mine' }));
+  await ok(material({ file: (await refOf(t1, 'Mine')).id }));
+  const boss = await site.admin(),
+    editable = async who =>
+      Object.fromEntries((await ok(who('GET', '/teams/' + t1))).materials.map(m => [m.link, m.canEdit]));
+  assert.deepEqual(await editable(coach), { Case: false, Guide: true, Mine: true }, 'not a PDF');
+  assert.deepEqual(await editable(boss), { Case: false, Guide: true, Mine: true });
+  assert.deepEqual(await editable(p1), { Case: false, Guide: false, Mine: true });
+  assert.deepEqual(await editable(p2), { Case: false, Guide: false, Mine: false });
+  const ofMine = (await ok(p1('GET', '/teams/' + t1))).materials.find(m => m.link === 'Mine');
+  assert.ok(!('file_by' in ofMine) && !('file_coach' in ofMine), 'whose file it is stays on the server');
+  await ok(p1('PUT', `/references/${ofMine.ref_id}/text`, { text: 'changed\n' }));
+  assert.equal(await p2.raw(`/items/${ofMine.id}/file`).then(r => r.text()), 'changed\n');
+  await no(p2('PUT', `/references/${ofMine.ref_id}/text`, { text: 'no' }), 403);
+  await no(p1('PUT', `/references/${g.ref_id}/text`, { text: 'no' }), 404, 'a file of a team they are not in');
+  // The guide is in M2. A coach who gets only M1 does not change it.
+  const moved = id => site.db().prepare('UPDATE teams SET coach_id = ? WHERE id = ?').run(id, t1);
+  moved(rival.me.id);
+  assert.deepEqual(await editable(rival), { Case: false, Guide: false, Mine: true });
+  await no(rival('PUT', `/references/${g.ref_id}/text`, { text: 'no' }), 404);
+  moved(coach.me.id);
+
   // Back to a web link; and a material whose file is deleted keeps its name without the file
   await ok(coach('PATCH', '/items/' + c.id, { link: 'example.org/case', comment: '', share: '' }));
   assert.equal((await ok(p1('GET', '/teams/' + t1))).materials.find(m => m.id === c.id).file, null);

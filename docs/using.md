@@ -20,7 +20,7 @@ What each tab does, and who may do what. Setting the site up is in [hosting.md](
 | Add, edit, delete skills, debates, materials | No | Own teams | All teams |
 | See reference files | Those released to them, and files that others in their team or group added | All in own teams | All |
 | Add reference files | Own files, shown at once | Own teams, with a schedule | All teams |
-| Change, edit, delete reference files | Own files | All in own teams | All |
+| Change, edit (also the text of `.md` and `.txt`), delete reference files | Own files | All in own teams | All |
 | Add, import, edit, delete motions in the motion bank | No | Own teams | All teams |
 | Mark motions as practised (from any origin) | Own, and sees only their own | Every speaker's | Anyone's |
 | Share debates, materials and files on a page of their own | Own reference files | Own teams | All teams (on the page of whoever added it) |
@@ -148,11 +148,11 @@ PDFs open in the browser; Markdown and text files are shown on the page, and eve
 
 Speakers can add files too. A speaker's file shows at once, with no date or debate to wait for. Everyone in the team or group and the coach see it, with the name of the speaker who added it. The speaker who added it, the coach and admins can change or delete it. A speaker can also share their own files outside the team, on a shared page of their own, as the coach does.
 
-**Editing Markdown and text files.** Whoever may change a file can edit a Markdown or text file on the page: open it, then **Edit**. The editor has **Write** and **Preview**, and buttons for bold, italic, headings, lists, quotes and links. **Save** keeps the changes, **Discard changes** drops them. A file that is in several teams changes in all of them. The same editor is used for the notes on speeches (self-study note and coach feedback) and on skill levels.
+**Editing Markdown and text files.** Whoever may change a file can edit a Markdown or text file on the page: press **Edit text** in the list, or open the file and press **Edit**. (**Edit** in the list changes the title, the description and when pupils see it.) The editor for Markdown has **Write** and **Preview**, and buttons for bold, italic, headings, lists, quotes and links; a text file has only the text box. **Save** keeps the changes, **Discard changes** drops them. With unsaved changes, the file cannot be closed and no other file opened in its place. A file that is in several teams changes in all of them. When two people edit a file at the same time, the last one to save wins. A text of more than about 1.5 MB cannot be saved here. The Markdown editor is also used for the notes on speeches (self-study note and coach feedback) and on skill levels.
 
 ### A reference file as a learning material
 
-When a coach adds or edits a learning material, the box **Link or local material name** takes a web link or the name of a reference file. Typing suggests the files of this team's References tab and the files the coach shares on their page. Pupils open a file through the material at once, even if References would show it to them later. Shared on the coach's page, the material's file opens there too. If the file is deleted from References, the material keeps its name but no longer opens it.
+When a coach adds or edits a learning material, the box **Link or local material name** takes a web link or the name of a reference file. Typing suggests the files of this team's References tab and the files the coach shares on their page. A Markdown or text file is read under the material, and whoever may change the file has **Edit** there too; it is the same file, so References shows the change as well. Pupils open a file through the material at once, even if References would show it to them later. Shared on the coach's page, the material's file opens there too. If the file is deleted from References, the material keeps its name but no longer opens it.
 
 ## Sharing outside the team
 
