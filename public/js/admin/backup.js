@@ -1,7 +1,8 @@
-// Download backup, on the control panel. The server needs a while to make the file. Meanwhile the page says how far it
+// The section Backup of the control panel, with Download backup. The server needs a while to make the file. Meanwhile the page says how far it
 // is, and when it is ready the download starts by itself.
 import { $, api, el, tr } from '../core.js';
 import { sizeOf } from '../references/files.js';
+import { section } from './parts.js';
 
 const FILE = '/api/admin/backup/file',
   OFTEN = 1500, // milliseconds between two looks at how far it is
@@ -11,14 +12,24 @@ let now = { state: 'none' }; // what the server said last; it stays when an admi
 
 const making = () => now.state === 'making';
 
-export const backupLine = () =>
-  el(
-    'p',
-    { className: 'soft' },
-    tr`A copy of the whole database is saved on this server every day. Download a backup now and then and keep it somewhere else, in case the server is lost. With it and the app's code, the site can be set up again. It holds all accounts and transcripts, and the passwords for email and Google sign-in, so keep it private.` +
-      ' ',
-    el('button', { className: 'mini', id: 'backup', textContent: name(), ariaDisabled: making(), onclick: start }),
-    el('span', { id: 'backup-state', role: 'status' }, ...news()),
+export const backupSection = () =>
+  section(
+    tr`Backup`,
+    null,
+    el('p', {
+      className: 'soft',
+      textContent: tr`The database is copied on this server every day. Download a backup now and then and keep it somewhere else, in case the server is lost.`,
+    }),
+    el('p', {
+      className: 'soft',
+      textContent: tr`With the backup and the app's code, the site can be set up again. It holds all accounts and transcripts, and the passwords for email and Google sign-in, so keep it private.`,
+    }),
+    el(
+      'p',
+      {},
+      el('button', { className: 'mini', id: 'backup', textContent: name(), ariaDisabled: making(), onclick: start }),
+      el('span', { id: 'backup-state', role: 'status' }, ...news()),
+    ),
   );
 const name = () => (making() ? tr`Preparing the backup: ${now.progress}%` : tr`Download backup`);
 function news() {
