@@ -315,6 +315,7 @@ test('without signing in: the timer, then a speech that is transcribed, download
   await mia.locator('#save').click();
   await mia.locator('.visitors').getByText('No comments yet.').waitFor();
   await mia.locator('#g-stop').click();
+  await mia.locator('#save').click();
   await mia.locator('#g-share').waitFor();
   await mia.locator('#g-del').click();
   await mia.locator('#save').click();

@@ -2,8 +2,7 @@
 import { $, api, confirmDelete, copyText, dayOf, dialog, el, pad, state, toast, tr, update } from '../core.js';
 import { linkBox, sharedLink } from '../sharing/share.js';
 import { visitorComment } from '../sharing/visitor-comment.js';
-import { progress, underWay } from '../speeches/groups.js';
-import { clock } from '../timer/timing.js';
+import { lengthOf, progress, underWay } from '../speeches/groups.js';
 import { later, stopWaiting } from './transcribe.js';
 
 const SOON = 4, // seconds between two looks while it is not ready
@@ -53,11 +52,7 @@ export async function ownSpeech(id) {
 const backLink = () =>
   el('a', { href: '#transcribe', id: 'g-back', className: 'back', textContent: '← ' + tr`All your speeches` });
 
-// "7:12 long, 1043 words, 145 words per minute", as on the speech of a team (speeches/speech.js)
-function lengthOf(s) {
-  const pace = s.seconds >= 30 ? ', ' + tr`${Math.round((s.words / s.seconds) * 60)} words per minute` : '';
-  return tr('{0} long, {1} words', clock(s.seconds || 0), s.words) + pace;
-}
+const button = (id, textContent, onclick) => el('button', { className: 'mini', id, textContent, onclick });
 
 function contents(s, address, load) {
   const done = s.status === 'done',
@@ -69,27 +64,26 @@ function contents(s, address, load) {
       className: 'facts',
       textContent: [s.name, dayOf(s.uploaded), done ? lengthOf(s) : null].filter(Boolean).join(' · '),
     }),
-    ...(done
-      ? transcript(s, address, load)
-      : [el('p', { className: s.status === 'failed' ? 'bad' : 'soft', textContent: progress(s) })]),
     el(
       'div',
       { className: 'acts' },
-      el('button', { className: 'mini', id: 'g-del', textContent: tr`Delete`, onclick: () => remove(address, title) }),
+      ...(done
+        ? [
+            button('g-download', tr`Download`, () => download(s)),
+            button('g-copy', tr`Copy transcript`, () => copyText(s.transcript, tr`Transcript copied.`)),
+            button('g-edit', tr`Edit transcript`, () => edit(s, address, load)),
+          ]
+        : []),
+      button('g-del', tr`Delete`, () => remove(address, title)),
     ),
+    ...(done
+      ? transcript(s, address, load)
+      : [el('p', { className: s.status === 'failed' ? 'bad' : 'soft', textContent: progress(s) })]),
   ];
 }
 
 function transcript(s, address, load) {
-  const button = (id, textContent, onclick) => el('button', { className: 'mini', id, textContent, onclick });
   return [
-    el(
-      'div',
-      { className: 'acts' },
-      button('g-download', tr`Download`, () => download(s)),
-      button('g-copy', tr`Copy transcript`, () => copyText(s.transcript, tr`Transcript copied.`)),
-      button('g-edit', tr`Edit transcript`, () => edit(s, address, load)),
-    ),
     sharing(s, address, load),
     el('div', { className: 'read plain-read' }, ...s.transcript.split(/\n{2,}/).map(p => el('p', { textContent: p }))),
     s.key || s.comments.length
@@ -174,5 +168,5 @@ function download(s) {
     new Blob([lines.filter(x => x !== null).join('\n') + '\n'], { type: 'text/plain;charset=utf-8' }),
   );
   el('a', { href: url, download: (safe || 'speech-' + day) + '.txt' }).click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 60e3); // some browsers read it only after a while
 }

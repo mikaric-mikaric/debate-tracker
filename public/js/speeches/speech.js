@@ -2,10 +2,9 @@
 import { $, api, confirmDelete, copyText, dialog, el, fill, nice, redraw, refresh, tr } from '../core.js';
 import { markdownNote } from '../markdown/draw.js';
 import { noteField } from '../markdown/editor.js';
-import { clock } from '../timer/timing.js';
 import { transcriptPart } from './comments.js';
 import { editDetails } from './details.js';
-import { facts, progress, tournamentOf } from './groups.js';
+import { facts, lengthOf, progress, tournamentOf } from './groups.js';
 import { roundName, tournamentName } from './names.js';
 import { forgetSpeech, reopen, toTournament } from './place.js';
 import { shareLine } from './share.js';
@@ -64,11 +63,6 @@ export function speechView(s, full) {
     ),
     ...(full ? transcriptPart(full) : []),
   ];
-}
-// "7:12 long, 1043 words, 145 words per minute"
-function lengthOf(s) {
-  const pace = s.seconds >= 30 ? ', ' + tr`${Math.round((s.words / s.seconds) * 60)} words per minute` : '';
-  return tr('{0} long, {1} words', clock(s.seconds || 0), s.words) + pace;
 }
 
 function buttons(s, full, title, group) {
