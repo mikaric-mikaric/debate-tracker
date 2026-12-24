@@ -6,7 +6,6 @@ contract, and who writes it: .claude/CLAUDE.md -->
 
 - **Written by:** <model>
 - **Carried out by:** <model>
-- **Starts from commit:** <hash>
 
 ## Goal
 

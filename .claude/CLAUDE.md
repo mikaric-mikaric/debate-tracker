@@ -57,8 +57,8 @@ A contract lets a cheaper model write the code without finding out or deciding a
 
 1. Opus or Fable writes it. Copy `.claude/contracts/TEMPLATE.md` to `.claude/contracts/<version>-<name>.md` and fill it in after reading the code that it touches.
 2. The same model writes the acceptance tests, and sees them fail because the feature is missing. Commit both, but push only when the tests pass.
-3. Give each contract to a `general-purpose` agent with `model: sonnet`, or `model: haiku` for translations, docs and simple styles. The prompt is "Carry out .claude/contracts/<file>" and nothing that the contract already says.
-4. Contracts that run at the same time share no files, and each agent gets `isolation: worktree`. Change files that several need (`lib/routes.js`, `lib/db/upgrades.js`, `public/rules.js`, `public/style.css`, `package.json`) yourself, and commit that before they start.
+3. Give the contract to a `general-purpose` agent with `model: sonnet`, or `model: haiku` for translations, docs and simple styles. The prompt is "Carry out .claude/contracts/<file>" and nothing that the contract already says.
+4. Several contracts can run at the same time if they share no files. First change the files that several need (`lib/routes.js`, `lib/db/upgrades.js`, `public/rules.js`, `public/style.css`) yourself and commit that. Then give each agent `isolation: worktree`, and start its prompt with "First run `git switch -c <name> <hash of your last commit>`", because a worktree starts from `main` and would not have the contract. Afterwards `git merge <name>` each one, run the checks again on the result, and remove what is left with `git worktree remove` and `git branch -d`.
 5. When an agent reports that the contract is wrong, correct the contract, not only the code.
 6. Then the review, as above.
 

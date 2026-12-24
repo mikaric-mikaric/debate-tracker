@@ -23,6 +23,9 @@ Thumbs.db
 /CLAUDE.md
 CLAUDE.local.md
 
+# Copies of the code that Claude Code's agents work in
+/.claude/worktrees/
+
 # Test coverage report
 /coverage/
 
