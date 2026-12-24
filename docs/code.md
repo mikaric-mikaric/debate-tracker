@@ -48,6 +48,8 @@ Each feature has a folder in `lib/` (server) and one with the same or a similar 
 
 In the main folder: `server.js` starts the app, `app.js` does the same on cPanel, `create-admin.js` and `remind.js` are commands, and `transcribe.py` turns one recording into text. `tools/load-test.js` is the load test.
 
+`.claude/` is for work with Claude Code: `CLAUDE.md` has the rules, `agents/reviewer.md` is the agent that reviews every version before it reaches `main`, and `contracts/` has the template for features that several agents build. The app does not use it.
+
 ## What happens to a request
 
 `lib/http/handler.js` does this, in this order:

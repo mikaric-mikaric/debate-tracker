@@ -19,8 +19,9 @@ node_modules/
 .DS_Store
 Thumbs.db
 
-# Private notes for Claude Code (names the live server)
-CLAUDE.md
+# Private notes for Claude Code (they name the live server). The rules that everyone shares are in .claude/CLAUDE.md
+/CLAUDE.md
+CLAUDE.local.md
 
 # Test coverage report
 /coverage/
