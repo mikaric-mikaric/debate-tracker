@@ -409,13 +409,31 @@ test('Upload speech and Timer always have the same size, and Start is above the 
     await page.setViewportSize({ width, height });
     for (const tab of ['upload', 'timer', 'training']) {
       await page.locator('#view-' + tab).click();
-      const [a, b] = [await box('#view-upload'), await box('#view-timer')];
+      // Both in one go, because the page may be scrolling
+      const [a, b] = await page.locator('.fixed').evaluateAll(all => all.map(e => e.getBoundingClientRect().toJSON()));
       assert.deepEqual([a.y, a.height], [b.y, b.height], `${tab} at ${width}`);
       assert.ok(Math.abs(a.width - b.width) < 1, `${tab} at ${width}: ${a.width} and ${b.width}`);
       const cut = await page.locator('.fixed').evaluateAll(all => all.some(e => e.scrollWidth > e.clientWidth));
       assert.equal(cut, false, `the text fits at ${width}`);
     }
   }
+  // On a phone, opening the Timer brings the clock and Start into view; on a computer the page stays where it is
+  const top = () => page.evaluate(() => globalThis.scrollY);
+  for (const [width, height, moves] of [
+    [390, 664, true],
+    [1280, 700, false],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.locator('#view-training').click();
+    await page.evaluate(() => globalThis.scrollTo(0, 0));
+    await page.locator('#view-timer').click();
+    await page.waitForTimeout(1000); // it scrolls smoothly
+    assert.equal((await top()) > 0, moves, `at ${width}`);
+    if (!moves) continue;
+    const [clock, go] = [await box('#tm-box'), await box('#tm-go')];
+    assert.ok(clock.y >= 16 && go.y + go.height <= height, `from ${clock.y} to ${go.y + go.height}`);
+  }
+
   const guest = await open();
   await guest.setViewportSize({ width: 390, height: 664 }); // a phone, without the browser's own bars
   const start = await guest.locator('#tm-go').boundingBox();

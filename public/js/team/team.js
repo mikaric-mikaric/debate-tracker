@@ -33,6 +33,7 @@ function press(tab) {
   state.tab = tab.name;
   tab.open?.();
   drawTeam();
+  tab.opened?.();
   if (tab.load) refresh();
 }
 

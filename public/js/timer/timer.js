@@ -1,6 +1,6 @@
 // The Timer tab, which is also the first page for people who are not signed in: a speech timer for practice rounds, with the bells, points of information and prep time of each format.
 // The formats and their rules are in timing.js, the clocks in clock.js and the sound in bells.js.
-import { $, el, field, fill, iconButton, select, state, tr } from '../core.js';
+import { $, el, field, fill, iconButton, select, smooth, state, tr } from '../core.js';
 import { canRing, isMuted, mute } from './bells.js';
 import {
   POI,
@@ -31,8 +31,16 @@ export const timer = {
   title: () => tr`Timer`,
   part: 'timer',
   draw: () => ($('tm-box') ? show() : build()),
+  opened: toClock,
 };
 connectTimer({ tick: show, change: build });
+
+// On a phone the header of the team fills most of the screen, so the page moves down past it, to the clock and Start.
+// It goes by the end of that header, because the tab itself still slides into place at this moment.
+function toClock() {
+  if (!matchMedia('(max-width: 760px)').matches) return;
+  scrollBy({ top: $('views').closest('header').getBoundingClientRect().bottom, behavior: smooth() });
+}
 
 const button = (id, textContent, onclick, more) => el('button', { id, textContent, onclick, ...more });
 
