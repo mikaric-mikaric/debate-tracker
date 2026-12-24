@@ -116,6 +116,9 @@
   display: grid;
   gap: 8px;
 }
+.reader .md-edit {
+  margin-top: 16px;
+}
 .md-bar {
   display: flex;
   flex-wrap: wrap;

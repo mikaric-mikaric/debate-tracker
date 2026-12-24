@@ -1,77 +1,79 @@
-// The file read on the References tab, under the list. A Markdown file that the reader may change has Edit, which puts
-// the editor in place of the text.
-import { $, api, el, getText, redraw, refresh, smooth, toast, tr } from '../core.js';
-import { markdownEditor } from '../markdown/editor.js';
-import { reader } from './files.js';
+// The file read on the References tab, under the list. A file that the reader may change has Edit, which puts the
+// editor in place of the text. Edit text in the list goes there directly.
+import { $, el, redraw, smooth, state, toast, tr } from '../core.js';
+import { closeFile, editFileText, focusOn, isMine, mayClose, openFile, openPart, textChanges } from './text-file.js';
 
 export const fileUrl = r => `/api/references/${r.id}/file`;
 
-let file = null, // { id, title, type, can, text }
-  editor = null, // while the file is edited; kept when the page is drawn again, so typing is never lost
-  changes = 0; // counts what happens here, so the tab knows when to draw itself again
-export const isReading = r => file?.id === r.id;
-export const readingNow = () => [file?.id, changes];
+const files = new Map(); // the team's id → its open file, see text-file.js
+const here = () => {
+  const file = files.get(state.cur?.id);
+  return file && isMine(file) ? file : null;
+};
+export const isReading = r => here()?.ref === r.id;
+export const readingNow = () => [here()?.ref, textChanges()];
 // The file was deleted, or is hidden again
 export function stopReading() {
-  file = editor = null;
-  changes++;
+  closeFile(files.get(state.cur.id));
+  files.delete(state.cur.id);
 }
-export const keepReading = list => file && !list.some(isReading) && stopReading();
+export const keepReading = list => files.has(state.cur.id) && !list.some(isReading) && stopReading();
 const show = focus => {
-  changes++;
   redraw();
-  $(focus)?.focus({ preventScroll: true });
+  focusOn(focus);
 };
+const moveToFile = () => $('ref-view')?.scrollIntoView({ behavior: smooth(), block: 'start' });
 
+// Opens a file in place of the one that is open. Gives nothing when that one has unsaved changes.
+async function read(r) {
+  if (!mayClose(here())) return null;
+  const file = await openFile({ ref: r.id, title: r.title, type: r.type, url: fileUrl(r), can: r.can }),
+    before = files.get(file.team);
+  // Asked again, because the reader may have typed something while the file was on its way
+  if (before && isMine(before) && !mayClose(before)) {
+    closeFile(file);
+    return null;
+  }
+  closeFile(before);
+  files.set(file.team, file);
+  return file;
+}
 export async function toggleReading(r) {
-  if (isReading(r)) return close();
+  if (isReading(r)) return mayClose(here()) && close();
   try {
-    const text = await getText(fileUrl(r));
-    file = { id: r.id, title: r.title, type: r.type, can: r.can, text };
-    editor = null;
+    if (!(await read(r))) return;
     show('ref-close');
-    $('ref-view')?.scrollIntoView({ behavior: smooth(), block: 'start' });
+    moveToFile();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+export async function editText(r) {
+  try {
+    const file = isReading(r) ? here() : await read(r);
+    if (!file) return;
+    await editFileText(file, 'ref-text');
+    show('ref-text');
+    moveToFile();
   } catch (e) {
     toast(e.message);
   }
 }
 function close() {
-  const { id } = file;
-  file = editor = null;
-  show('ro-' + id);
-}
-function edit() {
-  editor = markdownEditor('ref-text', file.text, { rows: 18 });
-  show('ref-text');
-}
-function discard() {
-  editor = null;
-  show('ref-edit');
-}
-async function save() {
-  const text = $('ref-text').value;
-  try {
-    await api('PUT', `/references/${file.id}/text`, { text });
-    file.text = text;
-    editor = null;
-    changes++;
-    toast(tr`Saved.`);
-    await refresh();
-    $('ref-edit')?.focus();
-  } catch (e) {
-    toast(e.message);
-  }
+  const { ref } = here();
+  stopReading();
+  show('ro-' + ref);
 }
 
 export function readingPart() {
+  const file = here();
   if (!file) return null;
-  const button = (id, textContent, onclick, more) =>
-    el('button', { className: 'mini', id, textContent, onclick, ...more });
-  const buttons = editor
-    ? [button('ref-save', tr`Save`, save, { className: 'main' }), button('ref-discard', tr`Discard changes`, discard)]
-    : [
-        file.type === 'md' && file.can ? button('ref-edit', tr`Edit`, edit) : null,
-        button('ref-close', tr`Close`, close, { ariaLabel: tr`Close ${file.title}` }),
-      ];
-  return reader('ref-view', file, el('div', { className: 'acts' }, ...buttons), editor);
+  const closing = el('button', {
+    className: 'mini',
+    id: 'ref-close',
+    textContent: tr`Close`,
+    ariaLabel: tr`Close ${file.title}`,
+    onclick: close,
+  });
+  return openPart(file, 'ref', show, closing);
 }

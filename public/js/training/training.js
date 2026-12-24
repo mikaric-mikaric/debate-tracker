@@ -18,6 +18,7 @@ import {
   whoWaits,
 } from './lists.js';
 import { drawSkills, skillsPanel } from './skills.js';
+import { keepTexts, textNow } from './texts.js';
 import { folded } from './ticks.js';
 
 export const training = {
@@ -79,6 +80,7 @@ const listPart = name =>
 function draw() {
   drawSkills();
   drawDue();
+  keepTexts();
   for (const name in LISTS) drawList(name);
 }
 function drawList(name) {
@@ -91,8 +93,9 @@ function drawList(name) {
   drawProgress(name, items);
   updateRows(
     $('list-' + name),
-    // A row looks different on another day and in another filter, so they are part of what it is drawn from
-    items.filter(item => passes(item, filter)).map(item => ({ ...item, today: today(), filter })),
+    // A row looks different on another day, in another filter and with its file open, so they are part of what it is
+    // drawn from
+    items.filter(item => passes(item, filter)).map(item => ({ ...item, today: today(), filter, text: textNow(item) })),
     item => itemRow(name, item),
     emptyText(name, items, filter),
   );

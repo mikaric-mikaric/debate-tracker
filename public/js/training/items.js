@@ -4,7 +4,6 @@ import {
   confirmDelete,
   dialog,
   el,
-  getText,
   newTab,
   nice,
   refresh,
@@ -14,10 +13,11 @@ import {
   tr,
   withTeams,
 } from '../core.js';
-import { readButton, reader, readName, webName } from '../references/files.js';
+import { webName } from '../references/files.js';
 import { shareChoices, sharedNote } from '../sharing/share.js';
 import { editIcons } from './icons.js';
 import { allDone, dueText, isLate, LISTS, size, titleOf, view } from './lists.js';
+import { fileUrl, readHere } from './texts.js';
 import { ticks } from './ticks.js';
 
 // list: 'debates' or 'materials'
@@ -48,7 +48,7 @@ export function itemRow(list, item) {
       () => editItem(list, item),
       () => remove(list, item, title),
     ),
-    link(list, item, title),
+    ...[link(list, item, title)].flat(),
     list === 'debates' && item.comment ? el('p', { className: 'note', textContent: item.comment }) : null,
     item.due ? el('p', { className: isLate(item) ? 'due late' : 'due', textContent: dueText(item) }) : null,
     ...ticks({
@@ -64,7 +64,7 @@ export function itemRow(list, item) {
   );
 }
 // A debate opens on YouTube. A material is a web link, or a reference file: a PDF opens in a new tab, a Markdown or text
-// file is read under the material.
+// file is read under the material (texts.js).
 function link(list, item, title) {
   if (item.file === 'pdf') return newTab(fileUrl(item), tr`Open file`);
   if (item.file) return readHere(item, title);
@@ -73,24 +73,6 @@ function link(list, item, title) {
     item.link,
     list === 'debates' ? tr`Watch on YouTube` : item.comment ? webName(item.link) : tr`Open link`,
   );
-}
-const fileUrl = item => `/api/items/${item.id}/file`;
-function readHere(item, title) {
-  const toggle = async () => {
-    const open = button.closest('li').querySelector('.reader');
-    try {
-      if (open) open.remove();
-      else {
-        const text = await getText(fileUrl(item));
-        button.after(reader('iv-' + item.id, { title, type: item.file, text }));
-      }
-      Object.assign(button, readName(title, !open));
-    } catch (e) {
-      toast(e.message);
-    }
-  };
-  const button = readButton(title, 'ir-' + item.id, false, toggle, 'mini read-item');
-  return button;
 }
 const remove = (list, item, title) =>
   confirmDelete(

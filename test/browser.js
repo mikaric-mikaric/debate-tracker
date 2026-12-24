@@ -206,6 +206,132 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   noErrors(ana);
 });
 
+test('the text of .txt and .md files is edited in References and on a learning material', async () => {
+  const coach = await site.signUp('ed', 'coach'),
+    [kim, lee] = await Promise.all(['kim', 'lee'].map(n => site.signUp(n, 'speaker')));
+  const { id } = await ok(coach('POST', '/teams', { name: 'Editors', emails: [kim.me.email, lee.me.email] }));
+  const { id: other } = await ok(coach('POST', '/teams', { name: 'Others', emails: [kim.me.email] }));
+  for (const [name, data] of [
+    ['plain.txt', 'First line\n**not bold**\n'],
+    ['guide.md', '# Guide\n'],
+  ]) {
+    const file = await ok(coach('POST', '/ref-files?name=' + name, Buffer.from(data)));
+    await ok(coach('POST', '/references', { file: file.id, teams: [id], title: name }));
+  }
+  const refs = (await ok(coach('GET', `/teams/${id}/references`))).refs,
+    ref = name => refs.find(r => r.title === name).id,
+    txt = ref('plain.txt'),
+    md = ref('guide.md');
+  await ok(coach('POST', '/items', { teams: [id], kind: 'material', file: txt }));
+  const { id: item } = (await ok(coach('GET', '/teams/' + id))).materials[0];
+  const textOf = r => coach.raw(`/references/${r}/file`).then(x => x.text());
+
+  // Edit text in the list opens the editor directly. A text file has no Markdown buttons.
+  const page = await open();
+  await signIn(page, 'ed@x.org', 'long-password-1');
+  await page.locator('#view-references').click();
+  await page.locator('#rt-' + txt).click();
+  const box = page.locator('#ref-text');
+  assert.equal(await box.inputValue(), 'First line\n**not bold**\n');
+  assert.equal(await page.locator('.md-bar').count(), 0);
+  await box.fill('Second line\n**not bold**\n');
+
+  // Nothing typed is lost: not by opening another file, and not by closing this one
+  await page.locator('#rt-' + md).click();
+  await page.locator('#tmsg').getByText('Save or discard your changes first.').waitFor();
+  await page.locator('#ro-' + txt).click();
+  assert.equal(await box.inputValue(), 'Second line\n**not bold**\n');
+  await page.locator('#ref-save').click();
+  await page.locator('#ref-view .plain').getByText('**not bold**').waitFor();
+  assert.equal(await textOf(txt), 'Second line\n**not bold**\n');
+
+  // Also not when the other file was asked for first and arrives late, after some typing
+  let arrive;
+  const wait = new Promise(z => (arrive = z));
+  await page.route(`**/references/${md}/file`, route => wait.then(() => route.continue()));
+  await page.locator('#ref-edit').click();
+  await box.waitFor();
+  await page.locator('#ro-' + md).click();
+  await box.fill('typed meanwhile');
+  const late = page.waitForResponse(`**/references/${md}/file`);
+  arrive();
+  await (await late).finished();
+  await page.locator('#toast:not([hidden])').getByText('Save or discard your changes first.').waitFor();
+  assert.equal(await box.inputValue(), 'typed meanwhile');
+
+  // And not by looking at another team in between
+  const goTo = async (team, name) => {
+    await page.evaluate(`location.hash = '#team-${team}'`);
+    await page.locator('h1').getByText(name).waitFor();
+  };
+  await goTo(other, 'Others');
+  assert.equal(await box.count(), 0);
+  await goTo(id, 'Editors');
+  assert.equal(await box.inputValue(), 'typed meanwhile');
+  await page.locator('#ref-discard').click();
+
+  // Markdown has its buttons; Discard changes keeps the old text
+  await page.locator('#rt-' + md).click();
+  await page.locator('#ref-text').fill('gone');
+  assert.equal(await page.locator('.md-tool').count(), 7);
+  await page.locator('#ref-discard').click();
+  await page.locator('#ref-view .md').getByText('Guide').waitFor();
+  assert.equal(await textOf(md), '# Guide\n');
+
+  // The same file as a learning material. What someone else does meanwhile draws the row again, and keeps the typing.
+  await page.locator('#ro-' + txt).click(); // open in References too
+  await page.locator('#ref-view .plain').waitFor();
+  await page.locator('#view-training').click();
+  await page.locator('#ir-' + item).click();
+  await page.locator(`#iv-${item}-edit`).click();
+  const inRow = page.locator(`#iv-${item}-text`);
+  await inRow.fill('Line\n'.repeat(60) + 'From Training');
+  const scrolled = await inRow.evaluate(b => (b.scrollTop = 300));
+  await ok(kim('PUT', `/items/${item}/done/${kim.me.id}`, { date: new Date().toISOString().slice(0, 10) }));
+  await page.evaluate("dispatchEvent(new HashChangeEvent('hashchange'))"); // loads the page again, as polling does
+  await page.locator('#prog-materials').getByText('1 of 1 completed').waitFor();
+  assert.match(await inRow.inputValue(), /From Training$/);
+  assert.equal(await page.evaluate('document.activeElement.id'), `iv-${item}-text`);
+  assert.equal(await inRow.evaluate(b => b.scrollTop), scrolled);
+  await goTo(other, 'Others');
+  await goTo(id, 'Editors');
+  assert.match(await inRow.inputValue(), /From Training$/);
+  await page.locator('#ir-' + item).click(); // Close, which has to wait
+  assert.match(await inRow.inputValue(), /From Training$/);
+  await page.locator(`#iv-${item}-save`).click();
+  await page.locator(`#iv-${item}-view .plain`).getByText('From Training').waitFor();
+  assert.match(await textOf(txt), /From Training$/);
+  await page.locator('#view-references').click();
+  await page.locator('#ref-view .plain').getByText('From Training').waitFor(); // not the old text
+
+  // The next person on this page does not get what the one before them typed
+  await page.locator('#ref-edit').click();
+  await box.fill('private draft');
+  await page.locator('#out').click();
+  await signIn(page, 'kim@x.org', 'long-password-1');
+  await page.evaluate(`location.hash = '#team-${id}'`);
+  await page.locator('#view-references').click();
+  await page.locator('#ro-' + txt).waitFor();
+  assert.equal(await box.count(), 0);
+  noErrors(page);
+
+  // A speaker reads the coach's file in both places, and has no way to edit it
+  const speaker = await open();
+  await signIn(speaker, 'kim@x.org', 'long-password-1');
+  await speaker.locator('#view-training').click();
+  await speaker.locator('#ir-' + item).click();
+  await speaker.locator(`#iv-${item}-view .plain`).waitFor();
+  assert.equal(await speaker.locator(`#iv-${item}-edit`).count(), 0);
+  await speaker.locator('#ir-' + item).click();
+  assert.equal(await speaker.locator(`#iv-${item}-view`).count(), 0);
+  await speaker.locator('#view-references').click();
+  await speaker.locator('#ro-' + txt).click();
+  await speaker.locator('#ref-view .plain').waitFor();
+  assert.equal(await speaker.locator('#ref-edit').count(), 0);
+  assert.equal(await speaker.locator('#rt-' + txt).count(), 0);
+  noErrors(speaker);
+});
+
 test('admin: first sign-in with a temporary password, then the control panel', async () => {
   const { out } = await site.createAdmin('boss@x.org', 'Boss');
   const temp = /password: (\S+)/.exec(out.toString())[1];

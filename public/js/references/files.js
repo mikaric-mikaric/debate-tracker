@@ -27,11 +27,13 @@ export const fileButtons = (f, url, id, isOpen, toggle) => [
   }),
 ];
 export const readButton = (title, id, isOpen, onclick, className = 'mini') =>
-  el('button', { className, id, onclick, ...readName(title, isOpen) });
-export const readName = (title, isOpen) => ({
-  textContent: isOpen ? tr`Close` : tr`Read`,
-  ariaLabel: isOpen ? tr`Close ${title}` : tr`Read ${title}`,
-});
+  el('button', {
+    className,
+    id,
+    onclick,
+    textContent: isOpen ? tr`Close` : tr`Read`,
+    ariaLabel: isOpen ? tr`Close ${title}` : tr`Read ${title}`,
+  });
 
 // A file read on the page: { title, type, text }. buttons: beside its title. editor: in place of its text.
 export const reader = (id, file, buttons, editor) =>

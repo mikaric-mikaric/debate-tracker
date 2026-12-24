@@ -12,19 +12,22 @@ export const fill = (box, ...contents) => box.replaceChildren(...contents.filter
 
 // Draws a part of the page again only when something it shows has changed, so keyboard focus and scrolling stay when
 // the page refreshes itself. shows: everything it is drawn from. make(): its new contents, as a list.
-// What had the focus gets it back, by its id.
+// What had the focus gets it back, by its id, and a text box stays scrolled to where its reader is typing.
 export function update(box, shows, make) {
   const signature = JSON.stringify([shows, Lang.now()]);
   if (box.signature === signature) return;
   box.signature = signature;
-  const focus = box.contains(document.activeElement) ? document.activeElement.id : '';
+  const active = document.activeElement,
+    focus = box.contains(active) ? active.id : '',
+    top = active?.scrollTop;
   fill(box, ...make());
-  if (focus) $(focus)?.focus({ preventScroll: true });
+  if (focus) giveFocus(focus, top, true);
 }
 // The same for a long list, row by row: a row that did not change stays in place. Each row has an id.
 export function updateRows(ul, rows, make, empty) {
   const active = document.activeElement,
     focus = ul.contains(active) ? active.id : '',
+    top = active?.scrollTop,
     old = new Map([...ul.children].map(li => [li.dataset.k, li]));
   const nodes = rows.map(row => {
     const signature = JSON.stringify(row),
@@ -41,7 +44,13 @@ export function updateRows(ul, rows, make, empty) {
   }
   if (nodes.length === ul.children.length && nodes.every((li, i) => li === ul.children[i])) return;
   ul.replaceChildren(...nodes);
-  if (focus) $(focus)?.focus();
+  if (focus) giveFocus(focus, top, active.tagName === 'TEXTAREA');
+}
+function giveFocus(id, top, preventScroll) {
+  const part = $(id);
+  if (!part) return;
+  part.focus({ preventScroll });
+  part.scrollTop = top;
 }
 // What a list says when there is nothing in it
 export const noRows = textContent => el('li', { className: 'none', textContent });
