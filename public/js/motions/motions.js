@@ -1,7 +1,7 @@
 // The Motions tab: motions from one origin at a time. Everyone filters and searches them, and picks one at random, or a
 // tough one, to prepare against a countdown. Each pupil marks the motions they practised.
 import { $, api, el, nice, noRows, redraw, select, state, toast, tr, update } from '../core.js';
-import { ticks } from '../training/ticks.js';
+import { ticks, whoTicks } from '../training/ticks.js';
 import { ORIGINS } from './origins.js';
 import { drawPrepare, prepare, shownMotion, stopPreparing } from './prepare.js';
 import { drawTough, forgetWeak, loadWeak, weakTypes } from './tough.js';
@@ -143,7 +143,8 @@ function drawList() {
 }
 function row(m) {
   const from = origin(),
-    done = state.cur.speakers.length && state.cur.speakers.every(s => m.practised[s.id]);
+    whose = whoTicks(),
+    done = whose.length && whose.every(s => m.practised[s.id]); // for a speaker, once they practised it themselves
   return el(
     'li',
     { className: done ? 'done' : '' },
@@ -178,7 +179,7 @@ function infoSlide(m) {
   const slide = el(
     'details',
     { className: 'm-slide', open: view.slides.has(m.id) },
-    el('summary', { textContent: tr`Info slide` }),
+    el('summary', { id: 'mi-' + m.id, textContent: tr`Info slide` }),
     el('p', { className: 'note', textContent: m.info }),
   );
   slide.ontoggle = () => (slide.open ? view.slides.add(m.id) : view.slides.delete(m.id));

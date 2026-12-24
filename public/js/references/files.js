@@ -4,7 +4,7 @@ import { dec, el, newTab, tr } from '../core.js';
 import { markdown } from '../markdown/draw.js';
 
 const kindOf = type => (type === 'pdf' ? 'PDF' : type === 'md' ? 'Markdown' : tr`Text`);
-const sizeOf = bytes =>
+export const sizeOf = bytes =>
   bytes < 1024 * 1024 ? tr`${Math.max(1, Math.round(bytes / 1024))} KB` : tr`${dec((bytes / 1048576).toFixed(1))} MB`;
 // "Markdown · 3 KB · notes.md"
 export const about = f => `${kindOf(f.type)} · ${sizeOf(f.size)} · ${f.name}`;

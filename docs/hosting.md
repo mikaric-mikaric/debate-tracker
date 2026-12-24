@@ -210,6 +210,7 @@ The database is brought up to date by itself, from any older version, the first 
 
 Changes to know about, when you come from a version before:
 
+- **1.34**: **Download backup** gives a zip with everything a new server needs, also the settings with their passwords. Before, it was only the database.
 - **1.33.1**: 1.33.0 stayed at "Loading…" on hosts where the web server sends the files in `public` itself, such as LiteSpeed on cPanel. Use 1.33.1 or newer there.
 - **1.33**: `db.js`, `mail.js`, `reminders.js`, `backup.js`, `directory.js`, the files that start with `test` and the folder `test-files` are no longer in the app's main folder. The old ones do nothing and can be deleted. The `data` folder can now also have `copies` and `incoming` in it, for files that are being sent; the app empties them itself.
 - **1.23**: teams keep their speakers, and can then grow to five.
@@ -226,16 +227,48 @@ The copies hold accounts, teams, progress and transcripts, so keep them private.
 
 If the power of the server fails, the last moments of changes can be missing from the database, but the file itself is not damaged.
 
-The copies are on the same server, so they are lost if the server is lost. Download one now and then: in the control panel, click **Download backup**. It makes a fresh copy of the database at that moment, so it is never older than the click. Keep it somewhere private, away from the server.
+### Download a backup
 
-To go back to a copy:
+The daily copies are on the same server, so they are lost if the server is lost. Download a backup now and then: in the control panel, click **Download backup**. The page shows how far it is, and the download starts by itself when the file is ready. On a slow server this can take some minutes. If it fails, the page says why, and the server log says more.
+
+The file is a zip. Together with the code of the app, it is all you need to set the site up again:
+
+| In the zip | What it is |
+|---|---|
+| `RESTORE.txt` | What to do with it |
+| `.env` | The settings, also those that were set in cPanel's form or in the service file. The ones of the server itself, such as `PORT`, are switched off with a `#` |
+| `data/tracker.db` | The whole database at that moment: accounts, teams, progress, motions, transcripts and reference files |
+| `data/uploads/` | Recordings that were still waiting to be transcribed |
+
+**Keep it somewhere private, away from the server.** It holds everyone's data, the email password and the Google secret. Every admin of the site can download it. The server deletes its own copy 15 minutes after the last download.
+
+Not in it: the files of Debate Directory and the speech model, which the app downloads again by itself, and the daily copies. The zip can hold up to 4 GB. If a site ever has more, copy the `data` folder and `.env` yourself, as below.
+
+### Set the site up again from a backup
+
+On a new server:
+
+1. Get the code from the repository. It must have the version in `RESTORE.txt` or a newer one.
+2. Set the app up [with Node](#run-it-with-node), [with Docker](#or-run-it-with-docker) or [with cPanel](#or-run-it-with-cpanel), but do not start it yet. `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `create-admin.js` are not needed.
+3. Unzip the backup in the app's folder, so that `.env` stands next to `server.js`. With the Linux service: `sudo chown -R debate: .env data`. With Docker, put the data into its volume:
+
+   ```
+   docker compose run --rm --no-deps -u root -v "$PWD/data:/restore:ro" app sh -c "cp -r /restore/. data/ && chown -R node:node data"
+   ```
+
+4. Look at `.env`. With Docker, set a value again when the line above it says so. If the site gets another address, change `BASE_URL` in `.env`, and the redirect address in your Google project. If the new server has more or fewer web servers in front of the app, change `TRUST_PROXY`.
+5. Start the app. Everyone signs in as before.
+
+For speech transcription, install its Python package again (see [Speech transcription](#speech-transcription-optional)). The Docker image has it already.
+
+### Go back to a copy on the same server
 
 1. Stop the app.
 2. In the `data` folder, move `tracker.db`, `tracker.db-wal` and `tracker.db-shm` somewhere else. The last two may not exist.
-3. Copy the backup into `data`, name it `tracker.db`, and make sure that the user that runs the app owns it.
+3. Copy the backup into `data`, name it `tracker.db`, and make sure that the user that runs the app owns it. In a downloaded backup, it is `data/tracker.db`.
 4. Start the app.
 
-With Docker, the copies are in the `backups` volume. `docker compose cp app:/app/backups ./backups-copy` gets them out.
+With Docker, the daily copies are in the `backups` volume. `docker compose cp app:/app/backups ./backups-copy` gets them out.
 
 To make a full copy yourself, stop the app, copy the whole `data` folder, and start it again. With Docker, the folder is in the `data` volume:
 

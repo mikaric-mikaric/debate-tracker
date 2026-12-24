@@ -8,6 +8,7 @@ const { sharedSite, tempDir, removeDir } = require('./helpers');
 const { transcriber } = require('./stand-ins/transcriber');
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { chromium } = require('playwright');
 
 const dir = tempDir('browser'),
@@ -145,6 +146,14 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   await ana.locator('#m-list .tick').first().click();
   await ana.locator('#toast').getByText('Marked as practised.').waitFor();
   assert.match((await texts(ana, '#m-list .tick')).join(), /^YouPractised [^,]*$/);
+  // The title turns grey for the speaker who practised it; for the coach, when everyone has
+  await ana.locator('#m-list li.done').waitFor();
+  const folded = coach.locator('#m-list .who-done summary');
+  await folded.focus();
+  await coach.evaluate(() => globalThis.document.dispatchEvent(new Event('visibilitychange'))); // the page looks for news at once
+  await coach.locator('#m-list').getByText('Practised by 1 of 2').waitFor();
+  assert.equal(await coach.locator('#m-list li.done').count(), 0);
+  assert.ok(await folded.evaluate(e => e === e.ownerDocument.activeElement), 'the line keeps the keyboard focus');
   await ana.locator('.m-about').getByRole('button', { name: 'Prepare' }).click();
   await ana.locator('#m-shown').getByText('This house would test').waitFor();
 
@@ -204,5 +213,36 @@ test('admin: first sign-in with a temporary password, then the control panel', a
   await admin.getByLabel('Repeat new password').fill('long-password-2');
   await admin.getByRole('button', { name: 'Save password' }).click();
   await admin.getByText('coach@x.org').first().waitFor();
+
+  // Download backup: the page answers at once, says how far it is, and saves the file when it is ready
+  let answers = [];
+  await admin.route('**/api/admin/backup', async route => {
+    if (!answers.length) return route.continue();
+    await route.fulfill({ json: answers.length > 1 ? answers.shift() : answers[0] });
+  });
+  const backup = admin.locator('#backup'),
+    saved = admin.waitForEvent('download');
+  await backup.click();
+  assert.match(await backup.textContent(), /^Preparing the backup: \d+%$/);
+  assert.match((await saved).suggestedFilename(), /^debate-tracker-backup-[\d-]+\.zip$/);
+  assert.equal(fs.readFileSync(await (await saved).path()).toString('latin1', 0, 2), 'PK', 'a zip');
+  await admin.locator('#backup-state').getByText('The backup is ready (').waitFor();
+  assert.equal(await backup.textContent(), 'Download backup');
+  const again = admin.waitForEvent('download');
+  await admin.locator('#backup-file').click();
+  await again;
+  // When it fails, the page says why, also after an admin has looked at another page
+  answers = [
+    { state: 'making', progress: 0 },
+    { state: 'making', progress: 40 },
+    { state: 'failed', error: 'The backup could not be made. database or disk is full' },
+  ];
+  await backup.click();
+  await admin.getByText('Preparing the backup: 40%').waitFor();
+  assert.equal(await backup.getAttribute('aria-disabled'), 'true');
+  await admin.locator('#me').click();
+  await admin.locator('#pf-name').waitFor();
+  await admin.goBack();
+  await admin.locator('#backup-state').getByText('The backup could not be made. database or disk is full').waitFor();
   noErrors(admin);
 });

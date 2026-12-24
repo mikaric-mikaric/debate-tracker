@@ -266,12 +266,12 @@ test('Debate Directory records', async t => {
   assert.equal((await mark(c, other.id, '2026-01-03')).status, 404, 'not someone outside the team');
   const marked = (await c('GET', `/teams/${id}/dd-motions`)).motions.find(m => m.text === text);
   assert.deepEqual(marked.practised, { [a.id]: '2026-01-02', [b.id]: '2026-01-03' });
+  const own = async who => (await who('GET', `/teams/${id}/dd-motions`)).motions.find(m => m.text === text).practised;
+  assert.deepEqual(await own(a), { [a.id]: '2026-01-02' }, 'a speaker gets only their own');
+  const picked = (await a('GET', `/teams/${id}/dd-motions/pick?q=${encodeURIComponent(text)}`)).motion;
+  assert.deepEqual([picked.text, picked.practised], [text, { [a.id]: '2026-01-02' }], 'also with Random motion');
   assert.equal((await mark(a, a.id, null)).status, 200);
-  assert.deepEqual(
-    (await a('GET', `/teams/${id}/dd-motions`)).motions.find(m => m.text === text).practised,
-    { [b.id]: '2026-01-03' },
-    'cleared; in a team, speakers see the marks of the others',
-  );
+  assert.deepEqual(await own(a), {}, 'cleared');
 });
 
 test('a lookup stops together with the app, and starts again with it', async t => {

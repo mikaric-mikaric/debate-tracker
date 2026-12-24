@@ -1,11 +1,8 @@
 'use strict';
 // The control panel (people, roles, teams and groups, default skills, the order of the tabs, backups) and create-admin.js
-const { sharedSite, ok, no, until } = require('./helpers');
+const { sharedSite, ok, no } = require('./helpers');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { DatabaseSync } = require('node:sqlite');
 
 const site = sharedSite();
 let admin, db;
@@ -249,20 +246,17 @@ test('the admin sets the order of the tabs for everyone', async () => {
   await no(coach('PUT', '/admin/tabs', { tabs: order }), 403);
 });
 
-test('downloading a backup', async () => {
-  // Only admins: a complete copy of the database, with nothing left behind on the server
-  const [coach, speaker] = [people.trainer, people.sp1];
-  await no(coach('GET', '/admin/backup'));
-  await no(speaker('GET', '/admin/backup'));
-  await no(site.client()('GET', '/admin/backup'), 401);
-  const copy = await admin('GET', '/admin/backup');
-  assert.equal(copy.status, 200);
-  assert.match(copy.headers.get('content-disposition'), /^attachment; filename="tracker-\d{4}-\d\d-\d\d-\d{4}\.db"$/);
-  const file = path.join(site.dir, 'downloaded.db');
-  fs.writeFileSync(file, copy.file);
-  const d = new DatabaseSync(file, { readOnly: true });
-  assert.ok(d.prepare("SELECT 1 x FROM users WHERE username = 'trainer@x.org'").get());
-  d.close();
-  const left = () => fs.readdirSync(path.join(site.dir, 'backups'));
-  await until(() => !left().length, 'Deleting the temporary copy');
+test('only admins make and download a backup', async () => {
+  const [coach, speaker, visitor] = [people.trainer, people.sp1, site.client()];
+  for (const [method, url] of [
+    ['POST', '/admin/backup'],
+    ['GET', '/admin/backup'],
+    ['GET', '/admin/backup/file'],
+  ]) {
+    await no(coach(method, url));
+    await no(speaker(method, url));
+    await no(visitor(method, url), 401);
+  }
+  assert.equal((await ok(admin('GET', '/admin/backup'))).state, 'none', 'their tries started nothing');
+  await no(admin('GET', '/admin/backup/file'), 404);
 });

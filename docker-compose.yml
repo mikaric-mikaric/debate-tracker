@@ -4,6 +4,7 @@ services:
     restart: unless-stopped
     environment:
       TRUST_PROXY: ${TRUST_PROXY:-1}
+      BACKUP: ${BACKUP:-on}
       DIRECTORY: ${DIRECTORY:-on}
       TRANSCRIBE: ${TRANSCRIBE:-on}
       TRANSCRIBE_MODEL: ${TRANSCRIBE_MODEL:-small}

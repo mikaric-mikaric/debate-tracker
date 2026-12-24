@@ -32,7 +32,7 @@ Each feature has a folder in `lib/` (server) and one with the same or a similar 
 | `directory/` | Debate Directory. The work with its large files is in `process/`, which runs as its own process |
 | `sharing/` | Sharing outside the team, and visitors' comments |
 | `mail/` | Email, and the daily reminders |
-| `backups/` | Daily and monthly backups. The copy itself is made by `copy.js`, in its own process |
+| `backups/` | Daily and monthly backups, and the zip that admins download. They are made in `process/`, which runs as its own process |
 | `admin/` | The control panel |
 | `translations/` | Serbian, one file for each part of the site |
 
@@ -69,7 +69,7 @@ A `GET` answer has an `ETag`, a code made from its contents. The page asks for t
 
 - Do not run one query for each row of a list. Get what the list needs in one query.
 - Lists of speeches leave out the transcripts, and lists of files leave out the contents.
-- Slow work runs in a process of its own (`lib/backups/copy.js`, `lib/directory/process/`, `transcribe.py`), one at a time.
+- Slow work runs in a process of its own (`lib/backups/process/`, `lib/directory/process/`, `transcribe.py`), one at a time.
 - Between a check and the change that depends on it there must be no `await`, or another request can come in between. Put changes that belong together in `tx`.
 
 ## The page
@@ -146,7 +146,7 @@ Write the English text in the code: ``tr`Add a debate` `` or `tr('Add a debate')
 
 ### A setting
 
-Add it to `lib/config.js` and to the table in [hosting.md](hosting.md#settings-environment-variables). For Docker, also add it to `docker-compose.yml`.
+Add it to `lib/config.js`, there also to the list `OF_THE_SITE` or `OF_THE_SERVER` for backups, and to the table in [hosting.md](hosting.md#settings-environment-variables). For Docker, also add it to `docker-compose.yml`.
 
 ## Rules that the tests check
 

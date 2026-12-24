@@ -28,6 +28,7 @@ What each tab does, and who may do what. Setting the site up is in [hosting.md](
 | Change or delete a planned tournament | Own | Current pupils' | Everyone's |
 | Set the default skills for new teams | No | No | Yes |
 | Manage accounts | No | No | Yes |
+| Download a backup of the whole site, with its settings and their passwords | No | No | Yes |
 
 Each team has one coach and from 1 to 5 speakers, so it fits every format from Lincoln-Douglas (one speaker) to World Schools (up to five). A coach can have many teams, and a speaker can be in many teams. Progress and skill levels are separate in each team. An admin can also be a team's coach.
 
