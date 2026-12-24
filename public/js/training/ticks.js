@@ -6,6 +6,12 @@ import { act, el, isGroup, label, refresh, state, toast, today, tr } from '../co
 // A group's coach sees lists with a line for each student folded away, because a group can have 30
 export const folded = () => isGroup() && state.cur.manage;
 
+// Whose boxes the reader sees: a speaker only their own, a coach or an admin everyone's
+export const whoTicks = () => {
+  const { speakers, manage } = state.cur;
+  return manage ? speakers : speakers.filter(s => s.id === state.me.id);
+};
+
 // t.id       the start of the boxes' ids
 // t.done     the day each speaker ticked it, by speaker id
 // t.put      (speaker, day or null) saves it
@@ -14,12 +20,15 @@ export const folded = () => isGroup() && state.cur.manage;
 // t.count    (how many, of how many) the line over the folded boxes
 // t.opened   a Set that remembers which are unfolded
 export function ticks(t) {
-  const { speakers, manage } = state.cur;
-  if (!manage) return speakers.filter(s => s.id === state.me.id).map(s => box(t, s));
+  const speakers = whoTicks();
+  if (!state.cur.manage) return speakers.map(s => box(t, s));
   const all = el(
     'details',
     { className: 'who-done', open: t.opened.has(t.id) },
-    el('summary', { textContent: t.count(speakers.filter(s => t.done[s.id]).length, speakers.length) }),
+    el('summary', {
+      id: t.id + '-all',
+      textContent: t.count(speakers.filter(s => t.done[s.id]).length, speakers.length),
+    }),
     el('div', {}, ...speakers.map(s => box(t, s))),
   );
   all.ontoggle = () => (all.open ? t.opened.add(t.id) : t.opened.delete(t.id));

@@ -145,6 +145,14 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   await ana.locator('#m-list .tick').first().click();
   await ana.locator('#toast').getByText('Marked as practised.').waitFor();
   assert.match((await texts(ana, '#m-list .tick')).join(), /^YouPractised [^,]*$/);
+  // The title turns grey for the speaker who practised it; for the coach, when everyone has
+  await ana.locator('#m-list li.done').waitFor();
+  const folded = coach.locator('#m-list .who-done summary');
+  await folded.focus();
+  await coach.evaluate(() => globalThis.document.dispatchEvent(new Event('visibilitychange'))); // the page looks for news at once
+  await coach.locator('#m-list').getByText('Practised by 1 of 2').waitFor();
+  assert.equal(await coach.locator('#m-list li.done').count(), 0);
+  assert.ok(await folded.evaluate(e => e === e.ownerDocument.activeElement), 'the line keeps the keyboard focus');
   await ana.locator('.m-about').getByRole('button', { name: 'Prepare' }).click();
   await ana.locator('#m-shown').getByText('This house would test').waitFor();
 

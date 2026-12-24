@@ -144,12 +144,19 @@ test('the motion bank', async () => {
   await no(put(coach, zoo, s[3], '2026-03-01'), 404); // not in this team
   await no(put(other, zoo, s[7], '2026-03-01'), 404);
   await ok(put(s[2], zoo, s[2], null));
-  const m = (await bank(s[1])).find(x => x.id === zoo);
-  assert.deepEqual(m.practised, { [s[0].me.id]: '2026-03-01', [s[1].me.id]: '2026-03-02' }, 'teammates see each other');
+  const marks = async who => (await bank(who)).find(x => x.id === zoo).practised;
   await ok(put(s[0], zoo, s[0], '2026-03-04')); // a new date replaces the old one
-  assert.equal((await bank(s[1])).find(x => x.id === zoo).practised[s[0].me.id], '2026-03-04');
+  const both = { [s[0].me.id]: '2026-03-04', [s[1].me.id]: '2026-03-02' };
+  assert.deepEqual(await marks(coach), both);
+  assert.deepEqual(await marks(admin), both);
+  assert.deepEqual(
+    await marks(s[1]),
+    { [s[1].me.id]: '2026-03-02' },
+    "a speaker gets only their own, not a teammate's",
+  );
+  assert.deepEqual(await marks(s[2]), {}, 'and none when only teammates practised it');
 
-  // In a group, a student sees only their own marks; the coach sees everyone's
+  // The same in a group
   const [g1, g2] = [s[3], s[4]];
   await ok(put(g1, gzoo, g1, '2026-03-01'));
   await ok(put(g2, gzoo, g2, '2026-03-01'));
