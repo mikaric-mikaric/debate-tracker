@@ -51,7 +51,8 @@ export const progress = s =>
   ({
     uploading: tr`Uploading…`,
     queued: tr`Waiting to be transcribed…`,
-    running: tr`Transcribing… ${Math.round((s.progress || 0) * 100)}%`,
+    // A short recording is done in one go, so there is no number to show for it
+    running: s.progress ? tr`Transcribing… ${Math.round(s.progress * 100)}%` : tr`Transcribing…`,
     failed: Lang.error(s.error),
   })[s.status] || '';
 export const underWay = s => ['uploading', 'queued', 'running'].includes(s.status);

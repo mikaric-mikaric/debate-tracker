@@ -396,6 +396,43 @@ test('admin: backup and the speeches of guests have sections of their own', asyn
   noErrors(boss);
 });
 
+test('Upload speech and Timer always have the same size, and Start is above the options', async () => {
+  const page = await open();
+  await signIn(page, 'coach@x.org', 'long-password-1');
+  const box = id => page.locator(id).boundingBox();
+  for (const [width, height] of [
+    [1280, 900],
+    [700, 900],
+    [390, 844],
+    [320, 640],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const tab of ['upload', 'timer', 'training']) {
+      await page.locator('#view-' + tab).click();
+      const [a, b] = [await box('#view-upload'), await box('#view-timer')];
+      assert.deepEqual([a.y, a.height], [b.y, b.height], `${tab} at ${width}`);
+      assert.ok(Math.abs(a.width - b.width) < 1, `${tab} at ${width}: ${a.width} and ${b.width}`);
+      const cut = await page.locator('.fixed').evaluateAll(all => all.some(e => e.scrollWidth > e.clientWidth));
+      assert.equal(cut, false, `the text fits at ${width}`);
+    }
+  }
+  const guest = await open();
+  await guest.setViewportSize({ width: 390, height: 664 }); // a phone, without the browser's own bars
+  const start = await guest.locator('#tm-go').boundingBox();
+  assert.ok(start.y + start.height <= 664, `Start ends at ${start.y + start.height}`);
+  assert.ok(start.y < (await guest.locator('#tm-format').boundingBox()).y);
+
+  // A short recording has no progress to show until it is done
+  await guest.locator('#go-upload').click();
+  await guest
+    .locator('#g-file')
+    .setInputFiles({ name: 'a.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('short one') });
+  await guest.locator('#g-send').click();
+  await guest.locator('#g-list').getByText('Transcribing…', { exact: true }).waitFor();
+  noErrors(page);
+  noErrors(guest);
+});
+
 test('without signing in: during a long upload the page says that it is still sending', async () => {
   const page = await open();
   await page.clock.install();

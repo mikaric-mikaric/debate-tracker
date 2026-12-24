@@ -92,19 +92,31 @@ header .who b {
   background-size: 100% 100%;
   color: var(--ink);
 }
-/* Uploading a speech and the timer are what most people come for, so they come first and look like buttons until they are open */
+/* Uploading a speech and the timer are what most people come for, so they come first and look like buttons, a little above
+   the sheet. Both always have the same width and height, whichever is open: the open one is white.
+   (An orange line would vanish on the orange header, and make the button look shorter.) */
 .tabs-fixed {
-  display: flex;
-  align-items: flex-end;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-self: flex-start;
+  gap: 8px;
+  margin-right: 8px;
 }
 .views .fixed {
   display: inline-flex;
-  flex: none;
-  white-space: nowrap;
   align-items: center;
+  justify-content: center;
   gap: 10px;
-  margin-right: 8px;
+  min-height: 50px;
+  white-space: nowrap;
   font-weight: 800;
+  background-color: var(--black);
+  color: #fff;
+}
+.views .fixed[aria-pressed='true'] {
+  background: #fff;
+  color: #0a0a0a;
 }
 .views [data-v='upload']::before {
   content: '';
@@ -122,13 +134,6 @@ header .who b {
   background: var(--hot);
   mask: var(--i-clock) center/contain no-repeat;
 }
-/* Ends a little above the sheet, so it does not look like an open tab on the black Training sheet */
-.views .fixed[aria-pressed='false'] {
-  align-self: flex-start;
-  min-height: 50px;
-  background-color: var(--black);
-  color: #fff;
-}
 @media (hover: hover) {
   .views [aria-pressed='false']:hover {
     background-size: 100% 6px;
@@ -142,21 +147,8 @@ header .who b {
   }
   .tabs-fixed {
     flex: 1 1 100%;
-    gap: 10px;
+    grid-auto-columns: minmax(0, 1fr);
     margin: 0 20px 14px;
-  }
-  .views .fixed {
-    flex: 1 1 0;
-    justify-content: center;
-    margin: 0;
-  }
-  /* Open, it stays a button, with an orange line under it, so it does not look like a tab cut off from its sheet */
-  .views .fixed[aria-pressed='true'] {
-    align-self: auto;
-    min-height: 50px;
-    background: var(--black);
-    color: #fff;
-    box-shadow: inset 0 -5px 0 var(--hot);
   }
   .views button {
     padding: 10px 8px;
@@ -177,7 +169,7 @@ header .who b {
   }
   .views .fixed {
     gap: 6px;
-    padding-inline: 10px;
+    padding-inline: 4px;
   }
 }
 /* A group's students, folded away */

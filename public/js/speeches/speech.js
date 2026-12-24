@@ -31,8 +31,8 @@ export function speechView(s, full) {
       className: s.status === 'failed' ? 'bad' : 'soft',
       textContent: s.status === 'done' ? lengthOf(s) : progress(s),
     }),
-    s.status === 'running'
-      ? el('progress', { max: 1, value: s.progress || 0, ariaLabel: tr`Transcription progress` })
+    s.status === 'running' && s.progress
+      ? el('progress', { max: 1, value: s.progress, ariaLabel: tr`Transcription progress` })
       : null,
     full && (s.may.owner || full.share) ? shareLine(s, full) : null,
     el('div', { className: 'acts' }, ...buttons(s, full, title, group)),

@@ -43,10 +43,11 @@ function build() {
   fill(
     $('timer'),
     el('h2', { className: 'sr', textContent: tr`Speech timer` }),
-    settingsPart(),
-    format().speeches.length > 1 ? speechList() : null,
+    // The clock comes first, so Start is there without scrolling, also on a phone
     clockPart(),
+    format().speeches.length > 1 ? speechList() : null,
     format().prep ? prepPart() : null,
+    settingsPart(),
     el('p', {
       className: 'soft tm-help',
       textContent: format().pois
