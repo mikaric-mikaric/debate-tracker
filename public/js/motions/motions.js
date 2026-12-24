@@ -148,7 +148,19 @@ function row(m) {
     'li',
     { className: done ? 'done' : '' },
     el('b', { textContent: m.text }),
-    el('p', { className: 'soft', textContent: from.about(m) }),
+    el(
+      'p',
+      { className: 'soft m-about' },
+      el('span', { textContent: from.about(m) }),
+      el('button', {
+        className: 'mini',
+        id: 'mo-' + m.id,
+        textContent: tr`Prepare`,
+        ariaLabel: tr`Prepare ${m.text}`,
+        onclick: () => prepare(from, m),
+      }),
+      ...(from.buttons?.(m) || []),
+    ),
     m.info ? infoSlide(m) : null,
     ...ticks({
       id: 'mp' + m.id,
@@ -160,18 +172,6 @@ function row(m) {
       count: (got, all) => tr`Practised by ${got} of ${all}`,
       opened: view.ticks,
     }),
-    el(
-      'div',
-      { className: 'acts' },
-      el('button', {
-        className: 'mini',
-        id: 'mo-' + m.id,
-        textContent: tr`Prepare`,
-        ariaLabel: tr`Prepare ${m.text}`,
-        onclick: () => prepare(from, m),
-      }),
-      ...(from.buttons?.(m) || []),
-    ),
   );
 }
 function infoSlide(m) {
