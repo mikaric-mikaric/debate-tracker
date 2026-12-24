@@ -15,7 +15,8 @@ start() {
   return 1
 }
 
-export SITE_OWNER='Ana & Co'
+export SITE_OWNER="Ana O'Brien & Co" SMTP_PASS='50% of $HOME "#1" \n'
+owner=$SITE_OWNER pass=$SMTP_PASS
 start
 first=$(docker compose exec -T app node create-admin.js boss@x.org Boss | sed -n 's/.*password: \([^ ]*\).*/\1/p')
 sign_in "$first"
@@ -27,7 +28,7 @@ for _ in $(seq 60); do
 done
 ask "$site/admin/backup/file" -o backup.zip
 docker compose down -v
-unset SITE_OWNER
+unset SITE_OWNER SMTP_PASS
 
 # The new server: only the code, the zip and the command from the docs
 unzip -o backup.zip
@@ -37,6 +38,7 @@ bash -c "$command"
 start
 sign_in long-password-1
 ask "$site/me" | grep -q '"name":"Boss"'
-curl -fsS http://127.0.0.1:3000/privacy | grep -q 'Ana &amp; Co'
+[ "$(docker compose exec -T app printenv SITE_OWNER)" = "$owner" ]
+[ "$(docker compose exec -T app printenv SMTP_PASS)" = "$pass" ]
 docker compose down -v
 echo 'The site is back, with its people and settings.'

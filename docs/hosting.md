@@ -256,7 +256,7 @@ On a new server:
    docker compose run --rm --no-deps -u root -v "$PWD/data:/restore:ro" app sh -c "cp -r /restore/. data/ && chown -R node:node data"
    ```
 
-4. If the site gets another address, change `BASE_URL` in `.env`, and the redirect address in your Google project. If the new server has more or fewer web servers in front of the app, change `TRUST_PROXY`.
+4. Look at `.env`. With Docker, set a value again when the line above it says so. If the site gets another address, change `BASE_URL` in `.env`, and the redirect address in your Google project. If the new server has more or fewer web servers in front of the app, change `TRUST_PROXY`.
 5. Start the app. Everyone signs in as before.
 
 For speech transcription, install its Python package again (see [Speech transcription](#speech-transcription-optional)). The Docker image has it already.

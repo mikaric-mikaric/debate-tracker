@@ -30,4 +30,5 @@ ON THE SAME SERVER, TO GO BACK TO THAT DAY
 1. Stop the app.
 2. In the data folder, move tracker.db, tracker.db-wal and tracker.db-shm somewhere else. The last two may not exist.
 3. Copy data/tracker.db and data/uploads from this zip into the data folder. Your .env can stay as it is.
+   With the Linux service, the files must belong to the user that runs the app: sudo chown -R debate: data
 4. Start the app.

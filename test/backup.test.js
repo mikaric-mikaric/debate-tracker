@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const { parseEnv } = require('node:util');
 const zlib = require('node:zlib');
 
 const dir = tempDir('backup'),
@@ -15,6 +16,7 @@ const { run } = require('../lib/db'),
   { backup } = require('../lib/backups/backups'),
   download = require('../lib/backups/download'),
   { make } = require('../lib/backups/jobs'),
+  { line } = require('../lib/backups/process/everything'),
   { settingsToKeep } = require('../lib/config');
 const list = () => fs.readdirSync(DIR).sort(),
   names = f => {
@@ -222,6 +224,18 @@ test('a backup that cannot be made says why, and an old one is deleted', async t
   download.ready().used = Date.now() - 16 * 60e3;
   download.cleanup();
   assert.deepEqual([fs.existsSync(file), download.look().state, download.ready()], [false, 'none', undefined]);
+});
+
+test('the settings in a backup are read in the same way by the app and by Docker', () => {
+  // Docker Compose knows no other quotes, and in double quotes it replaces $ and \\. It was compared with 400 values.
+  const same = { "Ana O'Brien": `"Ana O'Brien"`, 'a$b "c" #1': `'a$b "c" #1'`, 'a\\b': `'a\\b'` };
+  for (const [value, text] of Object.entries(same)) assert.equal(line(['NAME', value]), 'NAME=' + text);
+  for (const value of [...Object.keys(same), "pa'ss$word", 'at the end \\', `it's "here"`]) {
+    const text = line(['NAME', value]);
+    assert.equal(parseEnv(text).NAME, value);
+    assert.equal(/^# Docker reads the next value in another way/.test(text), !(value in same), value);
+  }
+  assert.match(line(['NAME', `'"\`$`]), /^# NAME could not be written here/);
 });
 
 test('every setting in docs/hosting.md is in a backup', () => {
