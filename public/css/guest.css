@@ -1,0 +1,59 @@
+/* The pages of people who are not signed in: uploading a speech, and its text. */
+#guest {
+  padding-block: clamp(28px, 5vw, 56px);
+  max-width: 980px;
+}
+#guest h1 {
+  overflow-wrap: anywhere;
+}
+#guest > p,
+#g-notes p,
+#g-mine > p,
+#guest .facts {
+  margin-top: 14px;
+  max-width: 68ch;
+}
+#g-mine h2,
+#guest .visitors h2 {
+  margin-top: 44px;
+}
+#g-form {
+  max-width: 720px;
+}
+#g-send {
+  margin-top: 28px;
+  min-width: 200px;
+}
+#g-err:empty {
+  display: none;
+}
+#g-err {
+  margin-top: 18px;
+}
+#g-list {
+  margin-top: 16px;
+}
+#g-list li {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+#g-list a {
+  font-size: 20px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+#guest .back {
+  display: inline-block;
+  min-height: 44px;
+  text-decoration-thickness: 1px;
+}
+#guest .plain-read p {
+  max-width: 68ch;
+  line-height: 1.65;
+  margin-top: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#guest .share-line > .main {
+  margin-top: 12px;
+}
