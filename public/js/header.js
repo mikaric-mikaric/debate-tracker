@@ -9,6 +9,8 @@ export function drawHeader() {
   const { me, cur, teams } = state,
     admin = location.hash === '#admin';
   $('nav').hidden = false;
+  $('nav').classList.remove('guest');
+  $('brand').removeAttribute('href');
   $('notice').hidden = !state.config.mail || me.verified || !me.email.includes('@');
   $('notice-text').textContent =
     tr`Open the link we sent to ${me.email} to confirm your email.` +

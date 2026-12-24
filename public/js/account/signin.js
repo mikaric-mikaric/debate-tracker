@@ -1,6 +1,6 @@
 // Signing in, creating an account, and asking for a link when the password is forgotten.
 // state.again draws the open card again when the language changes; main.js puts back what was typed.
-import { $, api, el, forgetReader, state, toast, tr } from '../core.js';
+import { $, api, el, forgetReader, restart, state, toast, tr } from '../core.js';
 import { card, emailBox, nameBox, newPassword, oldPassword, roleBox } from './card.js';
 
 export function login(message = '') {
@@ -80,11 +80,12 @@ function signup() {
   });
 }
 
-// Back to the sign-in page, without the address of the page that was open
+// After signing out: what everyone sees who is not signed in
 export function leave(message) {
   forgetReader();
   history.replaceState(null, '', location.pathname);
-  login(message);
+  restart();
+  if (message) toast(message);
 }
 // The server says this browser is not signed in any more. The address stays, so signing in again opens the same page.
 document.addEventListener('signed-out', () => {

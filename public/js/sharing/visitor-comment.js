@@ -1,8 +1,8 @@
 // One comment from outside the team, on the shared page of a speech and on the team's own page of it
 import { api, confirmDelete, dayOf, deleteButton, el, tr } from '../core.js';
 
-// after: draws the page again when the comment was deleted
-export const visitorComment = (c, after) =>
+// after: draws the page again when the comment was deleted. address: where it is deleted.
+export const visitorComment = (c, after, address = '/visitor-comments/' + c.id) =>
   el(
     'li',
     {},
@@ -22,7 +22,7 @@ export const visitorComment = (c, after) =>
             '',
             () =>
               confirmDelete(tr`Delete comment?`, tr`This cannot be undone.`, async () => {
-                await api('DELETE', '/visitor-comments/' + c.id);
+                await api('DELETE', address);
                 await after();
               }),
             tr`Delete comment`,

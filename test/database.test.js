@@ -7,7 +7,7 @@ const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
-const VERSION = 12; // how many numbered upgrades there are (see lib/db/upgrades.js)
+const VERSION = 13; // how many numbered upgrades there are (see lib/db/upgrades.js)
 
 const open = dir => new DatabaseSync(path.join(dir, 'tracker.db'));
 const run = (dir, ...args) => execFileSync(process.execPath, args, { cwd: ROOT, env: settingsFor(dir), stdio: 'pipe' }),
@@ -133,5 +133,40 @@ test('numbered database upgrades run once, and a newer database is refused', () 
     () => load(d),
     e => /newer version/.test(e.stderr.toString()),
   );
+  removeDir(d);
+});
+
+test('speeches keep everything when people without an account may upload too (step 13)', () => {
+  const d = tempDir('old');
+  load(d);
+  const o = open(d);
+  // Back to how the table was: without the new columns, and with a person on every speech
+  o.exec(`PRAGMA foreign_keys = OFF;
+    INSERT INTO users (id, username, name, role, password) VALUES (1, 'a@x.org', 'A', 'speaker', 'x');
+    CREATE TABLE s2 (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, uploaded INTEGER NOT NULL,
+      tournament TEXT NOT NULL DEFAULT '', tournament_date TEXT NOT NULL DEFAULT '', round TEXT NOT NULL DEFAULT '', position TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT '',
+      points INTEGER, motion TEXT NOT NULL DEFAULT '', self_note TEXT NOT NULL DEFAULT '', coach_note TEXT NOT NULL DEFAULT '', language TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL, error TEXT NOT NULL DEFAULT '', seconds INTEGER, transcript TEXT NOT NULL DEFAULT '', words INTEGER NOT NULL DEFAULT 0,
+      share TEXT NOT NULL DEFAULT '', share_key TEXT, guests INTEGER NOT NULL DEFAULT 0);
+    DROP TABLE speeches; ALTER TABLE s2 RENAME TO speeches;
+    INSERT INTO speeches (id, user_id, uploaded, points, motion, status, transcript, words, share, share_key, guests) VALUES (4, 1, 9, 77, 'THW', 'done', 'Hi all', 2, 'public', 'k', 1), (9, 1, 9, 77, '', 'done', '', 0, '', NULL, 0);
+    DELETE FROM speeches WHERE id = 9;
+    INSERT INTO visitor_comments (speech_id, name, text, created) VALUES (4, 'V', 'Nice', 1);
+    PRAGMA user_version = 12;`);
+  o.close();
+  load(d);
+  const n = open(d);
+  n.exec('PRAGMA foreign_keys = ON');
+  const s = n.prepare('SELECT * FROM speeches').get();
+  assert.deepEqual(
+    [s.id, s.user_id, s.points, s.motion, s.transcript, s.words, s.share_key, s.guests, s.guest],
+    [4, 1, 77, 'THW', 'Hi all', 2, 'k', 1, null],
+  );
+  const { id } = n.prepare("INSERT INTO speeches (guest, uploaded, status) VALUES ('g', 1, 'done') RETURNING id").get();
+  assert.equal(id, 10, 'the number of a deleted speech is not used again');
+  assert.throws(() => n.exec("INSERT INTO speeches (uploaded, status) VALUES (1, 'done')"), /CHECK/, "nobody's speech");
+  n.exec('DELETE FROM users WHERE id = 1');
+  assert.equal(n.prepare('SELECT count(*) c FROM visitor_comments').get().c, 0, 'links between tables still work');
+  n.close();
   removeDir(d);
 });

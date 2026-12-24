@@ -15,7 +15,7 @@ export function tabsSection(tabs) {
     null,
     el('p', {
       className: 'soft',
-      textContent: tr`The order of the tabs on every team and group page, for everyone. Upload speech always comes first.`,
+      textContent: tr`The order of the tabs on every team and group page, for everyone. Upload speech and Timer always come first.`,
     }),
     table(
       [tr`Tab`, ''],

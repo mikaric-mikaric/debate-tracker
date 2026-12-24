@@ -1,41 +1,12 @@
-// What the shared pages have around them. People who are not signed in see them without the menu, with a Sign in button.
+// What the shared pages have around them. People who are not signed in see the header for guests.
 import { $, el, fill, state, tr } from '../core.js';
-import { login } from '../account/signin.js';
-
-const RETURN = 'after-sign-in';
-// Signing in from a shared page comes back to it, also through Google
-export function signIn() {
-  try {
-    sessionStorage.setItem(RETURN, location.hash);
-  } catch {}
-  login();
-}
-// The shared page to come back to, once
-export function returnTo() {
-  try {
-    const hash = sessionStorage.getItem(RETURN);
-    sessionStorage.removeItem(RETURN);
-    return /^#shared\//.test(hash) ? hash : null;
-  } catch {
-    return null;
-  }
-}
+import { signIn } from '../account/return.js';
+import { guestHeader } from '../guest/header.js';
 
 export function frame(...contents) {
-  if (!state.me) $('nav').hidden = $('notice').hidden = true;
+  if (!state.me) guestHeader();
   const page = el('main', { className: 'in shared', id: 'public' });
-  fill(
-    page,
-    state.me
-      ? null
-      : el(
-          'div',
-          { className: 'row public-top' },
-          el('strong', { className: 'brand', textContent: 'Debate tracker' }),
-          el('button', { className: 'mini', id: 'public-in', textContent: tr`Sign in`, onclick: signIn }),
-        ),
-    ...contents,
-  );
+  fill(page, ...contents);
   $('view').replaceChildren(page);
 }
 // The page could not be shown: it needs signing in, or the link does not work

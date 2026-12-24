@@ -1,4 +1,4 @@
-// The Timer tab: a speech timer for practice rounds, with the bells, points of information and prep time of each format.
+// The Timer tab, which is also the first page for people who are not signed in: a speech timer for practice rounds, with the bells, points of information and prep time of each format.
 // The formats and their rules are in timing.js, the clocks in clock.js and the sound in bells.js.
 import { $, el, field, fill, iconButton, select, state, tr } from '../core.js';
 import { canRing, isMuted, mute } from './bells.js';
@@ -258,7 +258,8 @@ function showPrep(name, side) {
 // Keys typed in a box or a dialog are left alone, and Space on a focused button presses that button, except on the row of
 // tabs, where the focus still is after opening the Timer
 document.addEventListener('keydown', e => {
-  if (state.tab !== 'timer' || !$('timer') || $('timer').hidden || $('dlg').open) return;
+  // Without signing in, the timer is a page of its own
+  if ((state.me && state.tab !== 'timer') || !$('timer') || $('timer').hidden || $('dlg').open) return;
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const on = e.target instanceof Element ? e.target : null;
   if (on?.closest('input, textarea, select, dialog, [contenteditable]')) return;

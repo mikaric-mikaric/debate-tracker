@@ -234,13 +234,13 @@ test('default skills', async () => {
 
 test('the admin sets the order of the tabs for everyone', async () => {
   const start = (await ok(site.client()('GET', '/config'))).tabs;
-  assert.deepEqual(start, ['training', 'speeches', 'record', 'calendar', 'motions', 'timer', 'references']);
-  const order = ['timer', 'training', 'motions', 'speeches', 'record', 'calendar', 'references'];
+  assert.deepEqual(start, ['training', 'speeches', 'record', 'calendar', 'motions', 'references']);
+  const order = ['training', 'motions', 'speeches', 'record', 'calendar', 'references'];
   assert.deepEqual((await ok(admin('PUT', '/admin/tabs', { tabs: order }))).tabs, order);
   assert.deepEqual((await ok(site.client()('GET', '/config'))).tabs, order);
   assert.deepEqual((await ok(admin('GET', '/admin'))).tabs, order);
   await no(admin('PUT', '/admin/tabs', { tabs: order.slice(1) }), 400, 'one missing');
-  await no(admin('PUT', '/admin/tabs', { tabs: [...order.slice(1), 'timer', 'upload'] }), 400, 'an unknown tab');
+  await no(admin('PUT', '/admin/tabs', { tabs: [...order.slice(1), 'timer'] }), 400, 'an unknown tab');
   await no(admin('PUT', '/admin/tabs', { tabs: 'timer' }), 400);
   const coach = await make('tabby', 'coach');
   await no(coach('PUT', '/admin/tabs', { tabs: order }), 403);

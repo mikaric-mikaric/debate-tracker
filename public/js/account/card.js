@@ -1,11 +1,14 @@
 // The card that every page before signing in uses: a title, a few boxes and one button
 import { $, el, field, restart, select, state, tr } from '../core.js';
+import { guestHeader } from '../guest/header.js';
 
 // rows: [label, box]. send() runs when the form is sent; after it, the page starts again.
 // other: [text, function] for a second button. google: also offer Continue with Google.
 // Gives the place for a message, which is also where a problem with sending shows.
 export function card({ title, text, rows = [], button, send, other, google }) {
-  $('nav').hidden = $('notice').hidden = true;
+  if (state.me)
+    $('nav').hidden = $('notice').hidden = true; // a first password comes before everything else
+  else guestHeader();
   const message = el('p', { className: 'err', role: 'alert' }),
     go = el('button', { className: 'main', textContent: button });
   const form = el(

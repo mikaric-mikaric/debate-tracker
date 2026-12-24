@@ -19,15 +19,17 @@ import { upload } from '../speeches/upload.js';
 import { timer } from '../timer/timer.js';
 import { training } from '../training/training.js';
 
-export const TABS = [upload, training, speeches, records, calendar, motions, timer, references];
+export const TABS = [upload, timer, training, speeches, records, calendar, motions, references];
 export const tabTitle = name => TABS.find(tab => tab.name === name)?.title() || name;
 
-// The tabs of the open team. Upload speech comes first, the others in the order the admin set for the whole site.
+export const FIXED = [upload, timer]; // the two things people do most: first, and always in view
+
+// The tabs of the open team. Upload speech and Timer come first, the others in the order the admin set for the whole site.
 export function tabsHere() {
   const order = state.config.tabs || [],
     place = tab => (order.includes(tab.name) ? order.indexOf(tab.name) : order.length);
-  const others = TABS.filter(tab => tab !== upload && (!tab.shown || tab.shown()));
-  return [upload, ...others.sort((a, b) => place(a) - place(b))];
+  const others = TABS.filter(tab => !FIXED.includes(tab) && (!tab.shown || tab.shown()));
+  return [...FIXED, ...others.sort((a, b) => place(a) - place(b))];
 }
 // The tab the reader chose; Training when this team does not have it
 export const openTab = () => tabsHere().find(tab => tab.name === state.tab) || training;

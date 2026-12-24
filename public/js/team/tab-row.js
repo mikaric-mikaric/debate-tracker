@@ -1,14 +1,19 @@
-// The row of tabs. Upload speech stays in view; the others scroll sideways when they do not fit, with arrows at the ends.
+// The row of tabs. The first ones, Upload speech and Timer, stay in view; the others scroll sideways when they do not fit, with arrows at the ends.
 import { $, el, iconButton, smooth, tr } from '../core.js';
 
-// press(tab): what its button does
-export function tabRow(tabs, press) {
-  const [first, ...others] = tabs.map(tab => {
-    const button = el('button', { id: 'view-' + tab.name, textContent: tab.title(), onclick: () => press(tab) });
+// fixed: how many stay in view. press(tab): what a button does
+export function tabRow(tabs, fixed, press) {
+  const buttons = tabs.map((tab, i) => {
+    const button = el('button', {
+      id: 'view-' + tab.name,
+      textContent: tab.title(),
+      className: i < fixed ? 'fixed' : '',
+      onclick: () => press(tab),
+    });
     button.dataset.v = tab.name;
     return button;
   });
-  const strip = el('div', { className: 'tab-strip', id: 'tab-strip' }, ...others);
+  const strip = el('div', { className: 'tab-strip', id: 'tab-strip' }, ...buttons.slice(fixed));
   const arrow = (way, label, by) =>
     iconButton(
       'strip-arrow arrow ' + way,
@@ -26,7 +31,14 @@ export function tabRow(tabs, press) {
   };
   strip.onscroll = showArrows;
   new ResizeObserver(showArrows).observe(strip);
-  return el('div', { className: 'views', id: 'views', role: 'group', ariaLabel: tr`View` }, first, back, strip, more);
+  return el(
+    'div',
+    { className: 'views', id: 'views', role: 'group', ariaLabel: tr`View` },
+    el('div', { className: 'tabs-fixed' }, ...buttons.slice(0, fixed)),
+    back,
+    strip,
+    more,
+  );
 }
 
 let marked = null; // the button of the open tab

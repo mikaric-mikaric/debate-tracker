@@ -1,7 +1,8 @@
 // The page of shared materials: a coach's shared debates, materials and files, or the files a speaker shares
 import { $, el, getText, newTab, smooth, toast, tr } from '../core.js';
 import { about, fileButtons, reader, webName } from '../references/files.js';
-import { frame, signIn } from './frame.js';
+import { signIn } from '../account/return.js';
+import { frame } from './frame.js';
 
 let reading = null; // the text file shown on the page: { id, title, type, text }
 

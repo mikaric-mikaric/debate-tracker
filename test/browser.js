@@ -4,7 +4,7 @@
 // open the calendar, and the admin's first sign-in. Any error in the page fails the test.
 // Uses a temporary database and a stand-in for the speech model, never your real data.
 // If Playwright cannot find its browser, run: npx playwright install chromium
-const { sharedSite, tempDir, removeDir } = require('./helpers');
+const { sharedSite, tempDir, removeDir, until, ok } = require('./helpers');
 const { transcriber } = require('./stand-ins/transcriber');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -37,9 +37,10 @@ async function open() {
   return page;
 }
 async function signIn(page, email, password) {
+  await page.locator('#go-in').click();
   await page.locator('#u').fill(email);
   await page.locator('#p').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.locator('#login .main').click();
 }
 const noErrors = page => assert.deepEqual(page.errors, []);
 
@@ -58,6 +59,8 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   // A team page opens on Upload speech, the first tab
   assert.equal(await coach.locator('.views button').first().getAttribute('id'), 'view-upload');
   assert.equal(await coach.locator('#view-upload').getAttribute('aria-pressed'), 'true');
+  assert.equal(await coach.locator('.views button').nth(1).getAttribute('id'), 'view-timer');
+  assert.equal(await coach.locator('#tab-strip #view-timer').count(), 0, 'Timer is not in the row that scrolls');
   await coach.locator('#view-training').click();
   await coach.locator('#add-debates').click();
   await coach.locator('#f-link').fill('youtube.com/watch?v=abc');
@@ -245,4 +248,107 @@ test('admin: first sign-in with a temporary password, then the control panel', a
   await admin.goBack();
   await admin.locator('#backup-state').getByText('The backup could not be made. database or disk is full').waitFor();
   noErrors(admin);
+});
+
+test('without signing in: the timer, then a speech that is transcribed, downloaded, shared and commented on', async () => {
+  const mia = await open();
+  // The site opens on the timer, and its keys work
+  await mia.locator('#tm-clock').waitFor();
+  await mia.keyboard.press('Space');
+  await mia.locator('#tm-go').getByText('Pause').waitFor();
+  assert.equal(await mia.locator('#out').isVisible(), false);
+
+  await mia.locator('#go-upload').click();
+  const form = mia.locator('#g-form');
+  await form.locator('#g-send').click();
+  await form.getByText('Choose a recording.').waitFor();
+  await form.locator('#g-file').setInputFiles({
+    name: 'speech.mp3',
+    mimeType: 'audio/mpeg',
+    buffer: Buffer.from('Zoos teach children.\n\nThey also save animals.'),
+  });
+  await form.locator('#g-name').fill('Mia');
+  await form.locator('#g-title').fill('THW keep zoos');
+  // Another language keeps what was typed and chosen
+  await mia.locator('nav .lang label').nth(1).click();
+  await mia.getByText('Prijavi se').waitFor();
+  assert.equal(await form.locator('#g-title').inputValue(), 'THW keep zoos');
+  await mia.locator('nav .lang label').first().click();
+  await form.locator('#g-send').click();
+  await mia.locator('#g-list').getByText('THW keep zoos').waitFor();
+  assert.equal(await form.locator('#g-title').inputValue(), '', 'the form is empty for the next one');
+  await mia.locator('#g-list a').first().click();
+  await mia.getByText('They also save animals.').waitFor({ timeout: 45000 }); // it shows by itself when it is ready
+
+  const saved = mia.waitForEvent('download');
+  await mia.locator('#g-download').click();
+  assert.equal((await saved).suggestedFilename(), 'THW keep zoos.txt');
+  const text = fs.readFileSync(await (await saved).path(), 'utf8');
+  assert.match(text, /^THW keep zoos\nMia, .*\n\nZoos teach children\.\n\nThey also save animals\.\n$/);
+
+  await mia.locator('#g-edit').click();
+  await mia.locator('#f-transcript').fill('Zoos teach every child.');
+  await mia.locator('#save').click();
+  await mia.getByText('Zoos teach every child.').waitFor();
+
+  await mia.locator('#g-share').click();
+  const link = await mia.locator('#g-link').inputValue();
+  assert.match(link, /#shared\/speech\//);
+
+  // A friend without an account opens the link and comments
+  const friend = await open();
+  await friend.goto(link);
+  await friend.getByText('Zoos teach every child.').waitFor();
+  await friend.locator('#v-name').fill('Pat');
+  await friend.locator('#v-text').fill('Give a number.');
+  await friend.locator('#v-send').click();
+  await friend.locator('.visitors').getByText('Give a number.').waitFor();
+  assert.equal(await friend.locator('.visitors .acts').count(), 0);
+  await friend.locator('#go-upload').click();
+  await friend.locator('#g-form').waitFor();
+  assert.equal(await friend.locator('#g-list').count(), 0, 'only in the browser it was uploaded in');
+
+  // Mia sees the comment and deletes it, stops sharing, and deletes the speech
+  await mia.reload();
+  await mia.locator('.visitors').getByText('Give a number.').waitFor();
+  await mia.locator('.visitors .acts button').click();
+  await mia.locator('#save').click();
+  await mia.locator('.visitors').getByText('No comments yet.').waitFor();
+  await mia.locator('#g-stop').click();
+  await mia.locator('#g-share').waitFor();
+  await mia.locator('#g-del').click();
+  await mia.locator('#save').click();
+  await mia.locator('#g-form').waitFor();
+  assert.equal(await mia.locator('#g-list').count(), 0);
+
+  // The logo leads back to the timer
+  await mia.locator('#brand').click();
+  await mia.locator('#tm-clock').waitFor();
+  noErrors(mia);
+  noErrors(friend);
+});
+
+test('admin: backup and the speeches of guests have sections of their own', async () => {
+  const guest = site.client(),
+    { id } = await ok(guest('POST', '/guest/speeches', { language: '', title: 'THW test the panel' }));
+  await ok(guest('PUT', `/guest/speeches/${id}/audio`, Buffer.from('Old guest text')));
+  await until(async () => (await ok(guest('GET', '/guest/speeches'))).speeches[0].status === 'done', 'The transcript');
+  const boss = await open();
+  await signIn(boss, 'boss@x.org', 'long-password-2');
+  const part = name => boss.locator('.panel > section', { has: boss.getByRole('heading', { name, exact: true }) });
+  await part('Backup').locator('#backup').waitFor();
+  assert.equal(await part('People').locator('#backup').count(), 0);
+  const speeches = part('Guest speeches');
+  await speeches.getByText('THW test the panel').waitFor();
+  await speeches.locator('#gs-open-' + id).click();
+  await boss.locator('#dlg').getByText('Old guest text').waitFor();
+  await boss.locator('#save').click();
+  await speeches.locator('#gs-old').click();
+  await boss.locator('#f-before').fill('2020-01-01');
+  await boss.locator('#save').click();
+  await boss.locator('#toast').getByText('Deleted: 0').waitFor();
+  await speeches.locator('#gs-del-' + id).click();
+  await boss.locator('#save').click();
+  await speeches.getByText('THW test the panel').waitFor({ state: 'detached' });
+  noErrors(boss);
 });

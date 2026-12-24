@@ -20,8 +20,8 @@ const Rules = (() => {
   const MAX_REF_MB = 20;
   // Sharing outside the team: not shared, anyone with the link, or only people signed in to this site
   const SHARE = ['', 'public', 'users'];
-  // The tabs of a team page that the admin can put in order. Upload speech is always first, so it is not in the list.
-  const TABS = ['training', 'speeches', 'record', 'calendar', 'motions', 'timer', 'references'];
+  // The tabs of a team page that the admin can put in order. Upload speech and Timer are always first, so they are not in the list.
+  const TABS = ['training', 'speeches', 'record', 'calendar', 'motions', 'references'];
   // The motion bank. Categories and levels are short codes, and the page translates their names. Formats are the same in
   // every language; 'any' is a motion for any format. A team or group holds at most max motions, and one import adds at most import.
   // prettier-ignore

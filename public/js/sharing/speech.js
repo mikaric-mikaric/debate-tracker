@@ -7,7 +7,7 @@ import { visitorComment } from './visitor-comment.js';
 // again: loads the page again, after a comment was added or deleted
 export function speechPage(key, s, again) {
   const facts = [
-    s.speaker,
+    s.speaker || tr`Guest`,
     s.position,
     s.result ? tr(PLACES[s.result]) : null,
     s.points != null ? pointsText(s.points) : null,
@@ -16,7 +16,11 @@ export function speechPage(key, s, again) {
   const who =
     s.share === 'users' ? tr`Shared with people signed in to this site.` : tr`Shared with anyone who has the link.`;
   frame(
-    el('h1', { textContent: (s.tournament || tr`Practice speech`) + (s.round ? ', ' + roundName(s.round) : '') }),
+    el('h1', {
+      textContent:
+        (s.tournament || (s.byGuest ? tr`Shared speech` : tr`Practice speech`)) +
+        (s.round ? ', ' + roundName(s.round) : ''),
+    }),
     el('p', { className: 'facts', textContent: facts.filter(Boolean).join(' · ') }),
     s.motion ? el('p', { className: 'motion', textContent: s.motion }) : null,
     el('p', { className: 'soft', textContent: who + (s.team ? ' ' + tr`You can also open it in your team.` : '') }),
