@@ -226,6 +226,21 @@ test('a backup that cannot be made says why, and an old one is deleted', async t
   assert.deepEqual([fs.existsSync(file), download.look().state, download.ready()], [false, 'none', undefined]);
 });
 
+test('a backup is also ready when the web server has its own code in the process that makes it', async t => {
+  // LiteSpeed loads code with such a listener into every Node process that the app starts. Node waits for as long as it is there.
+  const site = await startSite(t, {
+      BACKUP: 'on',
+      NODE_OPTIONS: `--import=data:text/javascript,process.on('disconnect',()=>{})`,
+    }),
+    admin = await site.admin();
+  const { state, size } = await backupOf(admin);
+  assert.equal(state, 'ready');
+  assert.equal((await ok(admin('GET', '/admin/backup/file'))).file.length, size);
+  await site.stop();
+  await site.start(); // now that there is an account, this makes the daily and the monthly copy
+  await site.heard(/Backup saved: .*tracker-\d{4}-\d\d\.db/);
+});
+
 test('the settings in a backup are read in the same way by the app and by Docker', () => {
   // Docker Compose knows no other quotes, and in double quotes it replaces $ and \\. It was compared with 400 values.
   const same = { "Ana O'Brien": `"Ana O'Brien"`, 'a$b "c" #1': `'a$b "c" #1'`, 'a\\b': `'a\\b'` };

@@ -70,6 +70,7 @@ A `GET` answer has an `ETag`, a code made from its contents. The page asks for t
 - Do not run one query for each row of a list. Get what the list needs in one query.
 - Lists of speeches leave out the transcripts, and lists of files leave out the contents.
 - Slow work runs in a process of its own (`lib/backups/process/`, `lib/directory/process/`, `transcribe.py`), one at a time.
+- Such a Node process must also end when something else listens in it: LiteSpeed (cPanel) loads code of its own into it, which would keep it open. So it ends itself with `process.exit()`, or calls `process.channel?.unref()`.
 - Between a check and the change that depends on it there must be no `await`, or another request can come in between. Put changes that belong together in `tx`.
 
 ## The page
