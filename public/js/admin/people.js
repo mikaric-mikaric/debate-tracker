@@ -1,5 +1,6 @@
 // All people with an account, on the control panel, with the backup and the test email
 import { api, confirmDelete, dialog, el, refreshTeams, restart, state, toast, tr, you } from '../core.js';
+import { backupLine } from './backup.js';
 import { addButton, cell, rowButton, rowEdit, section, table } from './parts.js';
 
 const roles = () => [
@@ -12,19 +13,7 @@ export const peopleSection = users =>
   section(
     tr`People`,
     addButton('add-user', tr`Add person`, () => editPerson()),
-    el(
-      'p',
-      { className: 'soft' },
-      tr`A copy of the whole database is saved on this server every day. Download one now and then and keep it somewhere else, in case the server is lost. It holds accounts, progress and transcripts, so keep it private.` +
-        ' ',
-      el('a', {
-        className: 'mini',
-        id: 'backup',
-        href: '/api/admin/backup',
-        download: '',
-        textContent: tr`Download backup`,
-      }),
-    ),
+    backupLine(),
     emailLine(),
     table([tr`Name`, tr`Email`, tr`Role`, tr`Teams`, ''], users.map(row)),
   );

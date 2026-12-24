@@ -123,7 +123,8 @@ function client(site) {
 /* ---------- a server ---------- */
 
 // A server that is not started yet. more: settings that differ. dir: a folder with data that already exists; it is kept.
-function newSite(more = {}, dir = null) {
+// app: a folder with another copy of the app.
+function newSite(more = {}, dir = null, app = ROOT) {
   const home = dir || tempDir(),
     env = settingsFor(home, more),
     open = []; // databases that a test looks into
@@ -134,7 +135,7 @@ function newSite(more = {}, dir = null) {
     root: '', // its address, such as http://127.0.0.1:40123
     said: '', // everything it wrote to its log
     async start() {
-      child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+      child = spawn(process.execPath, ['server.js'], { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] });
       ended = new Promise(yes => child.once('exit', yes));
       for (const stream of [child.stdout, child.stderr]) stream.on('data', d => (site.said += d));
       child.stderr.on('data', d => process.stderr.write(d)); // so a failed test shows it
@@ -207,8 +208,8 @@ function newSite(more = {}, dir = null) {
   return site;
 }
 // A server for one test, which stops it when it ends
-async function startSite(t, more, dir) {
-  const site = newSite(more, dir);
+async function startSite(t, more, dir, app) {
+  const site = newSite(more, dir, app);
   t.after(site.close);
   return site.start();
 }

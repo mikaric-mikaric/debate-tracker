@@ -91,6 +91,8 @@ jobs:
       - name: Server log
         if: always()
         run: docker logs app
+      - name: A new site is set up from a downloaded backup, as docs/hosting.md says
+        run: docker rm -f app && bash test/docker-restore.sh
       # test/files/speech.ogg is a synthetic voice saying: This house would ban homework, because homework takes time away from sleep.
       - name: A spoken sentence is transcribed (with the smallest model)
         timeout-minutes: 10 # the model is downloaded first

@@ -7,6 +7,7 @@ const links = require('./lib/accounts/links');
 const sessions = require('./lib/accounts/sessions');
 const tries = require('./lib/accounts/tries');
 const backups = require('./lib/backups/backups');
+const download = require('./lib/backups/download');
 const directory = require('./lib/directory/jobs');
 const records = require('./lib/directory/records');
 const { createServer, closeServer } = require('./lib/http/server');
@@ -17,7 +18,7 @@ const queue = require('./lib/speeches/queue');
 const log = require('./lib/util/log');
 
 problems.forEach(p => console.error(p));
-files.cleanup(); // also now, because some hosts stop the app when nobody uses it, long before the 15 minutes below
+for (const part of [files, download]) part.cleanup(); // also now, because some hosts stop the app when nobody uses it, long before the 15 minutes below
 
 const server = createServer(routes);
 server.on('error', e => {
@@ -39,7 +40,7 @@ server.listen(PORT, HOST, () => {
 
 // Removes what has expired
 setInterval(() => {
-  for (const part of [tries, sessions, links, google, files]) part.cleanup();
+  for (const part of [tries, sessions, links, google, files, download]) part.cleanup();
   queue.dropStale();
 }, 15 * 60e3).unref();
 

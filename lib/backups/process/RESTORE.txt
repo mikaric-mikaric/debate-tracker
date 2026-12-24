@@ -1,0 +1,33 @@
+Debate tracker {{version}}, backup of {{day}}
+
+This zip and the app's code are all you need to set the site up again: on a new server, or as it was on that day.
+KEEP IT PRIVATE. It holds everyone's data, and the passwords for email and Google sign-in.
+
+  .env             the settings (some systems hide files that start with a dot)
+  data/tracker.db  the database: accounts, teams, progress, motions, transcripts and reference files
+  data/uploads/    recordings that were not turned into text yet, if there were any
+
+
+ON A NEW SERVER
+
+1. Get the code from the repository, version {{version}} or newer. An older version refuses this database.
+2. Set the app up as docs/hosting.md says (with Node, Docker or cPanel), but do not start it yet. You need no ADMIN_EMAIL
+   and ADMIN_PASSWORD, because the accounts are in the backup.
+3. Unzip this file inside the app's folder, so that .env stands next to server.js, and tracker.db is in the data folder.
+   With the Linux service, the files must belong to the user that runs the app:
+   sudo chown -R debate: .env data
+   With Docker, docs/hosting.md has the commands ("Set the site up again from a backup").
+4. Look at .env. The settings of the old server itself, such as its port, are at the end with a # in front.
+   If the address of the site changes, change BASE_URL, and the redirect address at Google.
+5. Start the app. Everyone signs in with the same email and password as before.
+
+If you use speech transcription, install its Python package again: docs/hosting.md, "Speech transcription". The app
+downloads the speech model and Debate Directory's results again by itself.
+
+
+ON THE SAME SERVER, TO GO BACK TO THAT DAY
+
+1. Stop the app.
+2. In the data folder, move tracker.db, tracker.db-wal and tracker.db-shm somewhere else. The last two may not exist.
+3. Copy data/tracker.db and data/uploads from this zip into the data folder. Your .env can stay as it is.
+4. Start the app.
