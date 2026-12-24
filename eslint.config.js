@@ -4,7 +4,7 @@ const js = require('@eslint/js');
 const globals = require('globals');
 
 module.exports = [
-  { ignores: ['node_modules/', 'data/', 'backups/', 'coverage/', 'venv/'] },
+  { ignores: ['node_modules/', 'data/', 'backups/', 'coverage/', 'venv/', '.claude/'] },
   js.configs.recommended,
   {
     rules: {
