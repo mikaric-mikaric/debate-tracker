@@ -2,7 +2,7 @@
 // edits it there. Which ones are open is kept here, so typing is never lost when the list is drawn again.
 import { redraw, state, toast } from '../core.js';
 import { readButton } from '../references/files.js';
-import { closeFile, focusOn, mayClose, openFile, openPart, textChanges } from '../references/text-file.js';
+import { closeFile, focusOn, isMine, mayClose, openFile, openPart, textChanges } from '../references/text-file.js';
 
 const open = new Map(); // the material's id → its open file, see references/text-file.js
 
@@ -13,10 +13,11 @@ function close(id) {
   closeFile(open.get(id));
   open.delete(id);
 }
-// Closes what is not in the list any more: the material was deleted, or has another file now
+// Closes what is not in this team's list any more: the material was deleted, or has another file now
 export function keepTexts() {
-  for (const [id, file] of open)
-    if (!state.cur.materials.some(item => item.id === id && item.file && item.ref_id === file.ref)) close(id);
+  const listed = (id, file) =>
+    state.cur.materials.some(item => item.id === id && item.file && item.ref_id === file.ref);
+  for (const [id, file] of open) if (!isMine(file) || (file.team === state.cur.id && !listed(id, file))) close(id);
 }
 const show = focus => {
   redraw();
@@ -33,8 +34,14 @@ export function readHere(item, title) {
         if (!mayClose(open.get(item.id))) return;
         close(item.id);
       } else {
-        const opened = await openFile({ ref: item.ref_id, title, type: item.file, url: fileUrl(item) });
-        close(item.id); // when Read was pressed twice
+        const opened = await openFile({
+          ref: item.ref_id,
+          title,
+          type: item.file,
+          url: fileUrl(item),
+          can: item.canEdit,
+        });
+        if (open.has(item.id)) return closeFile(opened); // Read was pressed twice
         open.set(item.id, opened);
       }
       show(id);
@@ -42,8 +49,5 @@ export function readHere(item, title) {
       toast(e.message);
     }
   };
-  return [
-    readButton(title, id, !!file, toggle, 'mini read-item'),
-    file ? openPart(file, 'iv-' + item.id, item.canEdit, show) : null,
-  ];
+  return [readButton(title, id, !!file, toggle, 'mini read-item'), file ? openPart(file, 'iv-' + item.id, show) : null];
 }

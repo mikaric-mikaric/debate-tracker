@@ -1,6 +1,6 @@
 // A Markdown or text file that is open on the page: its text, and the editor in its place while it is changed. The
 // References tab (reading.js) and the learning materials on the Training tab (training/texts.js) both show files with it.
-import { $, api, el, getText, refresh, toast, tr } from '../core.js';
+import { $, api, el, getText, refresh, state, toast, tr } from '../core.js';
 import { markdownEditor } from '../markdown/editor.js';
 import { reader } from './files.js';
 
@@ -8,9 +8,22 @@ const open = new Set(); // every file that is open, on either tab
 let changes = 0; // counts what happens to them, so a part of the page knows when to draw itself again
 export const textChanges = () => changes;
 
-// ref: the number of the reference file. url: where its text is.
-export async function openFile({ ref, title, type, url }) {
-  const file = { ref, title, type, url, text: await getText(url), editor: null, box: null, before: '' };
+// ref: the number of the reference file. url: where its text is. can: whether the reader may change it.
+// The file stays open while the reader looks at another team, so it remembers the team, and who opened it.
+export async function openFile({ ref, title, type, url, can }) {
+  const file = {
+    ref,
+    title,
+    type,
+    url,
+    can,
+    team: state.cur.id,
+    user: state.me.id,
+    editor: null,
+    box: null,
+    before: '',
+  };
+  file.text = await getText(url);
   open.add(file);
   changes++;
   return file;
@@ -18,6 +31,8 @@ export async function openFile({ ref, title, type, url }) {
 export function closeFile(file) {
   if (open.delete(file)) changes++;
 }
+// Someone else signed in on this page since: what the person before them typed is not theirs to see
+export const isMine = file => file.user === state.me?.id;
 // Whether a file may be closed: not while something typed in it is not saved. A message then says so.
 export function mayClose(file) {
   if (!file?.editor || file.box.value === file.before) return true;
@@ -66,9 +81,9 @@ async function save(file, show, editId) {
   await refresh();
 }
 
-// The open file as a part of the page. id: the start of the ids in it. can: whether the reader may change the text.
+// The open file as a part of the page. id: the start of the ids in it.
 // show(focus): draws the page again, then gives the focus to the part with that id. more: other buttons beside Edit
-export function openPart(file, id, can, show, ...more) {
+export function openPart(file, id, show, ...more) {
   const button = (name, textContent, onclick, className = 'mini') =>
     el('button', { className, id: `${id}-${name}`, textContent, onclick });
   const edit = async () => {
@@ -84,7 +99,7 @@ export function openPart(file, id, can, show, ...more) {
         button('save', tr`Save`, () => save(file, show, id + '-edit'), 'main'),
         button('discard', tr`Discard changes`, discard),
       ]
-    : [can ? button('edit', tr`Edit`, edit) : null, ...more].filter(Boolean);
+    : [file.can ? button('edit', tr`Edit`, edit) : null, ...more].filter(Boolean);
   return reader(id + '-view', file, buttons.length ? el('div', { className: 'acts' }, ...buttons) : null, file.editor);
 }
 // Gives the focus to a part of the page without moving the page

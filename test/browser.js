@@ -210,6 +210,7 @@ test('the text of .txt and .md files is edited in References and on a learning m
   const coach = await site.signUp('ed', 'coach'),
     [kim, lee] = await Promise.all(['kim', 'lee'].map(n => site.signUp(n, 'speaker')));
   const { id } = await ok(coach('POST', '/teams', { name: 'Editors', emails: [kim.me.email, lee.me.email] }));
+  const { id: other } = await ok(coach('POST', '/teams', { name: 'Others', emails: [kim.me.email] }));
   for (const [name, data] of [
     ['plain.txt', 'First line\n**not bold**\n'],
     ['guide.md', '# Guide\n'],
@@ -244,6 +245,31 @@ test('the text of .txt and .md files is edited in References and on a learning m
   await page.locator('#ref-view .plain').getByText('**not bold**').waitFor();
   assert.equal(await textOf(txt), 'Second line\n**not bold**\n');
 
+  // Also not when the other file was asked for first and arrives late, after some typing
+  let arrive;
+  const wait = new Promise(z => (arrive = z));
+  await page.route(`**/references/${md}/file`, route => wait.then(() => route.continue()));
+  await page.locator('#ref-edit').click();
+  await box.waitFor();
+  await page.locator('#ro-' + md).click();
+  await box.fill('typed meanwhile');
+  const late = page.waitForResponse(`**/references/${md}/file`);
+  arrive();
+  await (await late).finished();
+  await page.locator('#toast:not([hidden])').getByText('Save or discard your changes first.').waitFor();
+  assert.equal(await box.inputValue(), 'typed meanwhile');
+
+  // And not by looking at another team in between
+  const goTo = async (team, name) => {
+    await page.evaluate(`location.hash = '#team-${team}'`);
+    await page.locator('h1').getByText(name).waitFor();
+  };
+  await goTo(other, 'Others');
+  assert.equal(await box.count(), 0);
+  await goTo(id, 'Editors');
+  assert.equal(await box.inputValue(), 'typed meanwhile');
+  await page.locator('#ref-discard').click();
+
   // Markdown has its buttons; Discard changes keeps the old text
   await page.locator('#rt-' + md).click();
   await page.locator('#ref-text').fill('gone');
@@ -267,6 +293,9 @@ test('the text of .txt and .md files is edited in References and on a learning m
   assert.match(await inRow.inputValue(), /From Training$/);
   assert.equal(await page.evaluate('document.activeElement.id'), `iv-${item}-text`);
   assert.equal(await inRow.evaluate(b => b.scrollTop), scrolled);
+  await goTo(other, 'Others');
+  await goTo(id, 'Editors');
+  assert.match(await inRow.inputValue(), /From Training$/);
   await page.locator('#ir-' + item).click(); // Close, which has to wait
   assert.match(await inRow.inputValue(), /From Training$/);
   await page.locator(`#iv-${item}-save`).click();
@@ -274,6 +303,16 @@ test('the text of .txt and .md files is edited in References and on a learning m
   assert.match(await textOf(txt), /From Training$/);
   await page.locator('#view-references').click();
   await page.locator('#ref-view .plain').getByText('From Training').waitFor(); // not the old text
+
+  // The next person on this page does not get what the one before them typed
+  await page.locator('#ref-edit').click();
+  await box.fill('private draft');
+  await page.locator('#out').click();
+  await signIn(page, 'kim@x.org', 'long-password-1');
+  await page.evaluate(`location.hash = '#team-${id}'`);
+  await page.locator('#view-references').click();
+  await page.locator('#ro-' + txt).waitFor();
+  assert.equal(await box.count(), 0);
   noErrors(page);
 
   // A speaker reads the coach's file in both places, and has no way to edit it
