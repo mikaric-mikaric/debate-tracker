@@ -15,8 +15,8 @@ Read only the part you need.
 | Size | How |
 |---|---|
 | **Small**: only the look or layout. No new behaviour, data, permissions or server code | Make the change, run lint and tests, take one or two screenshots (one wide, one phone). Its review can wait for the next version, or until just before `main` |
-| **Ordinary** | Write it in this session, with tests |
-| **Large**: about 10 files or more, or parts that can be built side by side | Write a contract first, see [Contracts](#contracts) |
+| **Ordinary**: everything between small and large, also when it touches 10 files or more | Write it all in this session, with tests. No contract and no agents that build: each of them reads the code again |
+| **Large**: too much for one session, or several big parts that share almost no files | Write a contract first, see [Contracts](#contracts) |
 
 ## Before you commit
 
@@ -30,7 +30,7 @@ Read only the part you need.
 
 ## Review
 
-Every commit is reviewed before it reaches `main`, by another model than the one that wrote it.
+Every commit is reviewed before it reaches `main`, by another model than the one that wrote it. The only exception is in step 1, for when Fable cannot start.
 
 1. Commit first. Then start the `reviewer` agent for the whole version, not for each commit:
 
@@ -43,7 +43,7 @@ Every commit is reviewed before it reaches `main`, by another model than the one
 
    If both Opus and Fable wrote parts, use `model: fable` and tell the user that it also reviewed some of its own work.
 
-   Fable can refuse to start because it needs usage credits. Then use `model: sonnet` for what Opus wrote, and the reviewer's own model for the rest, and tell the user. If there is no agent called `reviewer`, start a `general-purpose` agent with the model from the table and "Read .claude/agents/reviewer.md. You are that reviewer: follow it exactly, and use only the tools it lists."
+   Fable can refuse to start because it needs usage credits. Then one reviewer with `model: sonnet` reviews the whole version, also the parts that Sonnet wrote. Do not split the review between two reviewers. Tell the user, and say if Sonnet reviewed some of its own work. If there is no agent called `reviewer`, start a `general-purpose` agent with the model from the table and "Read .claude/agents/reviewer.md. You are that reviewer: follow it exactly, and use only the tools it lists."
 2. Tell it only the commits (`origin/main..HEAD`, or from the last commit that was accepted), the contract's path if there is one, and which model wrote the code. Do not explain or defend the code: the reviewer has to judge it without that.
 3. **ACCEPT**: the version is ready. **RETURN**: fix every finding, commit, and send the new commits to the same reviewer. If you are sure that a finding is wrong, answer it with proof, such as a test, and let the reviewer decide.
 4. After two RETURNs for one version, stop and show the user what is left.
