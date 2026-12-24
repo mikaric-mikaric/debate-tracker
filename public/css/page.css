@@ -170,7 +170,8 @@ nav .tools {
 /* The menu has a part for guests, and one for people who are signed in */
 nav:not(.guest) #go-upload,
 nav:not(.guest) #go-in,
-nav.guest .rest > :not(#go-upload, #go-in) {
+nav.guest .rest > :not(#go-upload, #go-in),
+nav.bare .rest {
   display: none;
 }
 #go-upload[aria-current='page'],

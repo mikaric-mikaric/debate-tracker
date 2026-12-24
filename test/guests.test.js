@@ -6,14 +6,15 @@ const { transcriber } = require('./stand-ins/transcriber');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const path = require('node:path');
 
 const dir = tempDir('guests');
 test.after(() => removeDir(dir));
 const windows = { skip: process.platform === 'win32' }; // the stand-in is a script with #!
 
-async function start(t) {
-  const site = await startSite(t, transcriber(dir));
+async function start(t, env) {
+  const site = await startSite(t, { ...transcriber(dir), ...env });
   await until(async () => (await site.client()('GET', '/guest/speeches')).ready, 'Transcription');
   return site;
 }
@@ -167,4 +168,38 @@ test('admins see and delete the speeches of guests, and only they do', windows, 
   assert.equal((await ok(admin('DELETE', '/admin/guest-speeches', { before: '2026-02-01' }))).deleted, 1);
   await ok(admin('DELETE', '/speeches/' + second));
   assert.deepEqual((await ok(guest('GET', '/guest/speeches'))).speeches, []);
+});
+
+test('deleting a speech cuts off its upload, so the limit also holds for recordings that arrive', windows, async t => {
+  const site = await start(t),
+    guest = site.client(),
+    { id } = await ok(create(guest)),
+    file = path.join(site.dir, 'uploads', String(id));
+  // An upload that never ends
+  const request = http.request(`${site.root}/api/guest/speeches/${id}/audio`, {
+    method: 'PUT',
+    headers: { cookie: guest.cookie(), origin: site.root, 'content-type': 'application/octet-stream' },
+  });
+  let cut = false;
+  request.on('error', () => (cut = true)).on('close', () => (cut = true));
+  t.after(() => request.destroy());
+  request.write('the first part');
+  await until(() => fs.existsSync(file) && fs.statSync(file).size > 0, 'The first part');
+  await ok(guest('DELETE', '/guest/speeches/' + id));
+  await until(() => cut, 'The end of the upload');
+  await until(() => !fs.existsSync(file), 'Removing what had arrived');
+});
+
+test('a place in line is lost when no recording comes', windows, async t => {
+  const site = await start(t, { GUEST_WAIT_MS: '300' }),
+    [a, b] = [site.client(), site.client()];
+  const late = [];
+  for (let i = 0; i < 3; i++) late.push((await ok(create(a))).id);
+  await no(create(b), 400);
+  await until(async () => !(await ok(b('GET', '/guest/speeches'))).full, 'A place');
+  await add(b, 'slow one');
+  await add(b, 'two');
+  await ok(send(a, late[0], 'late, but there is a place'));
+  assert.match((await no(send(a, late[1], 'too late'), 400)).error, /Try transcribing yours again later/);
+  assert.equal(await listed(a, late[1]), undefined);
 });

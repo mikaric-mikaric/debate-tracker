@@ -8,6 +8,7 @@ export function login(message = '') {
   const email = emailBox('u'),
     password = oldPassword('p');
   card({
+    guest: true,
     title: 'Debate tracker',
     rows: [
       [tr`Email`, email],
@@ -36,6 +37,7 @@ function forgot(value = '') {
   state.again = () => forgot();
   const email = emailBox('fe', value);
   card({
+    guest: true,
     title: tr`Reset your password`,
     text: tr`Enter the email you sign in with. You will get a link to choose a new password.`,
     rows: [[tr`Email`, email]],
@@ -56,6 +58,7 @@ function signup() {
     password = newPassword('sp'),
     again = newPassword('sp2');
   card({
+    guest: true,
     title: tr`Create an account`,
     rows: [
       [tr`Full name`, name],

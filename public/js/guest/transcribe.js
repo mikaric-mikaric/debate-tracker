@@ -133,6 +133,14 @@ function list(speeches) {
   ];
 }
 
+// Empties the form for the next speech, but leaves what was typed for that one during the upload
+function emptyForm(file, { name, title }) {
+  if ($('g-file')?.files[0] !== file) return;
+  $('g-file').value = '';
+  if ($('g-name').value === name) $('g-name').value = '';
+  if ($('g-title').value === title) $('g-title').value = '';
+}
+
 // In two steps: the details first, then the recording itself
 async function send(isReady) {
   if (sending) return;
@@ -144,7 +152,7 @@ async function send(isReady) {
     showSending(isReady());
     const { id } = await api('POST', '/guest/speeches', details);
     await sendRecording('/guest/speeches/' + id, file);
-    if ($('g-form')) for (const box of ['g-file', 'g-name', 'g-title']) $(box).value = ''; // empty, for the next one
+    emptyForm(file, details);
   } catch (e) {
     if ($('g-err')) $('g-err').textContent = e.message;
   } finally {

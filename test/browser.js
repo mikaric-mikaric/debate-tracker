@@ -276,8 +276,28 @@ test('without signing in: the timer, then a speech that is transcribed, download
   await mia.locator('nav .lang label').first().click();
   await form.locator('#g-send').click();
   await mia.locator('#g-list').getByText('THW keep zoos').waitFor();
-  assert.equal(await form.locator('#g-title').inputValue(), '', 'the form is empty for the next one');
-  await mia.locator('#g-list a').first().click();
+  await mia.waitForFunction(() => globalThis.document.getElementById('g-title').value === ''); // empty for the next one
+
+  // What is typed for the next speech during an upload stays
+  const held = Promise.withResolvers();
+  await mia.route('**/audio', async route => {
+    await held.promise;
+    await route.continue();
+  });
+  const choose = name =>
+    form.locator('#g-file').setInputFiles({ name, mimeType: 'audio/mpeg', buffer: Buffer.from('Short.') });
+  await choose('first.mp3');
+  await form.locator('#g-title').fill('First');
+  await form.locator('#g-send').click();
+  await form.getByText('Uploading…').waitFor();
+  await choose('second.mp3');
+  await form.locator('#g-title').fill('Second');
+  held.resolve();
+  await form.locator('#g-send').getByText('Upload', { exact: true }).waitFor();
+  assert.equal(await form.locator('#g-title').inputValue(), 'Second');
+  assert.equal(await form.locator('#g-file').evaluate(box => box.files[0].name), 'second.mp3');
+  await mia.unroute('**/audio');
+  await mia.locator('#g-list').getByText('THW keep zoos').click();
   await mia.getByText('They also save animals.').waitFor({ timeout: 45000 }); // it shows by itself when it is ready
 
   const saved = mia.waitForEvent('download');
@@ -319,8 +339,14 @@ test('without signing in: the timer, then a speech that is transcribed, download
   await mia.locator('#g-share').waitFor();
   await mia.locator('#g-del').click();
   await mia.locator('#save').click();
-  await mia.locator('#g-form').waitFor();
-  assert.equal(await mia.locator('#g-list').count(), 0);
+  await mia.locator('#g-list').waitFor();
+  assert.equal(await mia.locator('#g-list').getByText('THW keep zoos').count(), 0);
+
+  // A card from an email has no menu for guests, because its reader may be signed in; the language is there
+  await friend.goto(site.root + '/#confirm-abc');
+  await friend.getByRole('heading', { name: 'Confirm your email' }).waitFor();
+  assert.equal(await friend.locator('#go-upload').isVisible(), false);
+  assert.equal(await friend.locator('nav .lang').isVisible(), true);
 
   // The logo leads back to the timer
   await mia.locator('#brand').click();
@@ -341,6 +367,22 @@ test('admin: backup and the speeches of guests have sections of their own', asyn
   assert.equal(await part('People').locator('#backup').count(), 0);
   const speeches = part('Guest speeches');
   await speeches.getByText('THW test the panel').waitFor();
+  // A slow answer does not take the place of another dialog
+  const slow = Promise.withResolvers();
+  await boss.route('**/api/speeches/*', async route => {
+    await slow.promise;
+    await route.continue();
+  });
+  await speeches.locator('#gs-open-' + id).click();
+  await boss.locator('#add-user').click();
+  await boss.locator('#f-name').fill('Someone');
+  const answer = boss.waitForResponse('**/api/speeches/*');
+  slow.resolve();
+  await (await answer).finished();
+  await boss.waitForTimeout(100);
+  assert.equal(await boss.locator('#f-name').inputValue(), 'Someone');
+  await boss.locator('#cancel').click();
+  await boss.unroute('**/api/speeches/*');
   await speeches.locator('#gs-open-' + id).click();
   await boss.locator('#dlg').getByText('Old guest text').waitFor();
   await boss.locator('#save').click();

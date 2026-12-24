@@ -1,5 +1,5 @@
 // The speeches that people uploaded without an account, on the control panel: reading and deleting them
-import { $, api, confirmDelete, dayOf, dialog, el, fill, refreshTeams, toast, tr } from '../core.js';
+import { $, api, confirmDelete, dayOf, dialog, el, fill, refreshTeams, state, toast, tr } from '../core.js';
 import { sizeOf } from '../references/files.js';
 import { clock } from '../timer/timing.js';
 import { cell, rowButton, section, table } from './parts.js';
@@ -63,8 +63,10 @@ function row(s) {
   ];
 }
 async function open(s) {
+  const page = state.seq;
   try {
     const { transcript } = await api('GET', '/speeches/' + s.id);
+    if (page !== state.seq || $('dlg').open) return; // the reader has gone on to something else
     dialog(titleOf(s), [], () => {}, { single: true, button: tr`Close`, text: transcript });
     $('dlg').scrollTop = 0; // a long text starts at its beginning, not at the button
   } catch (e) {
