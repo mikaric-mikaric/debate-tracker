@@ -4,7 +4,7 @@
 // open the calendar, and the admin's first sign-in. Any error in the page fails the test.
 // Uses a temporary database and a stand-in for the speech model, never your real data.
 // If Playwright cannot find its browser, run: npx playwright install chromium
-const { sharedSite, tempDir, removeDir } = require('./helpers');
+const { sharedSite, tempDir, removeDir, until, ok } = require('./helpers');
 const { transcriber } = require('./stand-ins/transcriber');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -37,9 +37,10 @@ async function open() {
   return page;
 }
 async function signIn(page, email, password) {
+  await page.locator('#go-in').click();
   await page.locator('#u').fill(email);
   await page.locator('#p').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.locator('#login .main').click();
 }
 const noErrors = page => assert.deepEqual(page.errors, []);
 
@@ -58,6 +59,8 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   // A team page opens on Upload speech, the first tab
   assert.equal(await coach.locator('.views button').first().getAttribute('id'), 'view-upload');
   assert.equal(await coach.locator('#view-upload').getAttribute('aria-pressed'), 'true');
+  assert.equal(await coach.locator('.views button').nth(1).getAttribute('id'), 'view-timer');
+  assert.equal(await coach.locator('#tab-strip #view-timer').count(), 0, 'Timer is not in the row that scrolls');
   await coach.locator('#view-training').click();
   await coach.locator('#add-debates').click();
   await coach.locator('#f-link').fill('youtube.com/watch?v=abc');
@@ -245,4 +248,232 @@ test('admin: first sign-in with a temporary password, then the control panel', a
   await admin.goBack();
   await admin.locator('#backup-state').getByText('The backup could not be made. database or disk is full').waitFor();
   noErrors(admin);
+});
+
+test('without signing in: the timer, then a speech that is transcribed, downloaded, shared and commented on', async () => {
+  const mia = await open();
+  // The site opens on the timer, and its keys work
+  await mia.locator('#tm-clock').waitFor();
+  await mia.keyboard.press('Space');
+  await mia.locator('#tm-go').getByText('Pause').waitFor();
+  assert.equal(await mia.locator('#out').isVisible(), false);
+
+  await mia.locator('#go-upload').click();
+  const form = mia.locator('#g-form');
+  await form.locator('#g-send').click();
+  await form.getByText('Choose a recording.').waitFor();
+  await form.locator('#g-file').setInputFiles({
+    name: 'speech.mp3',
+    mimeType: 'audio/mpeg',
+    buffer: Buffer.from('Zoos teach children.\n\nThey also save animals.'),
+  });
+  await form.locator('#g-name').fill('Mia');
+  await form.locator('#g-title').fill('THW keep zoos');
+  // Another language keeps what was typed and chosen
+  await mia.locator('nav .lang label').nth(1).click();
+  await mia.getByText('Prijavi se').waitFor();
+  assert.equal(await form.locator('#g-title').inputValue(), 'THW keep zoos');
+  await mia.locator('nav .lang label').first().click();
+  await form.locator('#g-send').click();
+  await mia.locator('#g-list').getByText('THW keep zoos').waitFor();
+  await mia.waitForFunction(() => globalThis.document.getElementById('g-title').value === ''); // empty for the next one
+
+  // What is typed for the next speech during an upload stays
+  const held = Promise.withResolvers();
+  await mia.route('**/audio', async route => {
+    await held.promise;
+    await route.continue();
+  });
+  const choose = name =>
+    form.locator('#g-file').setInputFiles({ name, mimeType: 'audio/mpeg', buffer: Buffer.from('Short.') });
+  await choose('first.mp3');
+  await form.locator('#g-title').fill('First');
+  await form.locator('#g-send').click();
+  await form.getByText('Uploading…').waitFor();
+  await choose('second.mp3');
+  await form.locator('#g-title').fill('Second');
+  held.resolve();
+  await form.locator('#g-send').getByText('Upload', { exact: true }).waitFor();
+  assert.equal(await form.locator('#g-title').inputValue(), 'Second');
+  assert.equal(await form.locator('#g-file').evaluate(box => box.files[0].name), 'second.mp3');
+  await mia.unroute('**/audio');
+  await mia.locator('#g-list').getByText('THW keep zoos').click();
+  await mia.getByText('They also save animals.').waitFor({ timeout: 45000 }); // it shows by itself when it is ready
+
+  const saved = mia.waitForEvent('download');
+  await mia.locator('#g-download').click();
+  assert.equal((await saved).suggestedFilename(), 'THW keep zoos.txt');
+  const text = fs.readFileSync(await (await saved).path(), 'utf8');
+  assert.match(text, /^THW keep zoos\nMia, .*\n\nZoos teach children\.\n\nThey also save animals\.\n$/);
+
+  await mia.locator('#g-edit').click();
+  await mia.locator('#f-transcript').fill('Zoos teach every child.');
+  await mia.locator('#save').click();
+  await mia.getByText('Zoos teach every child.').waitFor();
+
+  await mia.locator('#g-share').click();
+  const link = await mia.locator('#g-link').inputValue();
+  assert.match(link, /#shared\/speech\//);
+
+  // A friend without an account opens the link and comments
+  const friend = await open();
+  await friend.goto(link);
+  await friend.getByText('Zoos teach every child.').waitFor();
+  await friend.locator('#v-name').fill('Pat');
+  await friend.locator('#v-text').fill('Give a number.');
+  await friend.locator('#v-send').click();
+  await friend.locator('.visitors').getByText('Give a number.').waitFor();
+  assert.equal(await friend.locator('.visitors .acts').count(), 0);
+  await friend.locator('#go-upload').click();
+  await friend.locator('#g-form').waitFor();
+  assert.equal(await friend.locator('#g-list').count(), 0, 'only in the browser it was uploaded in');
+
+  // Mia sees the comment and deletes it, stops sharing, and deletes the speech
+  await mia.reload();
+  await mia.locator('.visitors').getByText('Give a number.').waitFor();
+  await mia.locator('.visitors .acts button').click();
+  await mia.locator('#save').click();
+  await mia.locator('.visitors').getByText('No comments yet.').waitFor();
+  await mia.locator('#g-stop').click();
+  await mia.locator('#save').click();
+  await mia.locator('#g-share').waitFor();
+  await mia.locator('#g-del').click();
+  await mia.locator('#save').click();
+  await mia.locator('#g-list').waitFor();
+  assert.equal(await mia.locator('#g-list').getByText('THW keep zoos').count(), 0);
+
+  // A card from an email has no menu for guests, because its reader may be signed in; the language is there
+  await friend.goto(site.root + '/#confirm-abc');
+  await friend.getByRole('heading', { name: 'Confirm your email' }).waitFor();
+  assert.equal(await friend.locator('#go-upload').isVisible(), false);
+  assert.equal(await friend.locator('nav .lang').isVisible(), true);
+
+  // The logo leads back to the timer
+  await mia.locator('#brand').click();
+  await mia.locator('#tm-clock').waitFor();
+  noErrors(mia);
+  noErrors(friend);
+});
+
+test('admin: backup and the speeches of guests have sections of their own', async () => {
+  const guest = site.client(),
+    { id } = await ok(guest('POST', '/guest/speeches', { language: '', title: 'THW test the panel' }));
+  await ok(guest('PUT', `/guest/speeches/${id}/audio`, Buffer.from('Old guest text')));
+  await until(async () => (await ok(guest('GET', '/guest/speeches'))).speeches[0].status === 'done', 'The transcript');
+  const boss = await open();
+  await signIn(boss, 'boss@x.org', 'long-password-2');
+  const part = name => boss.locator('.panel > section', { has: boss.getByRole('heading', { name, exact: true }) });
+  await part('Backup').locator('#backup').waitFor();
+  assert.equal(await part('People').locator('#backup').count(), 0);
+  const speeches = part('Guest speeches');
+  await speeches.getByText('THW test the panel').waitFor();
+  // A slow answer does not take the place of another dialog
+  const slow = Promise.withResolvers();
+  await boss.route('**/api/speeches/*', async route => {
+    await slow.promise;
+    await route.continue();
+  });
+  await speeches.locator('#gs-open-' + id).click();
+  await boss.locator('#add-user').click();
+  await boss.locator('#f-name').fill('Someone');
+  const answer = boss.waitForResponse('**/api/speeches/*');
+  slow.resolve();
+  await (await answer).finished();
+  await boss.waitForTimeout(100);
+  assert.equal(await boss.locator('#f-name').inputValue(), 'Someone');
+  await boss.locator('#cancel').click();
+  await boss.unroute('**/api/speeches/*');
+  await speeches.locator('#gs-open-' + id).click();
+  await boss.locator('#dlg').getByText('Old guest text').waitFor();
+  await boss.locator('#save').click();
+  await speeches.locator('#gs-old').click();
+  await boss.locator('#f-before').fill('2020-01-01');
+  await boss.locator('#save').click();
+  await boss.locator('#toast').getByText('Deleted: 0').waitFor();
+  await speeches.locator('#gs-del-' + id).click();
+  await boss.locator('#save').click();
+  await speeches.getByText('THW test the panel').waitFor({ state: 'detached' });
+  noErrors(boss);
+});
+
+test('Upload speech and Timer always have the same size, and Start is above the options', async () => {
+  const page = await open();
+  await signIn(page, 'coach@x.org', 'long-password-1');
+  const box = id => page.locator(id).boundingBox();
+  for (const [width, height] of [
+    [1280, 900],
+    [700, 900],
+    [390, 844],
+    [320, 640],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const tab of ['upload', 'timer', 'training']) {
+      await page.locator('#view-' + tab).click();
+      // Both in one go, because the page may be scrolling
+      const [a, b] = await page.locator('.fixed').evaluateAll(all => all.map(e => e.getBoundingClientRect().toJSON()));
+      assert.deepEqual([a.y, a.height], [b.y, b.height], `${tab} at ${width}`);
+      assert.ok(Math.abs(a.width - b.width) < 1, `${tab} at ${width}: ${a.width} and ${b.width}`);
+      const cut = await page.locator('.fixed').evaluateAll(all => all.some(e => e.scrollWidth > e.clientWidth));
+      assert.equal(cut, false, `the text fits at ${width}`);
+    }
+  }
+  // On a phone, opening the Timer brings the clock and Start into view; on a computer the page stays where it is
+  const top = () => page.evaluate(() => globalThis.scrollY);
+  for (const [width, height, moves] of [
+    [390, 664, true],
+    [1280, 700, false],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.locator('#view-training').click();
+    await page.evaluate(() => globalThis.scrollTo(0, 0));
+    await page.locator('#view-timer').click();
+    await page.waitForTimeout(1000); // it scrolls smoothly
+    assert.equal((await top()) > 0, moves, `at ${width}`);
+    if (!moves) continue;
+    const [clock, go] = [await box('#tm-box'), await box('#tm-go')];
+    assert.ok(clock.y >= 16 && go.y + go.height <= height, `from ${clock.y} to ${go.y + go.height}`);
+  }
+
+  const guest = await open();
+  await guest.setViewportSize({ width: 390, height: 664 }); // a phone, without the browser's own bars
+  const start = await guest.locator('#tm-go').boundingBox();
+  assert.ok(start.y + start.height <= 664, `Start ends at ${start.y + start.height}`);
+  assert.ok(start.y < (await guest.locator('#tm-format').boundingBox()).y);
+
+  // A short recording has no progress to show until it is done
+  await guest.locator('#go-upload').click();
+  await guest
+    .locator('#g-file')
+    .setInputFiles({ name: 'a.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('short one') });
+  await guest.locator('#g-send').click();
+  await guest.locator('#g-list').getByText('Transcribing…', { exact: true }).waitFor();
+  noErrors(page);
+  noErrors(guest);
+});
+
+test('without signing in: during a long upload the page says that it is still sending', async () => {
+  const page = await open();
+  await page.clock.install();
+  await page.goto(site.root + '/#transcribe');
+  await page.reload();
+  const held = Promise.withResolvers();
+  await page.route('**/audio', async route => {
+    await held.promise;
+    await route.continue();
+  });
+  await page
+    .locator('#g-file')
+    .setInputFiles({ name: 'a.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('Long upload.') });
+  const sent = page.waitForRequest('**/audio');
+  await page.locator('#g-send').click();
+  await sent;
+  let signs = 0;
+  page.on('request', r => (signs += r.url().endsWith('/sending')));
+  await page.clock.runFor(41000);
+  await until(() => signs === 2, 'Two signs');
+  held.resolve();
+  await page.locator('#g-send').getByText('Upload', { exact: true }).waitFor();
+  await page.clock.runFor(41000);
+  assert.equal(signs, 2, 'none after the upload');
+  noErrors(page);
 });

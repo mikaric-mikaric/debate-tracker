@@ -3,7 +3,7 @@
 import { $, api, el, isGroup, listed, refresh, state, tr, you } from '../core.js';
 import { deleteTeam, editTeam } from './edit.js';
 import { markTab, tabRow } from './tab-row.js';
-import { openTab, TABS, tabsHere } from './tabs.js';
+import { FIXED, openTab, TABS, tabsHere } from './tabs.js';
 
 let loaded = {}; // what the tabs of the open team got from the server, such as its speeches and motions
 let framed = ''; // what the frame of the page was made from
@@ -33,6 +33,7 @@ function press(tab) {
   state.tab = tab.name;
   tab.open?.();
   drawTeam();
+  tab.opened?.();
   if (tab.load) refresh();
 }
 
@@ -70,7 +71,7 @@ function makeFrame() {
           me.role === 'coach' ? coachButtons() : null,
         ),
         whoIsIn(),
-        tabRow(tabs, press),
+        tabRow(tabs, FIXED.length, press),
       ),
     ),
     ...tabs.map(({ part, ownMain }) => el(ownMain ? 'div' : 'main', { id: part, className: ownMain ? '' : 'in' })),

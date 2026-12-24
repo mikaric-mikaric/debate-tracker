@@ -35,7 +35,7 @@ header .who b {
   margin-top: clamp(36px, 5vw, 64px);
   gap: 0 4px;
 }
-/* The tabs after Upload speech: one row that scrolls sideways when it does not fit, with no scroll bar */
+/* The tabs after Upload speech and Timer: one row that scrolls sideways when it does not fit, with no scroll bar */
 .tab-strip {
   display: flex;
   flex: 1 1 0; /* takes the room that is left, so the arrows stay on its row */
@@ -92,15 +92,31 @@ header .who b {
   background-size: 100% 100%;
   color: var(--ink);
 }
-/* Upload speech is what most people come to do, so it comes first and looks like a button until it is open */
-.views [data-v='upload'] {
+/* Uploading a speech and the timer are what most people come for, so they come first and look like buttons, a little above
+   the sheet. Both always have the same width and height, whichever is open: the open one is white.
+   (An orange line would vanish on the orange header, and make the button look shorter.) */
+.tabs-fixed {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-self: flex-start;
+  gap: 8px;
+  margin-right: 8px;
+}
+.views .fixed {
   display: inline-flex;
-  flex: none;
-  white-space: nowrap;
   align-items: center;
+  justify-content: center;
   gap: 10px;
-  margin-right: 12px;
+  min-height: 50px;
+  white-space: nowrap;
   font-weight: 800;
+  background-color: var(--black);
+  color: #fff;
+}
+.views .fixed[aria-pressed='true'] {
+  background: #fff;
+  color: #0a0a0a;
 }
 .views [data-v='upload']::before {
   content: '';
@@ -110,12 +126,13 @@ header .who b {
   background: var(--hot);
   mask: var(--i-plus) center/contain no-repeat;
 }
-/* Ends a little above the sheet, so it does not look like an open tab on the black Training sheet */
-.views [data-v='upload'][aria-pressed='false'] {
-  align-self: flex-start;
-  min-height: 50px;
-  background-color: var(--black);
-  color: #fff;
+.views [data-v='timer']::before {
+  content: '';
+  flex: none;
+  width: 0.95em;
+  height: 0.95em;
+  background: var(--hot);
+  mask: var(--i-clock) center/contain no-repeat;
 }
 @media (hover: hover) {
   .views [aria-pressed='false']:hover {
@@ -123,23 +140,15 @@ header .who b {
   }
 }
 @media (max-width: 760px) {
-  /* Upload speech gets a row of its own, a button the width of the page; the other tabs scroll in the row below */
+  /* Upload speech and Timer share a row of their own, the width of the page; the other tabs scroll in the row below */
   .views {
     flex-wrap: wrap;
     margin-inline: -20px;
   }
-  .views [data-v='upload'] {
+  .tabs-fixed {
     flex: 1 1 100%;
-    justify-content: center;
+    grid-auto-columns: minmax(0, 1fr);
     margin: 0 20px 14px;
-  }
-  /* Open, it stays a button, with an orange line under it, so it does not look like a tab cut off from its sheet */
-  .views [data-v='upload'][aria-pressed='true'] {
-    align-self: auto;
-    min-height: 50px;
-    background-color: var(--black);
-    color: #fff;
-    box-shadow: inset 0 -5px 0 var(--hot);
   }
   .views button {
     padding: 10px 8px;
@@ -158,9 +167,9 @@ header .who b {
     font-size: 14px;
     letter-spacing: -0.01em;
   }
-  .views [data-v='upload'] {
+  .views .fixed {
     gap: 6px;
-    padding-inline: 10px;
+    padding-inline: 4px;
   }
 }
 /* A group's students, folded away */

@@ -15,6 +15,7 @@ What each tab does, and who may do what. Setting the site up is in [hosting.md](
 | Correct a transcript, delete a speech | Own | No | Everyone's |
 | Share a speech outside the team | Own | No | Everyone's |
 | Delete visitors' comments on a speech | Own speeches' | Current pupils' speeches' | All |
+| Read and delete speeches uploaded without an account | No | No | All |
 | Comment on paragraphs of a speech | Speeches they can read | Speeches they can read | All |
 | Add, edit, delete skills, debates, materials | No | Own teams | All teams |
 | See reference files | Those released to them, and files that others in their team or group added | All in own teams | All |
@@ -33,6 +34,17 @@ What each tab does, and who may do what. Setting the site up is in [hosting.md](
 Each team has one coach and from 1 to 5 speakers, so it fits every format from Lincoln-Douglas (one speaker) to World Schools (up to five). A coach can have many teams, and a speaker can be in many teams. Progress and skill levels are separate in each team. An admin can also be a team's coach.
 
 In a team of two, each speaker sees "You" and "Partner". In a larger team, the others are shown by name.
+
+## Without an account
+
+People who are not signed in get the timer at once. It is the same [timer](#timer) as on a team page. At the top, the header leads to the timer, to **Upload speech** and to **Sign in**.
+
+- **Upload speech** takes a recording, and optionally your name and a title or motion. The server turns it into text and then deletes the recording. It works when speech transcription is on. At most 3 recordings of guests wait at once, counted over all guests; people with an account go first.
+- Your browser keeps a cookie that finds your speeches again, for up to 400 days after your last visit to the page. Only that browser can open them. If you clear its cookies, you can no longer open the ones you did not share.
+- A speech can be **downloaded** as a text file, copied, and **corrected**.
+- **Share with a link** lets anyone with the link read the text and comment on it. **Stop sharing** makes the link stop working; sharing again makes a new one. You can delete any comment.
+- **Delete** removes the speech, its link and its comments. It stays until then, or until an admin deletes it.
+- Admins see these speeches in the control panel under **Guest speeches**, can read and delete them, and can delete all those uploaded before a day, to free space.
 
 ## Groups
 
@@ -53,7 +65,7 @@ Skill levels go from 1 to 10. When version 1.16 starts for the first time, level
 
 ## Speeches
 
-Two tabs are for speeches. Uploading works when speech transcription is on (see [hosting.md](hosting.md#speech-transcription-optional)).
+Two tabs are for speeches, and a **Timer** button for the [timer](#timer) is beside **Upload speech**. Uploading works when speech transcription is on (see [hosting.md](hosting.md#speech-transcription-optional)).
 
 - **Upload speech**: the first tab, and the one a team page opens on, since adding a speech is what people do most. It always stays in view; when the other tabs do not fit, they scroll sideways with arrows at their ends. On phones it is a row of its own. Its form takes a recording, and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated. These names are the same in every language.
 - **Speeches**: the three newest speeches at the top (a speaker's own; for a coach, the team's), then the tournaments, newest first, then the rounds of the chosen tournament. Speeches without a tournament are under Practice. A speech has a self-study note by the speaker, feedback by the coach, and comments on single paragraphs, which sit beside the text on wide screens.
@@ -102,7 +114,7 @@ The team's own motions, kept for that team or group. Everyone in it sees them.
 
 ## Timer
 
-Each team and group page has a **Timer** tab for practice rounds. Choose a format, and the timer goes through its speeches in order:
+Each team and group page has a **Timer** button for practice rounds, beside **Upload speech**. Choose a format, and the timer goes through its speeches in order:
 
 | Format | Speeches | Points of information |
 |---|---|---|
@@ -159,9 +171,11 @@ Links have a long secret part, so only people who were given them find them. Not
 
 Anyone who can open the site can sign up with a name, email and password, as a speaker or a coach. Nobody can sign up as an admin. A coach then creates a team or a group by entering the email addresses of its speakers, one per line. They need accounts first. Speakers do not have to accept.
 
-An admin can give a team to another coach, or change its pupils, with **Edit** in the control panel. Its debates, materials, files and motions stay with the team, whoever added them; what was shared outside the team moves to the new coach's page of shared materials. The control panel's **Tab order** sets the order of the tabs on every team page, for everyone; Upload speech always stays first. People see a new order the next time they open the site.
+An admin can give a team to another coach, or change its pupils, with **Edit** in the control panel. Its debates, materials, files and motions stay with the team, whoever added them; what was shared outside the team moves to the new coach's page of shared materials. The control panel's **Tab order** sets the order of the tabs on every team page, for everyone; Upload speech and Timer always stay first. People see a new order the next time they open the site.
 
 Without email (see [hosting.md](hosting.md#email-optional)), the app cannot check that an address belongs to the person who signs up, so coaches should confirm addresses with their pupils. An admin then resets forgotten passwords in the control panel.
+
+The last section of the control panel, **Backup**, downloads a copy of the whole site (see [hosting.md](hosting.md#backup)).
 
 ## Your profile
 

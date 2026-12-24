@@ -1,6 +1,6 @@
 'use strict';
 // A stand-in for Python with the speech model: it "transcribes" a file by repeating what is in it. What the file starts
-// with changes how it behaves: "bad" cannot be read, "crash" stops, and "slow" waits a minute.
+// with changes how it behaves: "bad" cannot be read, "crash" stops, "slow" waits a minute, and "short" does not say how far it is.
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -17,7 +17,7 @@ const text = fs.readFileSync(args[0], 'utf8'), say = o => console.log(JSON.strin
 if (text.startsWith('slow')) fs.writeFileSync(__dirname + '/pid', String(process.pid));
 if (text === 'crash') process.exit(3);
 if (text === 'bad') { say({ error: 'This file could not be read as audio or video.' }); process.exit(0); }
-say({ progress: 0.5 });
+if (!text.startsWith('short')) say({ progress: 0.5 });
 setTimeout(() => say({ text, language: args[1] || 'en', seconds: 60 }), text.startsWith('slow') ? 60000 : ${wait});
 `,
     { mode: 0o755 },

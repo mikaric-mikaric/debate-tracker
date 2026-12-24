@@ -1,5 +1,6 @@
 // The speeches of a team, grouped by tournament, and the lines that describe a speech in a list
 import { label, speakerOf, state, tr } from '../core.js';
+import { clock } from '../timer/timing.js';
 import { PLACES, pointsText, roundName, tournamentName } from './names.js';
 
 export const PRACTICE = 'practice';
@@ -50,7 +51,13 @@ export const progress = s =>
   ({
     uploading: tr`Uploading…`,
     queued: tr`Waiting to be transcribed…`,
-    running: tr`Transcribing… ${Math.round((s.progress || 0) * 100)}%`,
+    // A short recording is done in one go, so there is no number to show for it
+    running: s.progress ? tr`Transcribing… ${Math.round(s.progress * 100)}%` : tr`Transcribing…`,
     failed: Lang.error(s.error),
   })[s.status] || '';
 export const underWay = s => ['uploading', 'queued', 'running'].includes(s.status);
+// "7:12 long, 1043 words, 145 words per minute"
+export function lengthOf(s) {
+  const pace = s.seconds >= 30 ? ', ' + tr`${Math.round((s.words / s.seconds) * 60)} words per minute` : '';
+  return tr('{0} long, {1} words', clock(s.seconds || 0), s.words) + pace;
+}

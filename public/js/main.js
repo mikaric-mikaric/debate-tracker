@@ -2,16 +2,19 @@
 //   #shared/speech/…, #shared/library/…   a shared speech or materials page, also for people who are not signed in
 //   #confirm-…, #reset-…                  links from emails
 //   #google, #google-…                    on the way back from signing in with Google, or from connecting it
+//   #timer, #transcribe, #sign-in         the pages of people who are not signed in (guest/guest.js)
 //   #profile, #admin                      the reader's profile; the control panel
-//   #team-5                               a team or group. Without an address, the first one.
+//   #team-5                               a team or group. Without an address, the first one; for people who
+//                                         are not signed in, the timer.
 import { $, api, connectPage, state, toast, tr } from './core.js';
 import { emailLink, finishGoogle, firstPassword, openEmailLink } from './account/finish.js';
 import { googleBack, profileView } from './account/profile.js';
+import { returnTo } from './account/return.js';
 import { login } from './account/signin.js';
 import { adminView, loadAdmin } from './admin/admin.js';
+import { guestPage } from './guest/guest.js';
 import { drawHeader } from './header.js';
 import { justLoaded } from './polling.js';
-import { returnTo } from './sharing/frame.js';
 import { sharedAddress, sharedView } from './sharing/view.js';
 import { noTeamPage } from './team/none.js';
 import { drawTeam, teamPage } from './team/team.js';
@@ -37,20 +40,21 @@ async function restart() {
   const connected = googleBack(location.hash); // how connecting Google from the profile went
   if (failed) setAddress(location.pathname);
   if (connected) setAddress('#profile');
-  // Whoever signed in from a shared page comes back to it
-  const back = returnTo();
-  if (back && !failed && !connected && !sharedAddress()) setAddress(back);
   try {
     const { user, teams } = await api('GET', '/me');
     Object.assign(state, { me: user, teams });
   } catch (e) {
     if (e.status !== 401) return login(e.message);
-    if (!sharedAddress()) return login(failed);
     state.me = null;
-    return sharedView();
+    if (sharedAddress()) return sharedView();
+    return failed ? login(failed) : guestPage();
   }
   if (state.me.mustChange) return firstPassword();
   state.again = null;
+  // Whoever signed in from a shared page comes back to it
+  const back = returnTo();
+  if (back && !connected && !sharedAddress()) setAddress(back);
+  else if (/^#(sign-in|timer|transcribe)/.test(location.hash)) setAddress(location.pathname);
   if (!Lang.chosen() && state.me.lang) Lang.set(state.me.lang);
   else await saveLanguage();
   await refresh();
@@ -116,15 +120,20 @@ async function refreshTeams() {
 /* ---------- another address, another language ---------- */
 addEventListener('hashchange', () => {
   if (emailLink() || (sharedAddress() && !state.me)) restart();
-  else if (state.me && !state.me.mustChange) refresh();
+  else if (!state.me) state.config ? guestPage() : restart();
+  else if (!state.me.mustChange) refresh();
 });
 document.addEventListener('lang', async () => {
   const focus = document.activeElement;
   if (state.again) {
-    // A sign-in card or a shared page: draw it again and put back what was typed
-    const typed = [...$('view').querySelectorAll('input, select')].map(box => [box.id, box.value]);
+    // A sign-in card, or a page for guests: draw it again and put back what was typed or chosen
+    const typed = [...$('view').querySelectorAll('input, select, textarea')].map(box => [box.id, box.value, box.files]);
     await state.again();
-    for (const [id, value] of typed) if (value && $(id)) $(id).value = value;
+    for (const [id, value, files] of typed)
+      if (value && $(id)) {
+        if (files) $(id).files = files;
+        else $(id).value = value;
+      }
   } else if (state.me) {
     await saveLanguage();
     await refresh();

@@ -62,6 +62,8 @@ nav select {
   display: flex;
   align-items: center;
   gap: 14px;
+  color: inherit;
+  text-decoration: none;
 }
 .brand img {
   flex: none;
@@ -165,17 +167,17 @@ nav .tools {
     gap: 12px;
   }
 }
-#login-tools {
+/* The menu has a part for guests, and one for people who are signed in */
+nav:not(.guest) #go-upload,
+nav:not(.guest) #go-in,
+nav.guest .rest > :not(#go-upload, #go-in),
+nav.bare .rest {
   display: none;
-  position: relative;
-  z-index: 1;
-  align-self: flex-end;
-  height: 48px;
-  margin: 16px 16px -64px;
-  gap: 12px;
 }
-body:has(#login) #login-tools {
-  display: flex;
+#go-upload[aria-current='page'],
+#go-in[aria-current='page'] {
+  text-decoration-color: var(--hot);
+  text-decoration-thickness: 3px;
 }
 /* Footer: its own black sheet, always at the bottom of the window or lower */
 footer {

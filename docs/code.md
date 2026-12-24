@@ -134,7 +134,7 @@ In queries, write one `?` for each value. Never put values into the text of the 
 ### A tab on the team page
 
 1. Write `public/js/<name>/<name>.js`, which exports an object with at least `name`, `title()`, `part` and `draw()`. `public/js/team/tabs.js` describes all its functions.
-2. Add it to `TABS` in `public/js/team/tabs.js`, and its name to `TABS` in `public/rules.js`, so admins can put it in order. The team page makes the button, and an empty part with the id `part` that `draw()` fills.
+2. Add it to `TABS` in `public/js/team/tabs.js`, and its name to `TABS` in `public/rules.js`, so admins can put it in order. Upload speech and Timer always come first: they are in `FIXED` in `team/tabs.js`, and not in `TABS` of `rules.js`. The team page makes the button, and an empty part with the id `part` that `draw()` fills.
 3. Give it `public/css/<name>.css`, and list that in `public/style.css`.
 
 ### A text

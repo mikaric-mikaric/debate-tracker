@@ -178,10 +178,6 @@
     opacity: 1;
   }
 }
-#login-tools .theme:focus-visible {
-  outline-color: #fff;
-  outline-offset: 4px;
-}
 /* In the menu on a phone both are smaller, so the first row fits */
 @media (max-width: 760px) {
   nav .lang {

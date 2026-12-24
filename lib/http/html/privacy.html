@@ -11,7 +11,7 @@
 <nav><div class="in"><a class="home" href="/"><img src="/logo.svg" alt="" width="40" height="40"><strong data-t="Back to Debate tracker">Back to Debate tracker</strong></a><div class="tools"><div class="lang"></div><button type="button" class="theme" aria-label="Dark theme" title="Dark theme"></button></div></div></nav>
 <main id="view"><article class="in doc" lang="en">
 <h1>Privacy policy</h1>
-<p class="updated">Last updated: 22 December 2026</p>
+<p class="updated">Last updated: 24 December 2026</p>
 
 <p>Debate tracker at {{site}} is a free app that helps debate teams keep track of skills, debates to watch and learning materials. It is run by {{owner}}, who decides how your data is used and is responsible for it. For any question or request about your data, write to {{contact}}.</p>
 
@@ -22,8 +22,9 @@
 <li><b>Your team's work:</b> the teams you are in, skills and their levels, debates and materials with their due dates and notes, which ones you ticked off and when, which motions you practised and when, and comments.</li>
 <li><b>Files you add:</b> the PDF, Markdown and text files you add to a team or group, with their title and description. They are deleted together with your account.</li>
 <!--if speech--><li><b>Speech recordings:</b> if you upload a recording, this server turns it into text. Nothing is sent to another company for this. The recording is deleted as soon as the text is ready. The text stays until it is deleted, together with the details you add: tournament, date, round, position, result, speaker points, motion, your self-study note and your coach's feedback.</li><!--end-->
+<!--if speech--><li><b>Speeches without an account:</b> you can upload a recording without signing up. This server turns it into text and then deletes the recording. It keeps the text, and your name and the title or motion if you type them. The text stays until you or an admin deletes it, and admins may delete it to free space.</li><!--end-->
 <!--if directory--><li><b>Competition record:</b> for speakers, we look up public tournament results on Debate Directory (debatedirectory.com) that match their name, and save what we find. Your name is not sent to Debate Directory: our server downloads the site's public data and searches it itself. If the record belongs to someone else, it can be hidden.</li><!--end-->
-<li><b>Technical data:</b> a sign-in cookie, and your IP address, which we keep in memory for 15 minutes to stop people guessing passwords. Our web host's server logs may also record IP addresses and the pages that were opened.</li>
+<li><b>Technical data:</b> a sign-in cookie, and your IP address, which we keep in memory for 15 minutes to stop people guessing passwords<!--if speech--> and to limit uploads without an account<!--end-->. Our web host's server logs may also record IP addresses and the pages that were opened.</li>
 <li><b>Stored only in your browser:</b> your theme, your language, whether the calendar legend is shown, and the speech timer's settings<!--if speech-->, and the language of your last speech upload<!--end-->. They are kept in your browser's local storage and are not sent to us.</li>
 </ul>
 
@@ -37,8 +38,9 @@
 <li><b>Your team:</b> your coach and the other speakers in your team see your name, email address, your progress and the team's work. In a group, only the coach sees the students' names and progress; the students see only their own.</li>
 <li><b>Files you add</b> to a team or group are seen by your coach and by everyone in it, also in a group, together with your name.</li>
 <!--if speech--><li><b>Your speeches</b> belong to you. Your current teammates and coach can read all of them, also ones from earlier teams. A former teammate or coach no longer can. Students in a group do not read each other's speeches.</li><!--end-->
+<!--if speech--><li><b>Speeches without an account</b> can be read only by the browser that uploaded them and by admins, until they are shared. Once shared, anyone with the link can read the text and comment on it.</li><!--end-->
 <li><b>What you share:</b> if you share a speech, anyone with its link can read your name, its details and its transcript, or only people signed in to this site, if you choose that. Your notes and your team's comments are never shared. A coach can share debates, materials and files the same way, on their own page, and a speaker the files they added. Turning sharing off, or making a new link, stops the old link.</li>
-<li><b>Comments from visitors:</b> if you comment on a shared speech, the name and comment you type are kept with the speech and shown to everyone who can read it. The speaker, their coach and admins can delete it.</li>
+<li><b>Comments from visitors:</b> if you comment on a shared speech, the name and comment you type are kept with the speech and shown to everyone who can read it. The speaker, their coach and admins can delete it<!--if speech-->, and for a speech uploaded without an account, whoever uploaded it<!--end-->.</li>
 <li><b>Admins of this site</b> can see all accounts and teams, so they can help people and fix problems.</li>
 <li><b>Our web host</b> stores the app and its data on its servers<!--if mail-->, and sends our emails from this site's own mailbox<!--end-->.</li>
 <!--if google--><li><b>Google</b> handles the sign-in when you choose Continue with Google. Its own <a href="https://policies.google.com/privacy">privacy policy</a> applies to that.</li><!--end-->
@@ -47,7 +49,7 @@
 <p>We share your data with nobody else, unless the law requires it.</p>
 
 <h2>Cookies</h2>
-<p>We use one cookie that keeps you signed in for up to 30 days. <!--if google-->During a Google sign-in, two more cookies are used for at most 15 minutes, to make sure the sign-in started in your browser. <!--end-->They are needed for the site to work. There are no advertising or third-party cookies, and every font, picture and script comes from this site.</p>
+<p>We use one cookie that keeps you signed in for up to 30 days. <!--if google-->During a Google sign-in, two more cookies are used for at most 15 minutes, to make sure the sign-in started in your browser. <!--end--><!--if speech-->If you upload a speech without an account, one more cookie, kept for up to 400 days, lets the same browser find your speeches again. <!--end-->They are needed for the site to work. There are no advertising or third-party cookies, and every font, picture and script comes from this site.</p>
 
 <h2>How long we keep it</h2>
 <ul>
@@ -75,7 +77,7 @@
 </article>
 <article class="in doc" lang="sr-Latn">
 <h1>Politika privatnosti</h1>
-<p class="updated">Poslednja izmena: 22. decembar 2026.</p>
+<p class="updated">Poslednja izmena: 24. decembar 2026.</p>
 
 <p>[[Debate tracker]] na adresi {{site}} je besplatna aplikacija koja debatnim timovima pomaže da prate veštine, debate za gledanje i materijale za učenje. Vodi je {{owner}}, ko odlučuje kako se tvoji podaci koriste i odgovara za njih. Za svako pitanje ili zahtev u vezi sa tvojim podacima piši na {{contact}}.</p>
 
@@ -86,8 +88,9 @@
 <li><b>Rad tvog tima:</b> timovi u kojima si, veštine i njihovi nivoi, debate i materijali sa rokovima i beleškama, šta si označio kao urađeno i kada, koje si teze vežbao i kada, i komentari.</li>
 <li><b>Fajlovi koje dodaš:</b> [[PDF]], [[Markdown]] i tekstualni fajlovi koje dodaš u tim ili grupu, sa naslovom i opisom. Brišu se zajedno sa tvojim nalogom.</li>
 <!--if speech--><li><b>Snimci govora:</b> ako otpremiš snimak, ovaj server ga pretvara u tekst. Za to se ništa ne šalje drugoj firmi. Snimak se briše čim je tekst gotov. Tekst ostaje dok se ne obriše, zajedno sa podacima koje uneseš: turnir, datum, runda, pozicija, plasman, govornički poeni, teza, tvoje beleške za samostalni rad i komentar trenera.</li><!--end-->
+<!--if speech--><li><b>Govori bez naloga:</b> snimak možeš da otpremiš i bez naloga. Ovaj server ga pretvara u tekst i zatim briše snimak. Čuva tekst, kao i tvoje ime i naslov ili tezu, ako ih upišeš. Tekst ostaje dok ga ne obrišeš ti ili administrator, a administratori mogu da ga obrišu da bi oslobodili prostor.</li><!--end-->
 <!--if directory--><li><b>Takmičarski rezultati:</b> za govornike tražimo javne rezultate sa turnira na sajtu [[Debate Directory]] ([[debatedirectory.com]]) koji odgovaraju njihovom imenu, i čuvamo ono što nađemo. Tvoje ime se ne šalje sajtu [[Debate Directory]]: naš server preuzima javne podatke tog sajta i sam ih pretražuje. Ako rezultati pripadaju nekom drugom, mogu da se sakriju.</li><!--end-->
-<li><b>Tehnički podaci:</b> kolačić za prijavu i tvoja [[IP]] adresa, koju čuvamo u memoriji 15 minuta da bismo sprečili pogađanje lozinki. Serverski zapisi našeg hostinga mogu da beleže i [[IP]] adrese i stranice koje su otvorene.</li>
+<li><b>Tehnički podaci:</b> kolačić za prijavu i tvoja [[IP]] adresa, koju čuvamo u memoriji 15 minuta da bismo sprečili pogađanje lozinki<!--if speech--> i ograničili otpremanje bez naloga<!--end-->. Serverski zapisi našeg hostinga mogu da beleže i [[IP]] adrese i stranice koje su otvorene.</li>
 <li><b>Samo u tvom pregledaču:</b> tema, jezik, da li je legenda kalendara prikazana i podešavanja tajmera<!--if speech-->, kao i jezik poslednjeg otpremljenog govora<!--end-->. Čuvaju se u lokalnoj memoriji pregledača i ne šalju nam se.</li>
 </ul>
 
@@ -101,8 +104,9 @@
 <li><b>Tvoj tim:</b> tvoj trener i ostali govornici u timu vide tvoje ime, imejl adresu, tvoj napredak i rad tima. U grupi samo trener vidi imena i napredak učenika; učenici vide samo svoj.</li>
 <li><b>Fajlove koje dodaš</b> u tim ili grupu vide trener i svi članovi, i u grupi, zajedno sa tvojim imenom.</li>
 <!--if speech--><li><b>Tvoji govori</b> pripadaju tebi. Tvoji trenutni saigrači i trener mogu da čitaju sve, i one iz ranijih timova. Bivši saigrač ili trener to više ne mogu. Učenici u grupi ne čitaju govore jedni drugih.</li><!--end-->
+<!--if speech--><li><b>Govore bez naloga</b>, dok se ne podele, mogu da čitaju samo pregledač iz kog su otpremljeni i administratori. Kada se podele, svako ko ima link može da čita tekst i da ga komentariše.</li><!--end-->
 <li><b>Ono što deliš:</b> ako podeliš govor, svako ko ima njegov link može da čita tvoje ime, podatke o govoru i transkript, ili samo prijavljeni na ovom sajtu, ako to izabereš. Tvoje beleške i komentari tvog tima se nikad ne dele. Trener na isti način može da deli debate, materijale i fajlove, na svojoj stranici, a govornik fajlove koje je dodao. Isključivanje deljenja ili novi link zaustavlja stari link.</li>
-<li><b>Komentari posetilaca:</b> ako komentarišeš podeljeni govor, ime i komentar koje upišeš čuvaju se uz govor i vidi ih svako ko može da ga čita. Govornik, trener i administratori mogu da ga obrišu.</li>
+<li><b>Komentari posetilaca:</b> ako komentarišeš podeljeni govor, ime i komentar koje upišeš čuvaju se uz govor i vidi ih svako ko može da ga čita. Govornik, trener i administratori mogu da ga obrišu<!--if speech-->, a za govor otpremljen bez naloga i onaj ko ga je otpremio<!--end-->.</li>
 <li><b>Administratori ovog sajta</b> vide sve naloge i timove, da bi mogli da pomognu ljudima i da reše probleme.</li>
 <li><b>Naš hosting</b> čuva aplikaciju i njene podatke na svojim serverima<!--if mail--> i šalje naše imejlove sa poštanskog sandučeta ovog sajta<!--end-->.</li>
 <!--if google--><li><b>[[Google]]</b> obavlja prijavu kada izabereš prijavu preko [[Google]] naloga. Na to se primenjuje njegova <a href="https://policies.google.com/privacy?hl=sr">politika privatnosti</a>.</li><!--end-->
@@ -111,7 +115,7 @@
 <p>Tvoje podatke ne delimo ni sa kim drugim, osim kada to zakon zahteva.</p>
 
 <h2>Kolačići</h2>
-<p>Koristimo jedan kolačić koji te drži prijavljenim do 30 dana. <!--if google-->Tokom prijave preko [[Google]] naloga koriste se još dva kolačića, najviše 15 minuta, da bismo proverili da je prijava počela u tvom pregledaču. <!--end-->Oni su potrebni da bi sajt radio. Nema reklamnih kolačića ni kolačića drugih firmi, a svi fontovi, slike i skripte dolaze sa ovog sajta.</p>
+<p>Koristimo jedan kolačić koji te drži prijavljenim do 30 dana. <!--if google-->Tokom prijave preko [[Google]] naloga koriste se još dva kolačića, najviše 15 minuta, da bismo proverili da je prijava počela u tvom pregledaču. <!--end--><!--if speech-->Ako otpremiš govor bez naloga, još jedan kolačić, koji se čuva najviše 400 dana, omogućava istom pregledaču da ponovo nađe tvoje govore. <!--end-->Oni su potrebni da bi sajt radio. Nema reklamnih kolačića ni kolačića drugih firmi, a svi fontovi, slike i skripte dolaze sa ovog sajta.</p>
 
 <h2>Koliko ih čuvamo</h2>
 <ul>

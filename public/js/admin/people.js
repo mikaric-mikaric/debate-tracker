@@ -1,6 +1,5 @@
-// All people with an account, on the control panel, with the backup and the test email
+// All people with an account, on the control panel, with the test email
 import { api, confirmDelete, dialog, el, refreshTeams, restart, state, toast, tr, you } from '../core.js';
-import { backupLine } from './backup.js';
 import { addButton, cell, rowButton, rowEdit, section, table } from './parts.js';
 
 const roles = () => [
@@ -13,7 +12,6 @@ export const peopleSection = users =>
   section(
     tr`People`,
     addButton('add-user', tr`Add person`, () => editPerson()),
-    backupLine(),
     emailLine(),
     table([tr`Name`, tr`Email`, tr`Role`, tr`Teams`, ''], users.map(row)),
   );

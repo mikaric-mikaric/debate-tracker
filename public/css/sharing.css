@@ -35,10 +35,6 @@
   margin-right: 6px;
   color: var(--hot);
 }
-/* Visitors who are not signed in get the language and theme switches; signed-in people have them in the header */
-body:has(#public):has(#nav[hidden]) #login-tools {
-  display: flex;
-}
 #public {
   padding-block: clamp(28px, 5vw, 56px);
   max-width: 980px;
@@ -49,9 +45,6 @@ body:has(#public):has(#nav[hidden]) #login-tools {
 #public > h2,
 #public section > h2 {
   margin-top: 44px;
-}
-#public .public-top {
-  margin-bottom: 28px;
 }
 #public .facts,
 #public .motion {
