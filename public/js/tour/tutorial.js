@@ -109,8 +109,9 @@ const TEAM = {
 };
 
 /* ---------- when it opens ---------- */
-export const hasTutorial = () => ['speaker', 'coach'].includes(state.me.role);
-let asked = false; // someone pressed Start the tutorial
+export const hasTutorial = () => !state.me.mustChange && ['speaker', 'coach'].includes(state.me.role);
+let asked = false, // someone pressed Start the tutorial
+  askedFor = null; // the team whose Upload speech tab was opened for the tutorial, so that a failure is not tried over and over
 const seenHere = new Map(); // person → how much, in case the server could not be told, or answers with what it was before
 
 const seen = () => Math.max(state.me.tutorial, seenHere.get(state.me.id) || 0);
@@ -121,12 +122,14 @@ function remember(much) {
 
 // Called by main.js each time a page was loaded. Nothing happens while a dialog is open; closing it asks again.
 export function tutorialIfNew() {
-  if (!state.me || state.me.mustChange || !hasTutorial() || dialogOpen() || isExplaining()) return;
+  if (!state.me || !hasTutorial() || dialogOpen() || isExplaining()) return;
   const inTeam = !!(state.cur && $('views'));
   if (!inTeam && !$('no-team')) return; // such as on the profile
   if (!asked && (seen() === ALL || (seen() === FIRST_PART && !inTeam))) return;
   // The steps depend on whether uploading is on, which comes with the Upload speech tab
   if (inTeam && !state.cur.talks) {
+    if (askedFor === state.cur.id) return; // it could not be loaded. The tutorial opens once it is there.
+    askedFor = state.cur.id;
     state.tab = 'upload';
     return refresh();
   }
@@ -149,6 +152,7 @@ export function tutorialIfNew() {
 // From the profile or the question mark: goes to a team, or to the page of people without one, and starts there
 export function startTutorial() {
   asked = true;
+  askedFor = null;
   state.tab = 'upload';
   if ($('no-team') || (state.cur && $('views'))) return refresh();
   location.hash = state.teams.length ? 'team-' + state.teams[0].id : '';

@@ -143,6 +143,10 @@ test('an admin gets no tutorial, and people with a temporary password get it aft
   await signIn(page, 'dana@x.org', password);
   await page.locator('#pc').waitFor();
   assert.equal(await page.locator('#tour').count(), 0);
+  await page.locator('#help').click();
+  while (!(await page.locator('#tour-leave').isHidden())) await page.locator('#tour-next').click();
+  assert.equal(await page.locator('#tour-more').isHidden(), true, 'no tutorial to start yet');
+  await page.locator('#tour-next').click();
   await page.locator('#pc').fill(password);
   for (const box of await page.locator('#login input[autocomplete=new-password]').all())
     await box.fill('long-password-1');
@@ -218,5 +222,34 @@ test('the question mark explains each page: every tab, and the pages without an 
   await shown(page, 'Name');
   await page.goBack();
   await closed(page);
+  noErrors(page);
+});
+
+test('when the speeches cannot be loaded, the tutorial waits instead of asking over and over', async () => {
+  const coach = await site.signUp('gina', 'coach');
+  await site.signUp('hana', 'speaker');
+  await ok(coach('PUT', '/me/tutorial', { seen: 2 }));
+  for (const name of ['One', 'Two']) await ok(coach('POST', '/teams', { name, emails: ['hana@x.org'] }));
+  const page = await open();
+  await signIn(page, 'gina@x.org', 'long-password-1');
+  await page.locator('#view-training').click();
+  let times = 0;
+  await page.route('**/api/teams/*/speeches', route => {
+    times++;
+    return route.fulfill({ status: 500, json: { error: 'Something went wrong.' } });
+  });
+  const other = await page.locator('#team option:not(:checked)').first().getAttribute('value');
+  await page.locator('#team').selectOption(other);
+  await page.waitForLoadState('networkidle');
+  await page.locator('#help').click();
+  while (!(await page.locator('#tour-leave').isHidden())) await page.locator('#tour-next').click();
+  await page.locator('#tour-more').click();
+  await page.waitForTimeout(1500);
+  assert.ok(times > 0 && times < 5, `asked ${times} times`);
+  // Once they can be loaded, it opens
+  await page.unroute('**/api/teams/*/speeches');
+  await page.locator('#view-training').click();
+  await page.locator('#view-upload').click();
+  await shown(page, 'Welcome to Debate tracker');
   noErrors(page);
 });
