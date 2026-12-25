@@ -68,7 +68,7 @@ function dialogField([name, label, kind, value]) {
 }
 // Its value is that of the button that is pressed. The buttons have type 'button', because a plain one would send the dialog.
 function toggle(id, label, choices) {
-  const box = el('div', { id, className: 'toggle', role: 'group', ariaLabel: label });
+  const box = el('div', { id, className: 'either', role: 'group', ariaLabel: label });
   const choose = value => {
     box.value = value;
     for (const b of box.children) b.ariaPressed = String(b.value === value);
@@ -76,7 +76,7 @@ function toggle(id, label, choices) {
   for (const [value, textContent] of choices)
     box.append(el('button', { type: 'button', value, textContent, onclick: () => choose(value) }));
   choose(choices[0][0]);
-  return el('div', { className: 'toggle-field' }, el('span', { textContent: label }), box);
+  return el('div', { className: 'either-field' }, el('span', { textContent: label }), box);
 }
 export const confirmDelete = (title, text, remove) => dialog(title, [], remove, { text, button: tr`Delete` });
 

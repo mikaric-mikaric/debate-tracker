@@ -702,6 +702,13 @@ Una practises.
   await wantedFile;
   assert.equal(savedFiles.length, 1, savedFiles.join());
   assert.match(savedFiles[0], /\.txt$/);
+  // The choice between .md and .txt has a border; the comment buttons of a speech on a phone have none
+  await page.locator('#cancel').waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.locator('#recent-' + first).click();
+  const comments = page.locator('.read .toggle').first();
+  await comments.waitFor();
+  assert.equal(await comments.evaluate(b => b.computedStyleMap().get('border-top-width').toString()), '0px');
   noErrors(page);
 
   const boss = await open();
