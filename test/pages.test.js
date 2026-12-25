@@ -106,9 +106,14 @@ test("the page's modules are one file, so a first visit asks for few files", asy
   const home = (await get('/')).text;
   assert.equal([...home.matchAll(/(?:src|href)="\/[^"]+\?v=/g)].length, 9, 'styles, scripts and the logo');
   const all = (await get('/made/main.js')).text;
-  for (const f of fs.readdirSync(path.join(PUBLIC, 'js'), { recursive: true }).filter(f => f.endsWith('.js')))
+  const files = fs.readdirSync(path.join(PUBLIC, 'js'), { recursive: true }).filter(f => f.endsWith('.js'));
+  for (const f of files.filter(f => f !== 'legal.js'))
+    // that one is for the privacy policy and the terms
     assert.ok(all.includes(`/* ---------- /js/${f} ---------- */`), f);
   assert.doesNotMatch(all, /^(import|export)\b/m);
+  const small = (await get('/made/legal.js')).text;
+  assert.ok(small.includes('/* ---------- /js/tour/box.js ---------- */'));
+  assert.ok(!small.includes('/js/team/'), 'the privacy policy and the terms load only a small part');
   for (const f of ['/js/core.js', '/js/main.js', '/css/base.css', '/style.css', '/lang.js'])
     assert.equal((await get(f)).status, 404, `${f} is only a part, and not sent on its own`);
 });

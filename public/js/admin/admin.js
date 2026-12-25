@@ -14,18 +14,21 @@ export async function loadAdmin() {
   return { ...panel, guests };
 }
 
+// With an id, by which the explanation of the page finds it (tour/steps/account.js)
+const part = (name, section) => Object.assign(section, { id: 'ad-' + name });
+
 export function adminView({ users, teams, skills, tabs, guests }) {
   $('view').replaceChildren(
     el(
       'main',
       { className: 'in panel' },
       el('h1', { textContent: tr`Control panel` }),
-      teamsSection(teams, users),
-      skillsSection(skills),
-      tabsSection(tabs),
-      peopleSection(users),
-      guestSpeechesSection(guests),
-      backupSection(),
+      part('teams', teamsSection(teams, users)),
+      part('skills', skillsSection(skills)),
+      part('tabs', tabsSection(tabs)),
+      part('people', peopleSection(users)),
+      part('guests', guestSpeechesSection(guests)),
+      part('backup', backupSection()),
     ),
   );
 }

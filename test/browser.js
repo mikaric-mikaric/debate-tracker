@@ -5,49 +5,28 @@
 // Uses a temporary database and a stand-in for the speech model, never your real data.
 // If Playwright cannot find its browser, run: npx playwright install chromium
 const { sharedSite, tempDir, removeDir, until, ok } = require('./helpers');
+const browserPage = require('./browser-page');
 const { transcriber } = require('./stand-ins/transcriber');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { chromium } = require('playwright');
 
 const dir = tempDir('browser'),
   site = sharedSite(transcriber(dir, 2000)); // 2 seconds, so the test opens the speech before it is ready
-let browser;
-test.before(async () => {
-  browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
-});
-test.after(async () => {
-  await browser?.close();
-  removeDir(dir);
-});
+const { open, signIn, noErrors } = browserPage(site);
+test.after(() => removeDir(dir));
 
-// A new browser window, in English, that fails the test on any error in the page
-async function open() {
-  const context = await browser.newContext({ locale: 'en-GB' }),
-    page = await context.newPage();
-  page.errors = [];
-  page.on('pageerror', e => page.errors.push(e.message));
-  // The browser also logs answers such as 401 before sign-in; those are expected, so only script errors count
-  page.on(
-    'console',
-    m => m.type() === 'error' && !/^Failed to load resource/.test(m.text()) && page.errors.push(m.text()),
-  );
-  await page.goto(site.root);
-  return page;
+// Without the tutorial, which would cover the page. browser-tour.js tests that.
+async function signUp(name, role) {
+  const c = await site.signUp(name, role);
+  await ok(c('PUT', '/me/tutorial', { seen: 2 }), name);
+  return c;
 }
-async function signIn(page, email, password) {
-  await page.locator('#go-in').click();
-  await page.locator('#u').fill(email);
-  await page.locator('#p').fill(password);
-  await page.locator('#login .main').click();
-}
-const noErrors = page => assert.deepEqual(page.errors, []);
 
 test('coach and speaker: team, debate, speech, comment and calendar', async () => {
-  await site.signUp('coach', 'coach');
-  await site.signUp('ana', 'speaker');
-  await site.signUp('ben', 'speaker');
+  await signUp('coach', 'coach');
+  await signUp('ana', 'speaker');
+  await signUp('ben', 'speaker');
 
   // The coach creates a team and adds a debate
   const coach = await open();
@@ -207,8 +186,8 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
 });
 
 test('the text of .txt and .md files is edited in References and on a learning material', async () => {
-  const coach = await site.signUp('ed', 'coach'),
-    [kim, lee] = await Promise.all(['kim', 'lee'].map(n => site.signUp(n, 'speaker')));
+  const coach = await signUp('ed', 'coach'),
+    [kim, lee] = await Promise.all(['kim', 'lee'].map(n => signUp(n, 'speaker')));
   const { id } = await ok(coach('POST', '/teams', { name: 'Editors', emails: [kim.me.email, lee.me.email] }));
   const { id: other } = await ok(coach('POST', '/teams', { name: 'Others', emails: [kim.me.email] }));
   for (const [name, data] of [

@@ -7,7 +7,7 @@ The app needs no packages and has no build step: `node server.js` runs what you 
 - [Where things are](#where-things-are)
 - [What happens to a request](#what-happens-to-a-request)
 - [The page](#the-page)
-- [How to add something](#how-to-add-something): an address, a permission, a table, a tab, a text, a style, an origin of motions
+- [How to add something](#how-to-add-something): an address, a permission, a table, a tab, an explanation, a text, a style, an origin of motions
 - [Rules that the tests check](#rules-that-the-tests-check)
 - [Tests](#tests)
 
@@ -36,7 +36,7 @@ Each feature has a folder in `lib/` (server) and one with the same or a similar 
 | `admin/` | The control panel |
 | `translations/` | Serbian, one file for each part of the site |
 
-`lib/http/html/` has the pages themselves: `index.html` is what is always on the page (the header, the dialog and the footer; the modules draw the rest in `#view`), and `privacy.html` and `terms.html` are the legal pages.
+`lib/http/html/` has the pages themselves: `index.html` is what is always on the page (the header, the dialog and the footer; the modules draw the rest in `#view`), and `privacy.html` and `terms.html` are the legal pages, which load only `js/legal.js` of the modules, for their question mark.
 
 | In `public/` | What |
 |---|---|
@@ -137,6 +137,12 @@ In queries, write one `?` for each value. Never put values into the text of the 
 2. Add it to `TABS` in `public/js/team/tabs.js`, and its name to `TABS` in `public/rules.js`, so admins can put it in order. Upload speech and Timer always come first: they are in `FIXED` in `team/tabs.js`, and not in `TABS` of `rules.js`. The team page makes the button, and an empty part with the id `part` that `draw()` fills.
 3. Give it `public/css/<name>.css`, and list that in `public/style.css`.
 
+4. Add its explanation, see below.
+
+### An explanation of a part of a page
+
+The question mark in the header and the tutorial show the steps in `public/js/tour/steps/`. A step has a CSS selector of the part it lights up, a title and one or two sentences; `tour/box.js` describes all it can have. The question mark (`tour/help.js`) shows every step whose part is on the page at that moment, so a new part of a page needs only a step in the right file. The tutorial (`tour/tutorial.js`) has a list of its own for each role. When you rename an id or class, look for it in `tour/` too: a step whose part is gone is left out without an error.
+
 ### A text
 
 Write the English text in the code: ``tr`Add a debate` `` or `tr('Add a debate')` in the page, and as a plain sentence in errors on the server. `phrase('…')` marks a text that is translated later, for example one in a list. Values go in as `{0}`, or as `${…}` in the first form. Then add the Serbian to the right file in `lib/translations/sr/`, in Latin script; Cyrillic is made from it. `npm test` lists every text without a translation. Names, motions and everything that people type are never translated.
@@ -197,7 +203,7 @@ The other checks use tools that `npm ci` puts in `node_modules`:
 | `npm run lint` | ESLint looks for mistakes, and Prettier checks that the code is laid out the same way everywhere |
 | `npm run format` | Lays out the code with Prettier and fixes what ESLint can. Run it before you commit |
 | `npm run coverage` | `npm test`, and how much of the server code the tests run. It fails below 85% of branches or 95% of lines |
-| `npm run test:browser` | Opens the site in Chromium and goes through the main tasks: sign-in, a team, a debate, a speech, a comment, the calendar, and the admin's first sign-in. The first time, run `npx playwright install chromium` |
+| `npm run test:browser` | Opens the site in Chromium and goes through the main tasks: sign-in, a team, a debate, a speech, a comment, the calendar, the admin's first sign-in, the tutorial and the question mark. The first time, run `npx playwright install chromium` |
 | `npm run load-test` | Fills a temporary database with 10,000 people and measures response times with 100 users at once. `node tools/load-test.js 2000 50 10` uses 2,000 people, 50 at once, for 10 seconds |
 
 GitHub runs these on every push and pull request (see `.github/workflows/ci.yml`): lint, `npm test` on Node.js 22.13, the newest 22 and 24, coverage, the browser tests, and the Docker image. In the image, it checks that the app starts and that the speech model transcribes a short spoken sentence. The results are in the repository's **Actions** tab, and as a tick or a cross next to each commit. Each week, Dependabot opens pull requests for newer versions of the tools, the speech packages, the Docker image and the GitHub actions (see `.github/dependabot.yml`).

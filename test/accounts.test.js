@@ -124,3 +124,24 @@ test('an IPv6 block counts as one address for the limits on tries', () => {
   assert.equal(of('::ffff:192.0.2.7'), '::ffff:192.0.2.7', 'IPv4 written as IPv6 stays one address');
   assert.equal(of('192.0.2.7'), '192.0.2.7');
 });
+
+test('a new account has not seen the tutorial, and what it has seen never goes back', async () => {
+  const seen = async c => (await ok(c('GET', '/me'))).user.tutorial,
+    tell = (c, much) => ok(c('PUT', '/me/tutorial', { seen: much }));
+  const own = await site.signUp('tutorial-own', 'speaker'),
+    made = await site.make('tutorial-made', 'coach'); // by an admin
+  assert.equal(await seen(own), 0);
+  assert.equal(await seen(made), 0);
+  await tell(own, 1);
+  assert.equal(await seen(own), 1);
+  await tell(own, 2);
+  await tell(own, 1); // started again from the profile
+  assert.equal(await seen(own), 2);
+  await tell(own, 'x');
+  assert.equal(await seen(own), 2);
+  assert.equal(await seen(made), 0, 'only their own');
+  await no(site.client()('PUT', '/me/tutorial', { seen: 2 }), 401);
+  // Admin lists do not say it
+  const { users } = await ok((await site.admin())('GET', '/admin'));
+  assert.ok(users.length > 1 && users.every(u => !('tutorial' in u)));
+});
