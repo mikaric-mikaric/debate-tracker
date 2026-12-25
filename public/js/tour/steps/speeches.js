@@ -90,7 +90,7 @@ export const speeches = {
     at: '#talk-download',
     title: phrase('Download the speeches'),
     text: phrase(
-      'As Markdown files: all in one, or a zip with a file for each tournament. You choose whether coach comments go in.',
+      'As .md or .txt files: all in one, or a zip with a file for each tournament. You choose whether coach comments go in.',
     ),
     optional: true,
   },

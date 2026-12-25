@@ -1,11 +1,13 @@
-// Downloading speeches as Markdown: a speaker their own, a coach those of their pupils. All in one file, or a zip with a
+// Downloading speeches as Markdown or plain text: a speaker their own, a coach those of their pupils. All in one file, or a zip with a
 // file for each tournament or each pupil. The files are made here in the browser, in the language of the page.
 import { $, api, dialog, el, field, inTeam, nice, safeName, saveFile, select, state, today, tr } from '../core.js';
 import { byRound, tournaments } from './groups.js';
 import { PLACES } from './names.js';
 import { zip } from './zip.js';
 
-const EVERYONE = 'all';
+const EVERYONE = 'all',
+  MD = '.md',
+  TXT = '.txt';
 const oneLine = text => text.replace(/\s+/g, ' ').trim();
 
 // The button under the list, when there is something to download
@@ -43,6 +45,7 @@ function choose() {
           ...(several ? [['pupils', tr`A zip with one file for each pupil`]] : []),
         ],
       ],
+      ['type', tr`File type`, { toggle: [MD, TXT].map(type => [type, type]) }],
       [
         'comments',
         tr`Coach comments`,
@@ -56,27 +59,27 @@ function choose() {
           ),
       ],
     ].filter(Boolean),
-    async ({ who = EVERYONE, files, comments }) => {
+    async ({ who = EVERYONE, files, type, comments }, wanted) => {
       const chosen = people.filter(p => who === EVERYONE || String(p.id) === who),
         list = [];
       // One person at a time, so that no answer is very large
       for (const p of chosen) {
         const { speeches } = await api('GET', `/teams/${team}/speeches/texts/${p.id}`);
-        if (!$('dlg').open) return; // cancelled meanwhile
+        if (!wanted()) return;
         for (const s of speeches) {
-          const text = asText(s, own ? '' : p.name, comments === 'yes');
+          const text = asText(s, type, own ? '' : p.name, comments === 'yes');
           if (text) list.push({ ...s, text });
         }
       }
       if (!list.length) throw new Error(tr`There are no speeches to download.`);
       const title = [tr`Speeches`, chosen.length > 1 ? teamName : chosen[0].name, today()].join(' - '),
         file = safeName(title);
-      if (files === 'one') return saveFile(file + '.md', markdown(byPerson(list, chosen).flatMap(([, own]) => own)));
+      if (files === 'one') return saveFile(file + type, together(byPerson(list, chosen).flatMap(([, own]) => own)));
       const parts =
         files === 'pupils'
           ? byPerson(list, chosen).map(([p, own]) => [p.name, own])
           : tournaments(list).map(g => [[g.date, g.name].filter(Boolean).join(' '), byRound(g.speeches)]);
-      saveFile(file + '.zip', zip(named(parts)));
+      saveFile(file + '.zip', zip(named(parts, type)));
     },
     { button: tr`Download` },
   );
@@ -95,21 +98,22 @@ const byPerson = (list, people) =>
     .map(p => [p, tournaments(list.filter(s => s.user === p.id)).flatMap(g => byRound(g.speeches))])
     .filter(([, own]) => own.length);
 // The files of a zip. Two pupils or tournaments with the same name get a number.
-function named(parts) {
+function named(parts, type) {
   const used = new Set();
   return parts.map(([title, speeches]) => {
     const base = safeName(title) || tr`Speeches`;
     let name = base;
     for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} (${n})`;
     used.add(name.toLowerCase());
-    return [name + '.md', markdown(speeches)];
+    return [name + type, together(speeches)];
   });
 }
 
 /* ---------- the text of a file ---------- */
-const markdown = speeches => speeches.map(s => s.text).join('\n\n---\n\n') + '\n';
+const together = speeches => speeches.map(s => s.text).join('\n\n---\n\n') + '\n';
 // One speech. A field without data is left out; a speech without any has no text. speaker: only for coaches.
-function asText(s, speaker, withComments) {
+function asText(s, type, speaker, withComments) {
+  const title = name => (type === MD ? `**${name}:**` : name + ':');
   const short = [
     [tr`Motion`, s.motion],
     [tr`Position`, s.position],
@@ -124,11 +128,11 @@ function asText(s, speaker, withComments) {
     [tr`Coach comments`, withComments ? coachComments(s) : ''],
   ];
   const fields = [
-    ...short.filter(([, value]) => value).map(([name, value]) => `**${name}:** ${oneLine(value)}`),
-    ...long.filter(([, value]) => value).map(([name, value]) => `**${name}:**\n\n${value}`),
+    ...short.filter(([, value]) => value).map(([name, value]) => `${title(name)} ${oneLine(value)}`),
+    ...long.filter(([, value]) => value).map(([name, value]) => `${title(name)}\n\n${value}`),
   ];
   if (!fields.length) return '';
-  if (speaker) fields.unshift(`**${tr`Speaker name`}:** ${oneLine(speaker)}`);
+  if (speaker) fields.unshift(`${title(tr`Speaker name`)} ${oneLine(speaker)}`);
   return fields.join('\n\n');
 }
 // The coach feedback, then the coach's comments. One on a paragraph starts with the beginning of that paragraph.

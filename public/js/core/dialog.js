@@ -11,16 +11,18 @@ let submit = null, // what Save does
 // fields: [name, label, kind, value]. kind is one of:
 //   'text', 'url', 'email', 'date', 'password', or 'area' for several lines
 //   a list of [value, text] to choose from
+//   { toggle: [[value, text], …] }: the same for two or three short choices, side by side; the first one is chosen
 //   { suggest: [names] }: type freely, or pick from a list that also matches what is typed
 //   'teams' (the teams and groups the reader runs) or 'only-teams' (without groups, for skills)
 //   a function (id, value) that makes the field itself, such as the Markdown editor
-// save(values) gets { name: value } and sends it. When it throws, the dialog stays open with the message.
+// save(values, wanted) gets { name: value } and sends it. When it throws, the dialog stays open with the message.
+// wanted() is false once the person has cancelled, also when they have opened another dialog since.
 // more: { text, button, single }: a text above the fields, the name of the button, no Cancel button
 export function dialog(title, fields, save, { text = '', button = tr`Save`, single = false } = {}) {
-  submit = async () => {
+  submit = async wanted => {
     const values = {};
     for (const [name, , kind] of fields) values[name] = picksTeams(kind) ? ticked($('fields')) : $('f-' + name).value;
-    await save(values);
+    await save(values, wanted);
   };
   if (!$('dlg').open) {
     opener = document.activeElement === document.body ? null : document.activeElement;
@@ -31,6 +33,7 @@ export function dialog(title, fields, save, { text = '', button = tr`Save`, sing
   $('dtext').hidden = !text;
   $('err').textContent = '';
   $('save').textContent = button;
+  $('save').disabled = false; // a cancelled dialog may still be waiting for its answer
   $('cancel').hidden = single;
   $('fields').replaceChildren(...fields.map(dialogField));
   if (!$('dlg').open) $('dlg').showModal();
@@ -42,6 +45,7 @@ function dialogField([name, label, kind, value]) {
   if (picksTeams(kind)) return teamBoxes(kind === 'only-teams', id);
   if (typeof kind === 'function') return kind(id, value);
   if (Array.isArray(kind)) return field(label, select({ id }, kind, value));
+  if (kind.toggle) return toggle(id, label, kind.toggle);
   if (kind.suggest) {
     const input = el('input', { type: 'text', id, autocomplete: 'off', spellcheck: false, value: value ?? '' }),
       list = el('datalist', { id: 'l-' + name }, ...kind.suggest.map(value => el('option', { value })));
@@ -62,6 +66,18 @@ function dialogField([name, label, kind, value]) {
     }),
   );
 }
+// Its value is that of the button that is pressed. The buttons have type 'button', because a plain one would send the dialog.
+function toggle(id, label, choices) {
+  const box = el('div', { id, className: 'toggle', role: 'group', ariaLabel: label });
+  const choose = value => {
+    box.value = value;
+    for (const b of box.children) b.ariaPressed = String(b.value === value);
+  };
+  for (const [value, textContent] of choices)
+    box.append(el('button', { type: 'button', value, textContent, onclick: () => choose(value) }));
+  choose(choices[0][0]);
+  return el('div', { className: 'toggle-field' }, el('span', { textContent: label }), box);
+}
 export const confirmDelete = (title, text, remove) => dialog(title, [], remove, { text, button: tr`Delete` });
 
 // Edit and Delete beside one thing in a list. What they act on is in their names, for screen readers: "Edit THW ban zoos".
@@ -74,16 +90,17 @@ export const deleteButton = (id, what, onclick, ariaLabel = tr`Delete ${what}`) 
 $('form').onsubmit = async e => {
   e.preventDefault();
   if ($('save').disabled) return;
-  const sending = submit;
+  const sending = submit,
+    wanted = () => submit === sending;
   $('save').disabled = true;
   $('err').textContent = '';
   try {
-    await sending();
-    if (submit === sending) $('dlg').close(); // else it already shows something new
+    await sending(wanted);
+    if (wanted()) $('dlg').close(); // else it already shows something new
   } catch (x) {
-    $('err').textContent = x.message;
+    if (wanted()) $('err').textContent = x.message;
   } finally {
-    $('save').disabled = false;
+    if (wanted()) $('save').disabled = false;
   }
 };
 $('cancel').onclick = () => $('dlg').close();

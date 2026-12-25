@@ -611,7 +611,9 @@ test('downloading speeches as Markdown: a speaker their own, a coach per pupil a
   // Fills in the dialog, and gives the name and contents of what was saved
   const download = async (page, choices) => {
     await page.locator('#talk-download').click();
-    for (const [name, value] of Object.entries(choices)) await page.locator('#f-' + name).selectOption(value);
+    const { type, ...lists } = choices;
+    if (type) await page.locator('#f-type').getByText(type, { exact: true }).click();
+    for (const [name, value] of Object.entries(lists)) await page.locator('#f-' + name).selectOption(value);
     const saved = page.waitForEvent('download');
     await page.locator('#save').click();
     const file = await saved;
@@ -658,12 +660,48 @@ Good start.
 Una practises.
 `,
   );
+  const [, md] = await download(page, { files: 'one' });
+  [name, text] = await download(page, { type: '.txt', files: 'one' });
+  assert.match(name, /\.txt$/);
+  assert.equal(text, md.replaceAll('**', ''), 'the same as plain text');
+  [, text] = await download(page, { type: '.txt', files: 'tournaments' });
+  assert.ok(text.includes('2026-03-01 Open AB.txt') && !text.includes('.md') && !text.includes('**'));
   [, text] = await download(page, { files: 'one', comments: 'no' });
   assert.doesNotMatch(text, /Coach comments|Slower here|Good start/);
   [name, text] = await download(page, { files: 'tournaments' });
   assert.match(name, /\.zip$/);
   for (const part of ['2026-03-01 Open AB.md', 'Practice no tournament.md', 'Una practises.'] /* not compressed */)
     assert.ok(text.includes(part), part);
+
+  // Cancelled while the server has not answered yet: nothing is saved, and the next dialog does not have to wait
+  let release, asked;
+  const held = new Promise(resolve => (release = resolve)),
+    arrived = new Promise(resolve => (asked = resolve)),
+    savedFiles = [];
+  page.on('download', file => savedFiles.push(file.suggestedFilename()));
+  await page.route('**/speeches/texts/*', async route => {
+    asked();
+    await held;
+    await route.continue();
+  });
+  await page.locator('#talk-download').click();
+  await page.locator('#save').click();
+  await arrived;
+  await page.locator('#cancel').click();
+  await page.locator('#talk-download').click();
+  assert.equal(await page.locator('#save').isEnabled(), true);
+  const answered = page.waitForResponse('**/speeches/texts/*');
+  release();
+  await (await answered).finished();
+  await page.unroute('**/speeches/texts/*');
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#dlg').isVisible(), true, 'the new dialog stays');
+  await page.locator('#f-type').getByText('.txt', { exact: true }).click();
+  const wantedFile = page.waitForEvent('download');
+  await page.locator('#save').click();
+  await wantedFile;
+  assert.equal(savedFiles.length, 1, savedFiles.join());
+  assert.match(savedFiles[0], /\.txt$/);
   noErrors(page);
 
   const boss = await open();
