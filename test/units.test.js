@@ -6,6 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const zlib = require('node:zlib');
 
 const dir = tempDir('units');
 Object.assign(process.env, settingsFor(dir)); // some of the files below open a database when they load
@@ -349,4 +350,33 @@ test('long lines of the calendar file are cut at 75 bytes, never inside a letter
   assert.ok(lines.slice(1).every(l => l.startsWith(' ')));
   assert.equal(lines.map((l, i) => (i ? l.slice(1) : l)).join(''), text, 'nothing is lost');
   assert.doesNotMatch(lines.join(''), /\ufffd/);
+});
+
+test('a zip made in the browser can be read again, names and texts in every script', async () => {
+  const { zip } = await load('speeches/zip.js'),
+    files = [
+      ['2026-12-01 Beograd Open.md', '**Motion:** THW test\n'],
+      ['Ћирилица č.md', 'Поштовани судије, đaci'],
+      ['Empty.md', ''],
+    ],
+    bytes = Buffer.from(await zip(files).arrayBuffer());
+  // The list at the end says where each file is
+  const end = bytes.length - 22;
+  assert.equal(bytes.readUInt32LE(end), 0x06054b50);
+  assert.equal(bytes.readUInt16LE(end + 10), files.length);
+  let at = bytes.readUInt32LE(end + 16);
+  for (const [name, text] of files) {
+    assert.equal(bytes.readUInt32LE(at), 0x02014b50);
+    const crc = bytes.readUInt32LE(at + 16),
+      size = bytes.readUInt32LE(at + 24),
+      long = bytes.readUInt16LE(at + 28),
+      start = bytes.readUInt32LE(at + 42);
+    assert.equal(bytes.toString('utf8', at + 46, at + 46 + long), name);
+    assert.equal(bytes.readUInt32LE(start), 0x04034b50);
+    const data = bytes.subarray(start + 30 + long, start + 30 + long + size);
+    assert.equal(data.toString(), text);
+    assert.equal(crc, zlib.crc32(data));
+    at += 46 + long;
+  }
+  assert.equal(at, end);
 });

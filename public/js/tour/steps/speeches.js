@@ -86,6 +86,14 @@ export const speeches = {
     title: phrase('The rounds of this tournament'),
     text: phrase('Each row is one speech, with its position and result. Press it to open the speech.'),
   },
+  download: {
+    at: '#talk-download',
+    title: phrase('Download the speeches'),
+    text: phrase(
+      'As .md or .txt files: all in one, or a zip with a file for each tournament. You choose whether coach comments go in.',
+    ),
+    optional: true,
+  },
   // An open speech
   share: {
     at: '#speeches .share-line',

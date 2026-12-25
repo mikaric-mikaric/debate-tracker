@@ -30,7 +30,7 @@ export function editFile(r) {
     if (teams) teams.hidden = !!item.value;
   };
 
-  dialog(r ? tr`Edit file` : tr`Add file`, [], async () => {
+  dialog(r ? tr`Edit file` : tr`Add file`, [], async (_, wanted) => {
     const values = {
       title: title.value,
       note: note.value,
@@ -42,6 +42,7 @@ export function editFile(r) {
     if (r) await api('PATCH', '/references/' + r.id, values);
     else {
       const id = await send(file.files[0]);
+      if (!wanted()) return; // the server deletes a file that nothing names
       const into = teams && !item.value ? ticked(teams) : [state.cur.id];
       await api('POST', '/references', { ...values, file: id, teams: into });
     }

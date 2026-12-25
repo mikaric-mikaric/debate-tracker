@@ -10,6 +10,7 @@ What each tab does, and who may do what. Setting the site up is in [hosting.md](
 | Tick debates and materials | Own boxes | Every speaker's boxes | Anyone's |
 | Set skill levels and notes | Own | No | Anyone's |
 | Read speeches | Own and current teammates' (not in a group) | Current pupils' | Everyone's |
+| Download speeches as files | Own | Current pupils' | Everyone's |
 | Upload speeches, change their tournament details | Own | Current pupils' | Everyone's |
 | Write the self-study note / the coach feedback | Self-study note, own | Coach feedback, current pupils' | Both, everyone's |
 | Correct a transcript, delete a speech | Own | No | Everyone's |
@@ -78,8 +79,17 @@ Skill levels go from 1 to 10. When version 1.16 starts for the first time, level
 
 Two tabs are for speeches, and a **Timer** button for the [timer](#timer) is beside **Upload speech**. Uploading works when speech transcription is on (see [hosting.md](hosting.md#speech-transcription-optional)).
 
-- **Upload speech**: the first tab, and the one a team page opens on, since adding a speech is what people do most. It always stays in view; when the other tabs do not fit, they scroll sideways with arrows at their ends. On phones it is a row of its own. Its form takes a recording, and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated. These names are the same in every language.
+- **Upload speech**: the first tab, and the one a team page opens on, since adding a speech is what people do most. It always stays in view; when the other tabs do not fit, they scroll sideways with arrows at their ends. On phones it is a row of its own. Its form takes a recording, and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated and there are no speaker points. These names are the same in every language.
 - **Speeches**: the three newest speeches at the top (a speaker's own; for a coach, the team's), then the tournaments, newest first, then the rounds of the chosen tournament. Speeches without a tournament are under Practice. A speech has a self-study note by the speaker, feedback by the coach, and comments on single paragraphs, which sit beside the text on wide screens.
+
+**Download my speeches** (coaches: **Download speeches**) at the bottom of the Speeches tab saves speeches as files. The choices are:
+
+- For coaches, whose speeches: everyone's in this team or group, or one pupil's.
+- All speeches in one file, or a zip with one file for each tournament. For everyone's speeches also a zip with one file for each pupil. Speeches without a tournament are in a file of their own.
+- **.md** (Markdown, with the names of the fields in bold) or **.txt** (plain text).
+- With or without the coach comments: the coach feedback, and what coaches and admins wrote on paragraphs or on the whole speech. Comments by teammates and visitors, and self-study notes, are never in the files.
+
+Each speech has these fields, in the language of the page, and a field without data is left out: speaker name (only for coaches and admins), motion, position, result, speaker points, tournament name, round, tournament date, speech transcript, coach comments.
 
 Each recording is turned into text on the server, and is deleted once that is done. The text contains mistakes, above all in names and with background noise, so speakers can correct it. Recordings can be up to 200 MB and 30 minutes (an admin can change the minutes).
 

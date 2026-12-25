@@ -6,7 +6,8 @@ const Rules = (() => {
   // prettier-ignore
   const ROUNDS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'OF', 'QF', 'SF', 'GF', 'ESLQF', 'ESLSF', 'ESLF', 'EFLSF', 'EFLF', 'NSF', 'NF'];
   const POSITIONS = ['PM', 'DPM', 'LO', 'DLO', 'GM', 'GW', 'OM', 'OW'];
-  const resultsFor = round => (!round ? [] : /^[1-9]$/.test(round) ? ['1', '2', '3', '4'] : ['advanced', 'eliminated']);
+  const isOutround = round => !!round && !/^[1-9]$/.test(round); // nobody gets speaker points in one
+  const resultsFor = round => (!round ? [] : isOutround(round) ? ['advanced', 'eliminated'] : ['1', '2', '3', '4']);
   // Languages people can choose for a recording. Without one, the speech model detects it.
   // prettier-ignore
   const LANGUAGES = ['en', 'hr', 'bs', 'sr', 'sl', 'mk', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'cs', 'sk', 'hu', 'ro', 'bg', 'el', 'tr', 'ru', 'uk', 'ar', 'he', 'hi', 'id', 'ja', 'ko', 'zh'];
@@ -33,6 +34,6 @@ const Rules = (() => {
     import: 500,
   };
   // prettier-ignore
-  return { ROUNDS, POSITIONS, resultsFor, LANGUAGES, POINTS, LEVEL, MAX_UPLOAD_MB, SIZE, REF_TYPES, MAX_REF_MB, SHARE, MOTION, TABS };
+  return { ROUNDS, POSITIONS, isOutround, resultsFor, LANGUAGES, POINTS, LEVEL, MAX_UPLOAD_MB, SIZE, REF_TYPES, MAX_REF_MB, SHARE, MOTION, TABS };
 })();
 if (typeof module !== 'undefined') module.exports = Rules;

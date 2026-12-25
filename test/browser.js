@@ -582,3 +582,234 @@ test('without signing in: during a long upload the page says that it is still se
   assert.equal(signs, 2, 'none after the upload');
   noErrors(page);
 });
+
+test('downloading speeches as Markdown: a speaker their own, a coach per pupil and per tournament', async () => {
+  const coach = await signUp('dcoach', 'coach'),
+    [una, vid] = [await signUp('una', 'speaker'), await signUp('vid', 'speaker')],
+    { id: team } = await ok(coach('POST', '/teams', { name: 'Owls', emails: ['una@x.org', 'vid@x.org'] }));
+  const speak = async (who, details, text) => {
+    const { id } = await ok(who('POST', `/teams/${team}/speeches`, { language: '', ...details }));
+    await ok(who('PUT', `/speeches/${id}/audio`, Buffer.from(text)));
+    return id;
+  };
+  const full = {
+    tournament: 'Open: A/B',
+    tdate: '2026-03-01',
+    round: '3',
+    position: 'PM',
+    result: '1',
+    points: 77,
+    motion: 'THW download',
+  };
+  const first = await speak(una, full, 'Una speaks.');
+  await speak(una, {}, 'Una practises.');
+  await speak(vid, { ...full, round: 'QF', result: 'advanced', points: '' }, 'Vid speaks.');
+  await until(async () => (await ok(coach('GET', `/teams/${team}/speeches`))).speeches.every(s => s.status === 'done'));
+  await ok(coach('PATCH', '/speeches/' + first, { coach: 'Good start.' }));
+  await ok(coach('POST', `/speeches/${first}/comments`, { text: 'Slower here.', paragraph: 0 }));
+
+  // Fills in the dialog, and gives the name and contents of what was saved
+  const download = async (page, choices) => {
+    await page.locator('#talk-download').click();
+    const { type, ...lists } = choices;
+    if (type) await page.locator('#f-type').getByText(type, { exact: true }).click();
+    for (const [name, value] of Object.entries(lists)) await page.locator('#f-' + name).selectOption(value);
+    const saved = page.waitForEvent('download');
+    await page.locator('#save').click();
+    const file = await saved;
+    await page.locator('#dlg').waitFor({ state: 'hidden' });
+    return [file.suggestedFilename(), fs.readFileSync(await file.path(), 'utf8')];
+  };
+
+  const page = await open();
+  await signIn(page, 'una@x.org', 'long-password-1');
+  await page.locator('#view-speeches').click();
+  assert.equal(await page.locator('#talk-download').textContent(), 'Download my speeches');
+  let [name, text] = await download(page, { files: 'one', comments: 'yes' });
+  assert.match(name, /^Speeches - una - \d{4}-\d\d-\d\d\.md$/);
+  assert.equal(
+    text,
+    `**Motion:** THW download
+
+**Position:** PM
+
+**Result:** 1st place
+
+**Speaker points:** 77
+
+**Tournament name:** Open: A/B
+
+**Round:** 3
+
+**Tournament date:** 1 Mar 2026
+
+**Speech transcript:**
+
+Una speaks.
+
+**Coach comments:**
+
+Good start.
+
+- “Una speaks.”: Slower here.
+
+---
+
+**Speech transcript:**
+
+Una practises.
+`,
+  );
+  const [, md] = await download(page, { files: 'one' });
+  [name, text] = await download(page, { type: '.txt', files: 'one' });
+  assert.match(name, /\.txt$/);
+  assert.equal(text, md.replaceAll('**', ''), 'the same as plain text');
+  [, text] = await download(page, { type: '.txt', files: 'tournaments' });
+  assert.ok(text.includes('2026-03-01 Open AB.txt') && !text.includes('.md') && !text.includes('**'));
+  [, text] = await download(page, { files: 'one', comments: 'no' });
+  assert.doesNotMatch(text, /Coach comments|Slower here|Good start/);
+  [name, text] = await download(page, { files: 'tournaments' });
+  assert.match(name, /\.zip$/);
+  for (const part of ['2026-03-01 Open AB.md', 'Practice no tournament.md', 'Una practises.'] /* not compressed */)
+    assert.ok(text.includes(part), part);
+
+  // Cancelled while the server has not answered yet: nothing is saved, and the next dialog does not have to wait
+  let release, asked;
+  const held = new Promise(resolve => (release = resolve)),
+    arrived = new Promise(resolve => (asked = resolve)),
+    savedFiles = [];
+  page.on('download', file => savedFiles.push(file.suggestedFilename()));
+  await page.route('**/speeches/texts/*', async route => {
+    asked();
+    await held;
+    await route.continue();
+  });
+  await page.locator('#talk-download').click();
+  await page.locator('#save').click();
+  await arrived;
+  await page.locator('#cancel').click();
+  await page.locator('#talk-download').click();
+  assert.equal(await page.locator('#save').isEnabled(), true);
+  const answered = page.waitForResponse('**/speeches/texts/*');
+  release();
+  await (await answered).finished();
+  await page.unroute('**/speeches/texts/*');
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#dlg').isVisible(), true, 'the new dialog stays');
+  await page.locator('#f-type').getByText('.txt', { exact: true }).click();
+  const wantedFile = page.waitForEvent('download');
+  await page.locator('#save').click();
+  await wantedFile;
+  assert.equal(savedFiles.length, 1, savedFiles.join());
+  assert.match(savedFiles[0], /\.txt$/);
+  // The choice between .md and .txt has a border; the comment buttons of a speech on a phone have none
+  await page.locator('#cancel').waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.locator('#recent-' + first).click();
+  const comments = page.locator('.read .toggle').first();
+  await comments.waitFor();
+  assert.equal(await comments.evaluate(b => b.computedStyleMap().get('border-top-width').toString()), '0px');
+  noErrors(page);
+
+  const boss = await open();
+  await signIn(boss, 'dcoach@x.org', 'long-password-1');
+  await boss.locator('#view-speeches').click();
+  [name, text] = await download(boss, { files: 'one' });
+  assert.match(name, /^Speeches - Owls - /);
+  assert.equal(text.match(/^\*\*Speaker name:\*\* (una|vid)$/gm).length, 3);
+  assert.ok(text.startsWith('**Speaker name:** una\n\n**Motion:**'));
+  assert.ok(text.includes('**Result:** Advanced'));
+  [, text] = await download(boss, { files: 'pupils' });
+  assert.ok(text.includes('una.md') && text.includes('vid.md'));
+  [name, text] = await download(boss, { who: String(vid.id), files: 'one' });
+  assert.match(name, /^Speeches - vid - /);
+  assert.ok(text.includes('Vid speaks.') && !text.includes('Una'));
+  // A file for each pupil is only for everyone
+  await boss.locator('#talk-download').click();
+  await boss.locator('#f-files').selectOption('pupils');
+  await boss.locator('#f-who').selectOption(String(vid.id));
+  assert.equal(await boss.locator('#f-files').inputValue(), 'one');
+  assert.equal(await boss.locator('#f-files option[value=pupils]').evaluate(o => o.disabled), true);
+  noErrors(boss);
+});
+
+test('speaker points are asked only for rounds 1 to 9, and a cancelled dialog does nothing afterwards', async () => {
+  const coach = await signUp('kcoach', 'coach');
+  await signUp('ivo', 'speaker');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'Hawks', emails: ['ivo@x.org'] }));
+  const page = await open();
+  await signIn(page, 'ivo@x.org', 'long-password-1');
+
+  await page.locator('#view-upload').click();
+  const points = page.locator('#d-points'),
+    round = page.locator('#d-round');
+  await points.fill('77');
+  await round.selectOption('QF');
+  assert.equal(await points.isVisible(), false);
+  await round.selectOption('3');
+  assert.equal(await points.isVisible(), true);
+  assert.equal(await points.inputValue(), '77', 'what was typed is still there');
+
+  // Holds back the answers from one address until let go. arrived: a request is waiting.
+  const hold = async address => {
+    const letGo = Promise.withResolvers(),
+      arrived = Promise.withResolvers();
+    await page.route(address, async route => {
+      arrived.resolve();
+      await letGo.promise;
+      await route.continue();
+    });
+    return {
+      arrived: arrived.promise,
+      release: async () => {
+        const answer = page.waitForResponse(address);
+        letGo.resolve();
+        await (await answer).finished();
+        await page.waitForTimeout(300);
+        await page.unroute(address);
+      },
+    };
+  };
+  const dialogStays = async () => {
+    assert.equal(await page.locator('#dlg').isVisible(), true, 'the next dialog stays open');
+    assert.equal(await page.locator('#err').textContent(), '');
+  };
+
+  // A file whose upload is cancelled is not added
+  await page.locator('#view-references').click();
+  const file = await hold('**/api/ref-files*');
+  await page.locator('#add-ref').click();
+  await page
+    .locator('#r-file')
+    .setInputFiles({ name: 'Notes.md', mimeType: 'text/markdown', buffer: Buffer.from('# Hi') });
+  await page.locator('#save').click();
+  await file.arrived;
+  await page.locator('#cancel').click();
+  await page.locator('#add-ref').click();
+  await file.release();
+  await dialogStays();
+  assert.equal((await ok(coach('GET', `/teams/${team}/references`))).refs.length, 0);
+  await page.locator('#cancel').click();
+
+  // Choosing a Debate Directory record: a late answer does not close the next dialog
+  // (Debate Directory is off in these tests, so the page is told that it found nobody.)
+  await page.route(`**/api/teams/${team}`, async route => {
+    const answer = await route.fetch(),
+      data = await answer.json();
+    await route.fulfill({ json: { ...data, records: { [data.speakers[0].id]: { status: 'none' } } } });
+  });
+  await page.reload();
+  await page.locator('#view-record').click();
+  const choose = page.locator('#record').getByText('Find profile');
+  const choice = await hold('**/api/users/*/directory');
+  await choose.click();
+  await page.locator('#dir-auto').click();
+  await choice.arrived;
+  await page.locator('#cancel').click();
+  await choose.click();
+  await choice.release();
+  await dialogStays();
+  await page.locator('#dir-auto').click();
+  await page.locator('#dlg').waitFor({ state: 'hidden' });
+  noErrors(page);
+});
