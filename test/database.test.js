@@ -7,7 +7,7 @@ const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
-const VERSION = 13; // how many numbered upgrades there are (see lib/db/upgrades.js)
+const VERSION = 14; // how many numbered upgrades there are (see lib/db/upgrades.js)
 
 const open = dir => new DatabaseSync(path.join(dir, 'tracker.db'));
 const run = (dir, ...args) => execFileSync(process.execPath, args, { cwd: ROOT, env: settingsFor(dir), stdio: 'pipe' }),
@@ -167,6 +167,26 @@ test('speeches keep everything when people without an account may upload too (st
   assert.throws(() => n.exec("INSERT INTO speeches (uploaded, status) VALUES (1, 'done')"), /CHECK/, "nobody's speech");
   n.exec('DELETE FROM users WHERE id = 1');
   assert.equal(n.prepare('SELECT count(*) c FROM visitor_comments').get().c, 0, 'links between tables still work');
+  n.close();
+  removeDir(d);
+});
+
+test('people who already had an account do not get the tutorial by themselves, new ones do (step 14)', () => {
+  const d = tempDir('old');
+  load(d);
+  const o = open(d);
+  o.exec(`ALTER TABLE users DROP COLUMN tutorial;
+    INSERT INTO users (username, name, role, password) VALUES ('a@x.org', 'A', 'speaker', 'x');
+    PRAGMA user_version = 13;`);
+  o.close();
+  load(d);
+  const n = open(d);
+  n.exec("INSERT INTO users (username, name, role, password) VALUES ('b@x.org', 'B', 'coach', 'x')");
+  const seen = n.prepare('SELECT tutorial FROM users ORDER BY id').all();
+  assert.deepEqual(
+    seen.map(u => u.tutorial),
+    [2, 0],
+  );
   n.close();
   removeDir(d);
 });

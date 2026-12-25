@@ -1,6 +1,6 @@
 // Keeps an open page up to date with what others change: it looks at the server every 20 seconds while the page is in
 // view, and when the reader comes back to it. An answer that did not change costs the server little (304 Not Modified).
-import { $, api, refresh, restart, state } from './core.js';
+import { api, dialogOpen, refresh, restart, state } from './core.js';
 import { sharedAddress } from './sharing/view.js';
 import { openTab } from './team/tabs.js';
 
@@ -36,7 +36,7 @@ function seconds() {
 const mayLook = () =>
   state.me &&
   !state.me.mustChange &&
-  !$('dlg').open &&
+  !dialogOpen() &&
   !['#admin', '#profile'].includes(location.hash) &&
   !sharedAddress();
 

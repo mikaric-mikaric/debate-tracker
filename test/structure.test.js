@@ -59,8 +59,9 @@ test('every file that is asked for exists, and none is left over', () => {
   for (const graph of [page, server])
     for (const [file, list] of Object.entries(graph))
       for (const f of list) assert.ok(fs.existsSync(path.join(ROOT, f)), `${file} needs ${f}`);
-  const asked = new Set(Object.values(page).flat());
-  for (const f of Object.keys(page)) assert.ok(asked.has(f) || f === 'public/js/main.js', `${f} is never used`);
+  const STARTS = ['public/js/main.js', 'public/js/legal.js'], // the pages in lib/http/html/ name these
+    asked = new Set(Object.values(page).flat());
+  for (const f of Object.keys(page)) assert.ok(asked.has(f) || STARTS.includes(f), `${f} is never used`);
 });
 
 test('git leaves no part of the code out', t => {

@@ -18,6 +18,8 @@ import { justLoaded } from './polling.js';
 import { sharedAddress, sharedView } from './sharing/view.js';
 import { noTeamPage } from './team/none.js';
 import { drawTeam, teamPage } from './team/team.js';
+import { labelHelp } from './tour/help.js';
+import { tutorialIfNew } from './tour/tutorial.js';
 
 connectPage({ restart, refresh, refreshTeams, redraw: () => state.cur && $('views') && drawTeam() });
 
@@ -80,6 +82,7 @@ async function refresh() {
   } finally {
     justLoaded();
   }
+  if (page === state.seq) tutorialIfNew();
 }
 async function showPage(page) {
   const isWanted = () => page === state.seq, // false once the reader has gone on to another page
@@ -141,4 +144,5 @@ document.addEventListener('lang', async () => {
   if (focus?.closest('.lang')) focus.focus();
 });
 
+labelHelp();
 restart();

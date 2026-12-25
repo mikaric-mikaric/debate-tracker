@@ -8,6 +8,7 @@
   --i-next: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M22 12l-9 9v-6H2V9h11V3z'/></svg>");
   --i-sun: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='5'/><path d='M11 0h2v4h-2zM11 20h2v4h-2zM0 11h4v2H0zM20 11h4v2h-4zM3.5 4.9l1.4-1.4 2.8 2.8-1.4 1.4zM16.3 17.7l1.4-1.4 2.8 2.8-1.4 1.4zM3.5 19.1l2.8-2.8 1.4 1.4-2.8 2.8zM16.3 6.3l2.8-2.8 1.4 1.4-2.8 2.8z'/></svg>");
   --i-moon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M21 14.5A9.5 9.5 0 1 1 9.5 3a7.5 7.5 0 0 0 11.5 11.5z'/></svg>");
+  --i-help: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M6 9V7l3.5-4h5L18 6.5v3.5L12.5 13.5V16' fill='none' stroke='%23000' stroke-width='3.6'/><path d='M10.5 18.5h4v4h-4z'/></svg>");
   --i-flag: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 1h3v22H4zM8 2h14l-4 6 4 6H8z'/></svg>");
   --i-plan: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M4 1h3v22H4zM8 2h14l-4 6 4 6H8zM10.5 4.5v7h7l-2.4-3.5 2.4-3.5z'/></svg>");
   --i-mic: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M9 1h6v12a3 3 0 0 1-6 0zM4 10h2.5v2a5.5 5.5 0 0 0 11 0v-2H20v2a8 8 0 0 1-6.7 7.9V23h-2.6v-3.1A8 8 0 0 1 4 12z'/></svg>");
@@ -19,10 +20,11 @@
   --i-note: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M3 1h13l5 5v17H3zm3 7v2h12V8zm0 4v2h12v-2zm0 4v2h8v-2z'/></svg>");
   --i-fall: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 22L1 3h22z'/></svg>");
 }
-/* .ed is the pencil before Edit, .arrow an arrow in one of four directions, .theme the sun or moon, .ev a calendar mark */
+/* .ed is the pencil before Edit, .arrow an arrow in one of four directions, .theme the sun or moon, .help the question mark, .ev a calendar mark */
 .ed::before,
 .arrow::before,
 .theme::before,
+.help::before,
 .ev {
   content: '';
   background: currentColor;

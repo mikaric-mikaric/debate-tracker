@@ -1,7 +1,8 @@
 // The profile page (#profile): name, password, Google account, email reminders, Google Calendar, the page of shared
-// materials, and deleting the account. It opens from the person's name at the top of the page.
+// materials, the tutorial, and deleting the account. It opens from the person's name at the top of the page.
 import { $, api, dialog, el, field, fill, newTab, refresh, state, toast, tr } from '../core.js';
 import { linkBox, sharedLink } from '../sharing/share.js';
+import { startTutorial } from '../tour/tutorial.js';
 import { deletePart } from './delete.js';
 
 // Messages for the address that Google sends the person back to after connecting
@@ -204,8 +205,14 @@ function libraryPart() {
   ];
 }
 
-const section = (title, parts) => {
-  const box = el('section', { className: 'pf' });
+const tutorialPart = () => [
+  note(tr`Shows the main things you can do on this site, step by step.`),
+  button('pf-tutorial', tr`Start the tutorial`, startTutorial),
+];
+
+// The explanation of the page finds the sections by their ids (tour/steps/account.js)
+const section = (name, title, parts) => {
+  const box = el('section', { className: 'pf', id: 'pf-in-' + name });
   fill(box, el('h2', { textContent: title }), ...parts);
   return box;
 };
@@ -217,13 +224,14 @@ export function profileView() {
       'main',
       { className: 'in panel profile' },
       el('h1', { textContent: tr`Your profile` }),
-      section(tr`Name`, namePart()),
-      section(tr`Password`, passwordPart()),
-      google ? section(tr`Google account`, googlePart()) : null,
-      mail && role === 'speaker' ? section(tr`Email reminders`, remindersPart()) : null,
-      role === 'admin' ? null : section(tr`Google Calendar`, calendarPart()),
-      role !== 'speaker' || library ? section(tr`Shared materials`, libraryPart()) : null,
-      section(tr`Delete account`, deletePart()),
+      section('name', tr`Name`, namePart()),
+      section('password', tr`Password`, passwordPart()),
+      google ? section('google', tr`Google account`, googlePart()) : null,
+      mail && role === 'speaker' ? section('reminders', tr`Email reminders`, remindersPart()) : null,
+      role === 'admin' ? null : section('calendar', tr`Google Calendar`, calendarPart()),
+      role !== 'speaker' || library ? section('shared', tr`Shared materials`, libraryPart()) : null,
+      role === 'admin' ? null : section('tutorial', tr`Tutorial`, tutorialPart()),
+      section('delete', tr`Delete account`, deletePart()),
     ),
   );
 }

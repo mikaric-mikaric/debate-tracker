@@ -155,7 +155,7 @@ nav .home img {
 nav:has(.home) .in {
   flex-wrap: nowrap;
 }
-/* The language and theme switches are one group, so they always stay side by side, between the site name and the person's options */
+/* The language switch, the theme switch and the question mark are one group, so they always stay side by side, between the site name and the person's options */
 nav .tools {
   flex: none;
   display: flex;
@@ -165,6 +165,35 @@ nav .tools {
 @media (max-width: 760px) {
   nav .tools {
     gap: 12px;
+  }
+}
+/* On a narrow phone the name takes two lines, so that all three switches fit beside it */
+@media (max-width: 480px) {
+  nav .top,
+  nav .tools {
+    gap: 8px;
+  }
+  nav .top .brand {
+    flex: 1 1 0;
+    min-width: 0;
+    line-height: 1.1;
+  }
+  nav .top {
+    flex-basis: 100%;
+  }
+  nav .home {
+    gap: 8px;
+    font-size: 15px;
+  }
+  nav .home img {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-width: 350px) {
+  nav .brand img,
+  nav .home img {
+    display: none;
   }
 }
 /* The menu has a part for guests, and one for people who are signed in */

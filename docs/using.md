@@ -35,6 +35,17 @@ Each team has one coach and from 1 to 5 speakers, so it fits every format from L
 
 In a team of two, each speaker sees "You" and "Partner". In a larger team, the others are shown by name.
 
+## The tutorial and the question mark
+
+**The question mark** in the header, beside the theme switch, explains the page that is open: each tab, a speech, the profile, the control panel, signing in, the pages without an account, a shared page, the privacy policy and the terms. The screen goes dark except for one part of the page, and a small box says what that part is for. **Next** and **Back** (or the arrow keys) go through the parts, and **Close** (or Esc) ends it.
+
+**The tutorial** opens by itself for new speakers and coaches, also those whose account an admin makes. It has two parts:
+
+1. At the first sign-in: the profile, and how to get into a team or make one.
+2. When they open their first team: a walk through the tabs, first what everyone needs, then what is marked **Optional**. A speaker and a coach get different steps. Someone who is in a team already at the first sign-in gets both parts at once.
+
+**Skip tutorial** ends it for good. When someone only closes or reloads the page, the same part starts again next time. Speakers and coaches can start the whole tutorial again on their profile, or in the last box of the question mark. Admins get no tutorial, and neither do people whose account is older than version 1.37.
+
 ## Without an account
 
 People who are not signed in get the timer at once. It is the same [timer](#timer) as on a team page. At the top, the header leads to the timer, to **Upload speech** and to **Sign in**.
@@ -190,6 +201,7 @@ Click your name at the top of the page to open your profile. There you can:
   - for a coach: their teams' due dates that not everyone has ticked off, and their pupils' planned tournaments (a tournament that several of a team planned is shown once).
 
   Google Calendar reads the link by itself, usually every few hours, so changes show up there later. Anyone with the link can read these events. **Turn off the calendar link** stops it; connecting again makes a new link. An admin's **Reset password** turns it off too. The link is `/cal/<secret>.ics`; Google can only read it if the site is reachable on the internet.
+- start the tutorial again (speakers and coaches);
 - delete your account. You type your password (an account with only Google types its email), and the **Delete account** button works only after 5 seconds. It cannot be undone:
   - a speaker's speeches, notes, comments, ticks, skill levels, planned tournaments and records go. They leave their teams; a team with nobody left in it is deleted.
   - a coach's teams and groups go, with their debates, materials, reference files and motions. Their pupils keep their accounts, speeches and records.

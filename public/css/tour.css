@@ -1,0 +1,76 @@
+/* Explaining a page (js/tour/): the screen goes dark except for one part of the page, with a small box of text beside it. */
+#tour {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: none;
+  animation: none;
+}
+#tour::backdrop {
+  background: none;
+  animation: none;
+}
+/* The dark is the shadow of the lit part, so the part itself keeps its colours */
+#tour-hole {
+  position: absolute;
+  outline: 3px solid var(--hot);
+  box-shadow: 0 0 0 300vmax #000000c4;
+}
+/* Nothing to light up: the whole screen is dark */
+#tour.plain {
+  background: #000000c4;
+}
+#tour.plain #tour-hole {
+  display: none;
+}
+#tour.waiting #tour-box {
+  opacity: 0;
+}
+#tour-box {
+  position: absolute;
+  width: min(420px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  padding: 20px 24px 16px;
+  border: 3px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
+}
+/* A phone on its side: a wider box is less high */
+@media (max-height: 420px) {
+  #tour-box {
+    width: min(600px, calc(100% - 24px));
+    padding: 12px 20px;
+  }
+}
+#tour-count {
+  font-size: 14px;
+  color: var(--soft);
+}
+#tour-title {
+  margin: 6px 0 8px;
+  font-size: 22px;
+}
+#tour-text {
+  line-height: 1.5;
+}
+#tour-more {
+  margin-top: 4px;
+}
+#tour .row {
+  flex-wrap: nowrap;
+  margin-top: 12px;
+}
+#tour .row > div {
+  flex: none;
+  margin-left: auto;
+}
+#tour-leave {
+  text-align: left;
+}

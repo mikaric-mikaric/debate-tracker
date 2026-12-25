@@ -127,8 +127,10 @@
 .lang:empty {
   display: none;
 }
-/* The theme switch: a box the size and style of the language switch, with the sun or moon of the theme it switches to */
-.theme {
+/* The theme switch: a box the size and style of the language switch, with the sun or moon of the theme it switches to.
+   The question mark beside it, which explains the page, looks the same */
+.theme,
+.help {
   flex: none;
   display: grid;
   place-items: center;
@@ -140,17 +142,22 @@
   background: #0a0a0a;
   color: #fff;
 }
-.theme::before {
+.theme::before,
+.help::before {
   --m: var(--i-moon);
   width: 26px;
   height: 26px;
   transition: transform 0.2s;
 }
+.help::before {
+  --m: var(--i-help);
+}
 .theme[data-to='light']::before {
   --m: var(--i-sun);
 }
 @media (hover: hover) {
-  .theme:hover::before {
+  .theme:hover::before,
+  .help:hover::before {
     transform: translateY(-2px);
   }
 }
@@ -178,7 +185,7 @@
     opacity: 1;
   }
 }
-/* In the menu on a phone both are smaller, so the first row fits */
+/* In the menu on a phone they are smaller, so the first row fits */
 @media (max-width: 760px) {
   nav .lang {
     height: 44px;
@@ -189,7 +196,8 @@
     width: 40px;
     height: 40px;
   }
-  nav .theme {
+  nav .theme,
+  nav .help {
     width: 44px;
     height: 44px;
   }
@@ -204,11 +212,13 @@
     width: 36px;
     height: 36px;
   }
-  nav .theme {
+  nav .theme,
+  nav .help {
     width: 40px;
     height: 40px;
   }
-  nav .theme::before {
+  nav .theme::before,
+  nav .help::before {
     width: 22px;
     height: 22px;
   }

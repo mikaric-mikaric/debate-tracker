@@ -7,7 +7,7 @@ export function noTeamPage() {
   $('view').replaceChildren(
     el(
       'div',
-      { className: 'in' },
+      { className: 'in', id: 'no-team' },
       el('h1', { textContent: tr`No team yet` }),
       el('p', {
         className: 'empty',

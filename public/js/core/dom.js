@@ -71,4 +71,6 @@ export const iconButton = (className, id, label, onclick, more) =>
 // A link to another site, or to a file, in a new tab
 export const newTab = (href, textContent, more) =>
   el('a', { href, target: '_blank', rel: 'noopener', textContent, ...more });
+// The dialog, or an explanation of the page (tour/box.js), is over the page
+export const dialogOpen = () => !!document.querySelector('dialog[open]');
 export const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
