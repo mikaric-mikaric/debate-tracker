@@ -4,6 +4,9 @@
   margin-top: 18px;
   max-width: 62ch;
 }
+.talk-down {
+  margin-top: 48px;
+}
 /* Speeches: newest three, then tournaments, then rounds. Each row is one big button. */
 #speeches .recent {
   margin-top: 40px;

@@ -1,5 +1,20 @@
 // One speech that was uploaded in this browser without signing in (#transcribe-12): its text, download, sharing, comments
-import { $, api, confirmDelete, copyText, dayOf, dialog, el, pad, state, toast, tr, update } from '../core.js';
+import {
+  $,
+  api,
+  confirmDelete,
+  copyText,
+  dayOf,
+  dialog,
+  el,
+  pad,
+  safeName,
+  saveFile,
+  state,
+  toast,
+  tr,
+  update,
+} from '../core.js';
 import { linkBox, sharedLink } from '../sharing/share.js';
 import { visitorComment } from '../sharing/visitor-comment.js';
 import { lengthOf, progress, underWay } from '../speeches/groups.js';
@@ -162,11 +177,7 @@ const remove = (address, title) =>
 function download(s) {
   const d = new Date(s.uploaded),
     day = [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-'),
-    safe = [...(s.title || '').replace(/[\\/:*?"<>|\p{Cc}]/gu, '')].slice(0, 80).join('').trim();
+    safe = [...safeName(s.title || '')].slice(0, 80).join('').trim();
   const lines = [s.title || null, [s.name, dayOf(s.uploaded)].filter(Boolean).join(', '), '', s.transcript];
-  const url = URL.createObjectURL(
-    new Blob([lines.filter(x => x !== null).join('\n') + '\n'], { type: 'text/plain;charset=utf-8' }),
-  );
-  el('a', { href: url, download: (safe || 'speech-' + day) + '.txt' }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 60e3); // some browsers read it only after a while
+  saveFile((safe || 'speech-' + day) + '.txt', lines.filter(x => x !== null).join('\n') + '\n');
 }

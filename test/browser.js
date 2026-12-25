@@ -582,3 +582,108 @@ test('without signing in: during a long upload the page says that it is still se
   assert.equal(signs, 2, 'none after the upload');
   noErrors(page);
 });
+
+test('downloading speeches as Markdown: a speaker their own, a coach per pupil and per tournament', async () => {
+  const coach = await signUp('dcoach', 'coach'),
+    [una, vid] = [await signUp('una', 'speaker'), await signUp('vid', 'speaker')],
+    { id: team } = await ok(coach('POST', '/teams', { name: 'Owls', emails: ['una@x.org', 'vid@x.org'] }));
+  const speak = async (who, details, text) => {
+    const { id } = await ok(who('POST', `/teams/${team}/speeches`, { language: '', ...details }));
+    await ok(who('PUT', `/speeches/${id}/audio`, Buffer.from(text)));
+    return id;
+  };
+  const full = {
+    tournament: 'Open: A/B',
+    tdate: '2026-03-01',
+    round: '3',
+    position: 'PM',
+    result: '1',
+    points: 77,
+    motion: 'THW download',
+  };
+  const first = await speak(una, full, 'Una speaks.');
+  await speak(una, {}, 'Una practises.');
+  await speak(vid, { ...full, round: 'QF', result: 'advanced', points: '' }, 'Vid speaks.');
+  await until(async () => (await ok(coach('GET', `/teams/${team}/speeches`))).speeches.every(s => s.status === 'done'));
+  await ok(coach('PATCH', '/speeches/' + first, { coach: 'Good start.' }));
+  await ok(coach('POST', `/speeches/${first}/comments`, { text: 'Slower here.', paragraph: 0 }));
+
+  // Fills in the dialog, and gives the name and contents of what was saved
+  const download = async (page, choices) => {
+    await page.locator('#talk-download').click();
+    for (const [name, value] of Object.entries(choices)) await page.locator('#f-' + name).selectOption(value);
+    const saved = page.waitForEvent('download');
+    await page.locator('#save').click();
+    const file = await saved;
+    await page.locator('#dlg').waitFor({ state: 'hidden' });
+    return [file.suggestedFilename(), fs.readFileSync(await file.path(), 'utf8')];
+  };
+
+  const page = await open();
+  await signIn(page, 'una@x.org', 'long-password-1');
+  await page.locator('#view-speeches').click();
+  assert.equal(await page.locator('#talk-download').textContent(), 'Download my speeches');
+  let [name, text] = await download(page, { files: 'one', comments: 'yes' });
+  assert.match(name, /^Speeches - una - \d{4}-\d\d-\d\d\.md$/);
+  assert.equal(
+    text,
+    `**Motion:** THW download
+
+**Position:** PM
+
+**Result:** 1st place
+
+**Speaker points:** 77
+
+**Tournament name:** Open: A/B
+
+**Round:** 3
+
+**Tournament date:** 1 Mar 2026
+
+**Speech transcript:**
+
+Una speaks.
+
+**Coach comments:**
+
+Good start.
+
+- “Una speaks.”: Slower here.
+
+---
+
+**Speech transcript:**
+
+Una practises.
+`,
+  );
+  [, text] = await download(page, { files: 'one', comments: 'no' });
+  assert.doesNotMatch(text, /Coach comments|Slower here|Good start/);
+  [name, text] = await download(page, { files: 'tournaments' });
+  assert.match(name, /\.zip$/);
+  for (const part of ['2026-03-01 Open AB.md', 'Practice no tournament.md', 'Una practises.'] /* not compressed */)
+    assert.ok(text.includes(part), part);
+  noErrors(page);
+
+  const boss = await open();
+  await signIn(boss, 'dcoach@x.org', 'long-password-1');
+  await boss.locator('#view-speeches').click();
+  [name, text] = await download(boss, { files: 'one' });
+  assert.match(name, /^Speeches - Owls - /);
+  assert.equal(text.match(/^\*\*Speaker name:\*\* (una|vid)$/gm).length, 3);
+  assert.ok(text.startsWith('**Speaker name:** una\n\n**Motion:**'));
+  assert.ok(text.includes('**Result:** Advanced'));
+  [, text] = await download(boss, { files: 'pupils' });
+  assert.ok(text.includes('una.md') && text.includes('vid.md'));
+  [name, text] = await download(boss, { who: String(vid.id), files: 'one' });
+  assert.match(name, /^Speeches - vid - /);
+  assert.ok(text.includes('Vid speaks.') && !text.includes('Una'));
+  // A file for each pupil is only for everyone
+  await boss.locator('#talk-download').click();
+  await boss.locator('#f-files').selectOption('pupils');
+  await boss.locator('#f-who').selectOption(String(vid.id));
+  assert.equal(await boss.locator('#f-files').inputValue(), 'one');
+  assert.equal(await boss.locator('#f-files option[value=pupils]').evaluate(o => o.disabled), true);
+  noErrors(boss);
+});

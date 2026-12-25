@@ -1,6 +1,7 @@
 // The Speeches tab. A speech belongs to its speaker. The tab groups them by tournament, newest first; a tournament lists
 // its rounds, and a round opens its speech.
 import { $, api, el, inTeam, nice, redraw, state, tr, update } from '../core.js';
+import { downloadButton } from './download.js';
 import { byRound, facts, inGroup, PRACTICE, progress, tournaments, underWay } from './groups.js';
 import { roundName, tournamentName } from './names.js';
 import {
@@ -51,7 +52,9 @@ function draw() {
           el('div', { className: 'row' }, el('h2', { textContent: tr`Speeches` })),
           el('p', { className: 'soft', id: 'talk-note', textContent: transcriptionNote() }),
           newest(),
-          ...(tournament ? roundList(tournaments().find(g => g.key === tournament)) : tournamentList()),
+          ...(tournament
+            ? roundList(tournaments().find(g => g.key === tournament))
+            : [...tournamentList(), downloadButton()]),
         ],
   );
 }

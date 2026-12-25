@@ -8,9 +8,9 @@ const keyOf = s => (s.tournament ? JSON.stringify([s.tournament, s.tdate]) : PRA
 export const inGroup = (s, key) => keyOf(s) === key;
 
 // Tournaments with a date first, newest first; then those without a date, by their newest speech; practice last
-export function tournaments() {
+export function tournaments(speeches = state.cur.talks.speeches) {
   const groups = new Map();
-  for (const s of state.cur.talks.speeches) {
+  for (const s of speeches) {
     const key = keyOf(s);
     if (!groups.has(key)) groups.set(key, { key, name: tournamentName(s), date: s.tdate, speeches: [] });
     groups.get(key).speeches.push(s);

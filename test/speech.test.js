@@ -1,6 +1,6 @@
 'use strict';
 // Uploading speeches, who may see and change them, and the queue for transcription, with a stand-in for the speech model
-const { startSite, tempDir, removeDir, until } = require('./helpers');
+const { startSite, tempDir, removeDir, until, ok, no } = require('./helpers');
 const { transcriber } = require('./stand-ins/transcriber');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -245,4 +245,46 @@ test('speeches', { skip: process.platform === 'win32' }, async t => {
   assert.equal((await a('POST', url2, info)).status, 400);
   await new Promise(z => setTimeout(z, 350));
   assert.equal((await a('POST', url2, info)).status, 200);
+});
+
+test('downloading speeches: a speaker gets their own, a coach each pupil’s, with only what coaches wrote', async t => {
+  const dir = tempDir('texts');
+  t.after(() => removeDir(dir));
+  const site = await startSite(t, transcriber(dir));
+  const [ana, ben, other] = await Promise.all(['ana', 'ben', 'other'].map(n => site.signUp(n, 'speaker'))),
+    [coach, stranger] = await Promise.all(['coach', 'stranger'].map(n => site.signUp(n, 'coach')));
+  const team = (await ok(coach('POST', '/teams', { name: 'T', emails: ['ana@x.org', 'ben@x.org'] }))).id,
+    texts = (w, who) => w('GET', `/teams/${team}/speeches/texts/${who.id}`);
+  const { id } = await ok(
+    ana('POST', `/teams/${team}/speeches`, { language: '', tournament: 'Open', round: '3', self: 'My secret' }),
+  );
+  await ok(ana('PUT', `/speeches/${id}/audio`, Buffer.from('First part.')));
+  await until(async () => (await ok(texts(ana, ana))).speeches[0].transcript);
+  const say = (w, text, paragraph) => ok(w('POST', `/speeches/${id}/comments`, { text, paragraph }));
+  await say(coach, 'On the whole', null);
+  await say(ben, 'From a teammate', 0);
+  await say(ana, 'From herself', 0);
+  await say(coach, 'On the start', 0);
+  await ok(coach('PATCH', '/speeches/' + id, { coach: 'Well done' }));
+
+  for (const who of [ana, coach, await site.admin()]) {
+    const { speeches } = await ok(texts(who, ana));
+    assert.equal(speeches.length, 1);
+    const [s] = speeches;
+    assert.deepEqual(
+      [s.tournament, s.round, s.points, s.transcript, s.coach],
+      ['Open', '3', null, 'First part.', 'Well done'],
+    );
+    assert.deepEqual(s.comments, [
+      { quote: 'First part.', text: 'On the start' },
+      { quote: '', text: 'On the whole' },
+    ]);
+    assert.ok(!JSON.stringify(s).includes('My secret'), 'the self-study note is not in it');
+  }
+  assert.deepEqual((await ok(texts(coach, ben))).speeches, []);
+  await no(texts(ben, ana), 403, 'not a teammate’s');
+  await no(texts(other, ana), 404);
+  await no(texts(stranger, ana), 404);
+  await no(texts(coach, other), 404, 'someone who is not in the team');
+  await no(site.client()('GET', `/teams/${team}/speeches/texts/${ana.id}`), 401);
 });

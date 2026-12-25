@@ -71,6 +71,17 @@ export const iconButton = (className, id, label, onclick, more) =>
 // A link to another site, or to a file, in a new tab
 export const newTab = (href, textContent, more) =>
   el('a', { href, target: '_blank', rel: 'noopener', textContent, ...more });
+// Saves something made here in the browser (a text or a Blob) as a file. For a name that people typed, use safeName.
+export function saveFile(name, contents) {
+  const url = URL.createObjectURL(
+    contents instanceof Blob ? contents : new Blob([contents], { type: 'text/plain;charset=utf-8' }),
+  );
+  el('a', { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60e3); // some browsers read it only after a while
+}
+// What people typed, as a file name that every system accepts
+export const safeName = text =>
+  [...text.replace(/[\\/:*?"<>|\p{Cc}]/gu, '').replace(/\s+/g, ' ')].slice(0, 120).join('').trim();
 // The dialog, or an explanation of the page (tour/box.js), is over the page
 export const dialogOpen = () => !!document.querySelector('dialog[open]');
 export const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
