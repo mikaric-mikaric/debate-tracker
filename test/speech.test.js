@@ -293,3 +293,28 @@ test('downloading speeches: a speaker gets their own, a coach each pupil’s, wi
   await no(texts(coach, other), 404, 'someone who is not in the team');
   await no(site.client()('GET', `/teams/${team}/speeches/texts/${ana.id}`), 401);
 });
+
+test('points that an outround got before version 1.39.1 are not shown anywhere, and stay in the database', async t => {
+  const dir = tempDir('old-points');
+  t.after(() => removeDir(dir));
+  const site = await startSite(t, transcriber(dir));
+  const ana = await site.signUp('ana', 'speaker'),
+    coach = await site.signUp('coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'T', emails: ['ana@x.org'] })),
+    url = `/teams/${team}/speeches`;
+  const { id } = await ok(ana('POST', url, { language: '', round: '3', points: 77 }));
+  await ok(ana('PUT', `/speeches/${id}/audio`, Buffer.from('Hello.')));
+  await until(async () => (await ok(ana('GET', url))).speeches[0].status === 'done');
+  const { key } = await ok(ana('PUT', `/speeches/${id}/share`, { share: 'public' }));
+  const shown = async () => [
+    (await ok(ana('GET', url))).speeches[0].points,
+    (await coach('GET', '/speeches/' + id)).points,
+    (await ok(ana('GET', `${url}/texts/${ana.id}`))).speeches[0].points,
+    (await ok(site.client()('GET', '/public/speeches/' + key))).points,
+  ];
+  assert.deepEqual(await shown(), [77, 77, 77, 77]);
+  const db = site.db();
+  db.prepare("UPDATE speeches SET round = 'QF' WHERE id = ?").run(id);
+  assert.deepEqual(await shown(), [null, null, null, null]);
+  assert.equal(db.prepare('SELECT points FROM speeches WHERE id = ?').get(id).points, 77);
+});
