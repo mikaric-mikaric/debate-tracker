@@ -6,7 +6,7 @@ export function chooseProfile(s, record) {
     await api('PUT', `/users/${s.id}/directory`, values);
     await refresh();
   };
-  dialog(
+  const wanted = dialog(
     tr`Find the right profile`,
     [['value', tr`Name on tabs, or a Debate Directory link`, 'text']],
     save, // { value }
@@ -24,9 +24,9 @@ export function chooseProfile(s, record) {
       onclick: async () => {
         try {
           await save({ choice });
-          $('dlg').close();
+          if (wanted()) $('dlg').close();
         } catch (e) {
-          $('err').textContent = e.message;
+          if (wanted()) $('err').textContent = e.message;
         }
       },
     });

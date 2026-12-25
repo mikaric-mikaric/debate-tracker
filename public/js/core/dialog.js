@@ -16,14 +16,16 @@ let submit = null, // what Save does
 //   'teams' (the teams and groups the reader runs) or 'only-teams' (without groups, for skills)
 //   a function (id, value) that makes the field itself, such as the Markdown editor
 // save(values, wanted) gets { name: value } and sends it. When it throws, the dialog stays open with the message.
-// wanted() is false once the person has cancelled, also when they have opened another dialog since.
+// wanted() is false once the person has cancelled, also when they have opened another dialog since. dialog() gives it
+// too, for buttons of the caller's own that send something.
 // more: { text, button, single }: a text above the fields, the name of the button, no Cancel button
 export function dialog(title, fields, save, { text = '', button = tr`Save`, single = false } = {}) {
-  submit = async wanted => {
+  const mine = async wanted => {
     const values = {};
     for (const [name, , kind] of fields) values[name] = picksTeams(kind) ? ticked($('fields')) : $('f-' + name).value;
     await save(values, wanted);
   };
+  submit = mine;
   if (!$('dlg').open) {
     opener = document.activeElement === document.body ? null : document.activeElement;
     home = opener?.closest('section, main, header'); // found now, while the opener is still in the page
@@ -38,6 +40,7 @@ export function dialog(title, fields, save, { text = '', button = tr`Save`, sing
   $('fields').replaceChildren(...fields.map(dialogField));
   if (!$('dlg').open) $('dlg').showModal();
   ($('fields').querySelector('input,textarea,select') || $('save')).focus();
+  return () => submit === mine;
 }
 const picksTeams = kind => kind === 'teams' || kind === 'only-teams';
 function dialogField([name, label, kind, value]) {

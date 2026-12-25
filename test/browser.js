@@ -732,3 +732,84 @@ Una practises.
   assert.equal(await boss.locator('#f-files option[value=pupils]').evaluate(o => o.disabled), true);
   noErrors(boss);
 });
+
+test('speaker points are asked only for rounds 1 to 9, and a cancelled dialog does nothing afterwards', async () => {
+  const coach = await signUp('kcoach', 'coach');
+  await signUp('ivo', 'speaker');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'Hawks', emails: ['ivo@x.org'] }));
+  const page = await open();
+  await signIn(page, 'ivo@x.org', 'long-password-1');
+
+  await page.locator('#view-upload').click();
+  const points = page.locator('#d-points'),
+    round = page.locator('#d-round');
+  await points.fill('77');
+  await round.selectOption('QF');
+  assert.equal(await points.isVisible(), false);
+  await round.selectOption('3');
+  assert.equal(await points.isVisible(), true);
+  assert.equal(await points.inputValue(), '77', 'what was typed is still there');
+
+  // Holds back the answers from one address until let go. arrived: a request is waiting.
+  const hold = async address => {
+    const letGo = Promise.withResolvers(),
+      arrived = Promise.withResolvers();
+    await page.route(address, async route => {
+      arrived.resolve();
+      await letGo.promise;
+      await route.continue();
+    });
+    return {
+      arrived: arrived.promise,
+      release: async () => {
+        const answer = page.waitForResponse(address);
+        letGo.resolve();
+        await (await answer).finished();
+        await page.waitForTimeout(300);
+        await page.unroute(address);
+      },
+    };
+  };
+  const dialogStays = async () => {
+    assert.equal(await page.locator('#dlg').isVisible(), true, 'the next dialog stays open');
+    assert.equal(await page.locator('#err').textContent(), '');
+  };
+
+  // A file whose upload is cancelled is not added
+  await page.locator('#view-references').click();
+  const file = await hold('**/api/ref-files*');
+  await page.locator('#add-ref').click();
+  await page
+    .locator('#r-file')
+    .setInputFiles({ name: 'Notes.md', mimeType: 'text/markdown', buffer: Buffer.from('# Hi') });
+  await page.locator('#save').click();
+  await file.arrived;
+  await page.locator('#cancel').click();
+  await page.locator('#add-ref').click();
+  await file.release();
+  await dialogStays();
+  assert.equal((await ok(coach('GET', `/teams/${team}/references`))).refs.length, 0);
+  await page.locator('#cancel').click();
+
+  // Choosing a Debate Directory record: a late answer does not close the next dialog
+  // (Debate Directory is off in these tests, so the page is told that it found nobody.)
+  await page.route(`**/api/teams/${team}`, async route => {
+    const answer = await route.fetch(),
+      data = await answer.json();
+    await route.fulfill({ json: { ...data, records: { [data.speakers[0].id]: { status: 'none' } } } });
+  });
+  await page.reload();
+  await page.locator('#view-record').click();
+  const choose = page.locator('#record').getByText('Find profile');
+  const choice = await hold('**/api/users/*/directory');
+  await choose.click();
+  await page.locator('#dir-auto').click();
+  await choice.arrived;
+  await page.locator('#cancel').click();
+  await choose.click();
+  await choice.release();
+  await dialogStays();
+  await page.locator('#dir-auto').click();
+  await page.locator('#dlg').waitFor({ state: 'hidden' });
+  noErrors(page);
+});

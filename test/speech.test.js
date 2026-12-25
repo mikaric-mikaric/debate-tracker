@@ -108,6 +108,11 @@ test('speeches', { skip: process.platform === 'win32' }, async t => {
     'advanced is not a result in round 4',
   );
   assert.equal((await a('PATCH', '/speeches/' + id, { self: 'Work on rebuttal', transcript: 'Fixed' })).status, 200);
+  // Speaker points are only for rounds 1 to 9
+  assert.equal((await one(id)).points, null, 'none in an outround, also when they are sent');
+  assert.equal((await a('PATCH', '/speeches/' + id, { details: { ...details, round: '4', result: '1' } })).status, 200);
+  assert.equal((await one(id)).points, 80);
+  assert.equal((await a('PATCH', '/speeches/' + id, { details })).status, 200);
   const seen = await b('GET', '/speeches/' + id);
   assert.deepEqual(
     [
@@ -129,7 +134,7 @@ test('speeches', { skip: process.platform === 'win32' }, async t => {
       'QF',
       'OW',
       'advanced',
-      80,
+      null,
       'Belgrade Open',
       '2026-03-01',
       'THW test',

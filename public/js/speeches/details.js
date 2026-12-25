@@ -3,7 +3,7 @@ import { $, api, dialog, el, field, select, state, tr } from '../core.js';
 import { PLACES, roundName } from './names.js';
 import { reopen } from './place.js';
 
-const { ROUNDS, POSITIONS, resultsFor, POINTS } = Rules;
+const { ROUNDS, POSITIONS, isOutround, resultsFor, POINTS } = Rules;
 const NONE = ['', '—'];
 
 export function detailRows(s = {}) {
@@ -35,8 +35,6 @@ export function detailRows(s = {}) {
     );
     result.disabled = !round.value;
   };
-  offerResults(s.result);
-  round.onchange = () => offerResults(result.value);
 
   const points = el('input', {
     id: 'd-points',
@@ -47,6 +45,13 @@ export function detailRows(s = {}) {
     inputMode: 'numeric',
     value: s.points ?? '',
   });
+  const pointsField = field(tr`Speaker points`, points);
+  const fitRound = chosen => {
+    offerResults(chosen);
+    pointsField.hidden = isOutround(round.value); // what is typed stays, for when the round was a mistake
+  };
+  fitRound(s.result);
+  round.onchange = () => fitRound(result.value);
   const names = [...new Set(known.map(x => x.tournament))];
   return [
     el(
@@ -58,7 +63,7 @@ export function detailRows(s = {}) {
     ),
     field(tr`Tournament date`, date),
     el('div', { className: 'pair' }, field(tr`Round`, round), field(tr`Position`, position)),
-    el('div', { className: 'pair' }, field(tr`Result`, result), field(tr`Speaker points`, points)),
+    el('div', { className: 'pair' }, field(tr`Result`, result), pointsField),
     field(tr`Motion`, el('textarea', { id: 'd-motion', rows: 2, value: s.motion || '' })),
   ];
 }
@@ -69,7 +74,7 @@ export const detailValues = () => ({
   round: $('d-round').value,
   position: $('d-position').value,
   result: $('d-result').value,
-  points: $('d-points').value,
+  points: isOutround($('d-round').value) ? '' : $('d-points').value,
   motion: $('d-motion').value,
 });
 
