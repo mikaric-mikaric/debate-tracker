@@ -1,5 +1,6 @@
 // The Upload speech tab. Its form is made once for each team, so what is typed stays when the page refreshes itself.
 import { $, api, el, field, refresh, select, state, toast, tr, you } from '../core.js';
+import { pastHeader } from '../team/tab-row.js';
 import { detailRows, detailValues } from './details.js';
 import { toTournaments } from './place.js';
 import { chosenFile, fileField, languageField, sendRecording } from './recording.js';
@@ -11,6 +12,7 @@ export const upload = {
   part: 'upload',
   load: loadSpeeches,
   draw,
+  opened: pastHeader,
   start: makeForm,
   busy: beingTranscribed,
 };
@@ -46,8 +48,9 @@ function makeForm() {
   };
   $('upload').replaceChildren(
     el('h2', { textContent: tr`Upload speech` }),
-    el('p', { className: 'soft', id: 'up-note' }),
+    el('p', { className: 'soft', id: 'up-note' }), // why the form is off
     form,
+    el('p', { className: 'soft', id: 'up-about' }), // at the bottom, so the form comes first
   );
   offerNotes();
 }
@@ -61,7 +64,9 @@ function offerNotes() {
 function draw() {
   const { talks } = state.cur;
   if (!talks) return; // still loading
-  $('up-note').textContent = transcriptionNote();
+  $('up-note').hidden = talks.ready;
+  $('up-about').hidden = !talks.ready;
+  $(talks.ready ? 'up-about' : 'up-note').textContent = transcriptionNote();
   if (!$('d-tournament')) $('up-details').replaceChildren(...detailRows()); // it offers the names of known tournaments
   for (const box of $('up-form').elements) if (box.id !== 'd-result') box.disabled = !talks.ready;
   if (!talks.ready) $('d-result').disabled = true;

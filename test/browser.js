@@ -525,13 +525,22 @@ test('Upload speech and Timer always have the same size, and Start is above the 
       assert.equal(cut, false, `the text fits at ${width}`);
     }
   }
-  // On a phone, opening the Timer brings the clock and Start into view; on a computer the page stays where it is
+  // On a phone, opening the Timer brings the clock and Start into view, and Upload speech its form; on a computer the page
+  // stays where it is
   const top = () => page.evaluate(() => globalThis.scrollY);
   for (const [width, height, moves] of [
     [390, 664, true],
     [1280, 700, false],
   ]) {
     await page.setViewportSize({ width, height });
+    await page.locator('#view-training').click();
+    await page.evaluate(() => globalThis.scrollTo(0, 0));
+    await page.locator('#view-upload').click();
+    await page.waitForTimeout(1000); // it scrolls smoothly
+    assert.equal((await top()) > 0, moves, `upload at ${width}`);
+    const file = await box('#up-file');
+    assert.ok(file.y >= 0 && file.y + file.height <= height, `the file from ${file.y} at ${width}`);
+    assert.ok((await box('#up-about')).y > (await box('#up-send')).y, 'the explanation is below the form');
     await page.locator('#view-training').click();
     await page.evaluate(() => globalThis.scrollTo(0, 0));
     await page.locator('#view-timer').click();
@@ -550,6 +559,8 @@ test('Upload speech and Timer always have the same size, and Start is above the 
 
   // A short recording has no progress to show until it is done
   await guest.locator('#go-upload').click();
+  const sendAt = await guest.locator('#g-send').boundingBox();
+  assert.ok((await guest.locator('#g-about').boundingBox()).y > sendAt.y, 'the explanation is below the form');
   await guest
     .locator('#g-file')
     .setInputFiles({ name: 'a.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('short one') });

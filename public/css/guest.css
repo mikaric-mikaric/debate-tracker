@@ -30,6 +30,13 @@
 #g-err {
   margin-top: 18px;
 }
+#g-about {
+  margin-top: 44px;
+}
+#g-about p {
+  margin-top: 14px;
+  max-width: 68ch;
+}
 #g-list {
   margin-top: 16px;
 }

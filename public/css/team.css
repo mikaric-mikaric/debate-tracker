@@ -19,7 +19,7 @@ header h1 {
   animation: rise 0.7s var(--out) backwards;
 }
 header .who {
-  margin-top: 22px;
+  margin-top: 12px;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 36px;
@@ -32,7 +32,7 @@ header .who b {
 .views {
   display: flex;
   align-items: flex-end;
-  margin-top: clamp(36px, 5vw, 64px);
+  margin-top: clamp(16px, 2vw, 24px);
   gap: 0 4px;
 }
 /* The tabs after Upload speech and Timer: one row that scrolls sideways when it does not fit, with no scroll bar */

@@ -78,15 +78,20 @@ function draw(...contents) {
       'main',
       { id: 'guest', className: 'in' },
       el('h1', { textContent: tr`Upload speech` }),
-      el('p', {
-        className: 'soft',
-        textContent: tr`Upload a recording and get its text. The recording is transcribed on this server and then deleted. No account is needed.`,
-      }),
-      el('p', {
-        className: 'soft',
-        textContent: tr`The text stays on this site until you delete it. Admins of this site can read it, and may delete it if texts take up too much space. Download what you want to keep.`,
-      }),
       ...contents,
+      // At the bottom, so the form comes first
+      el(
+        'div',
+        { id: 'g-about' },
+        el('p', {
+          className: 'soft',
+          textContent: tr`Upload a recording and get its text. The recording is transcribed on this server and then deleted. No account is needed.`,
+        }),
+        el('p', {
+          className: 'soft',
+          textContent: tr`The text stays on this site until you delete it. Admins of this site can read it, and may delete it if texts take up too much space. Download what you want to keep.`,
+        }),
+      ),
     ),
   );
 }

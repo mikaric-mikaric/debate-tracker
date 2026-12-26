@@ -259,6 +259,10 @@
   margin-top: 28px;
   min-width: 200px;
 }
+#up-about {
+  margin-top: 44px;
+  max-width: 62ch;
+}
 #up-err:empty {
   display: none;
 }
