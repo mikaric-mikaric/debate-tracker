@@ -41,6 +41,9 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   assert.equal(await coach.locator('.views button').nth(1).getAttribute('id'), 'view-timer');
   assert.equal(await coach.locator('#tab-strip #view-timer').count(), 0, 'Timer is not in the row that scrolls');
   await coach.locator('#view-training').click();
+  // The open tab covers the lower edge of the orange header, which would otherwise show as a thin line under it
+  const bottom = sel => coach.locator(sel).evaluate(e => e.getBoundingClientRect().bottom);
+  assert.ok((await bottom('#view-training')) >= (await bottom('header')) + 1.9, 'no orange line under the open tab');
   await coach.locator('#add-debates').click();
   await coach.locator('#f-link').fill('youtube.com/watch?v=abc');
   await coach.locator('#f-motion').fill('This house would ban homework');

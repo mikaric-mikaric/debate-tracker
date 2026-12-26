@@ -48,10 +48,6 @@ header .who b {
 .tab-strip::-webkit-scrollbar {
   display: none;
 }
-.tab-strip button {
-  flex: none;
-  white-space: nowrap;
-}
 /* The arrows that show there are more tabs on that side */
 .views .strip-arrow {
   flex: none;
@@ -91,6 +87,18 @@ header .who b {
 .views [aria-pressed='true'] {
   background-size: 100% 100%;
   color: var(--ink);
+}
+/* These tabs reach 2px below the header, over the sheet of the same colour. The header can end between two pixels, and then
+   a thin orange line would show between the open tab and the sheet. */
+.tab-strip {
+  margin-bottom: -2px;
+}
+.views .tab-strip button {
+  flex: none;
+  min-height: 60px;
+  border-bottom: 2px solid transparent;
+  background-origin: border-box;
+  white-space: nowrap;
 }
 /* Uploading a speech and the timer are what most people come for, so they come first and look like buttons, a little above
    the sheet. Both always have the same width and height, whichever is open: the open one is white.
@@ -137,6 +145,9 @@ header .who b {
 @media (hover: hover) {
   .views [aria-pressed='false']:hover {
     background-size: 100% 6px;
+  }
+  .views .tab-strip [aria-pressed='false']:hover {
+    background-size: 100% 8px; /* 2px of it are below the header */
   }
 }
 @media (max-width: 760px) {
