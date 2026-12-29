@@ -41,6 +41,9 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   assert.equal(await coach.locator('.views button').nth(1).getAttribute('id'), 'view-timer');
   assert.equal(await coach.locator('#tab-strip #view-timer').count(), 0, 'Timer is not in the row that scrolls');
   await coach.locator('#view-training').click();
+  // The open tab covers the lower edge of the orange header, which would otherwise show as a thin line under it
+  const bottom = sel => coach.locator(sel).evaluate(e => e.getBoundingClientRect().bottom);
+  assert.ok((await bottom('#view-training')) >= (await bottom('header')) + 1.9, 'no orange line under the open tab');
   await coach.locator('#add-debates').click();
   await coach.locator('#f-link').fill('youtube.com/watch?v=abc');
   await coach.locator('#f-motion').fill('This house would ban homework');
@@ -522,13 +525,22 @@ test('Upload speech and Timer always have the same size, and Start is above the 
       assert.equal(cut, false, `the text fits at ${width}`);
     }
   }
-  // On a phone, opening the Timer brings the clock and Start into view; on a computer the page stays where it is
+  // On a phone, opening the Timer brings the clock and Start into view, and Upload speech its form; on a computer the page
+  // stays where it is
   const top = () => page.evaluate(() => globalThis.scrollY);
   for (const [width, height, moves] of [
     [390, 664, true],
     [1280, 700, false],
   ]) {
     await page.setViewportSize({ width, height });
+    await page.locator('#view-training').click();
+    await page.evaluate(() => globalThis.scrollTo(0, 0));
+    await page.locator('#view-upload').click();
+    await page.waitForTimeout(1000); // it scrolls smoothly
+    assert.equal((await top()) > 0, moves, `upload at ${width}`);
+    const file = await box('#up-file');
+    assert.ok(file.y >= 0 && file.y + file.height <= height, `the file from ${file.y} at ${width}`);
+    assert.ok((await box('#up-about')).y > (await box('#up-send')).y, 'the explanation is below the form');
     await page.locator('#view-training').click();
     await page.evaluate(() => globalThis.scrollTo(0, 0));
     await page.locator('#view-timer').click();
@@ -547,6 +559,8 @@ test('Upload speech and Timer always have the same size, and Start is above the 
 
   // A short recording has no progress to show until it is done
   await guest.locator('#go-upload').click();
+  const sendAt = await guest.locator('#g-send').boundingBox();
+  assert.ok((await guest.locator('#g-about').boundingBox()).y > sendAt.y, 'the explanation is below the form');
   await guest
     .locator('#g-file')
     .setInputFiles({ name: 'a.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('short one') });
@@ -554,6 +568,22 @@ test('Upload speech and Timer always have the same size, and Start is above the 
   await guest.locator('#g-list').getByText('Transcribing…', { exact: true }).waitFor();
   noErrors(page);
   noErrors(guest);
+});
+
+test('Chrome can install the site as an app', async () => {
+  const page = await open(),
+    chrome = await page.context().newCDPSession(page);
+  const { url, errors, data } = await chrome.send('Page.getAppManifest');
+  assert.match(url, /\/app\.webmanifest/);
+  assert.deepEqual(errors, []);
+  assert.equal(JSON.parse(data).display, 'standalone');
+  const { installabilityErrors } = await chrome.send('Page.getInstallabilityErrors');
+  // The test's windows are private ones, where nothing can be installed
+  assert.deepEqual(
+    installabilityErrors.map(e => e.errorId).filter(e => e !== 'in-incognito'),
+    [],
+  );
+  noErrors(page);
 });
 
 test('without signing in: during a long upload the page says that it is still sending', async () => {

@@ -1,5 +1,5 @@
 // The row of tabs. The first ones, Upload speech and Timer, stay in view; the others scroll sideways when they do not fit, with arrows at the ends.
-import { $, el, iconButton, smooth, tr } from '../core.js';
+import { $, dialogOpen, el, iconButton, smooth, tr } from '../core.js';
 
 // fixed: how many stay in view. press(tab): what a button does
 export function tabRow(tabs, fixed, press) {
@@ -60,4 +60,11 @@ function bringIntoRow(button) {
   if (tab.left >= row.left && tab.right <= row.right) return;
   strip.scrollLeft += tab.left - row.left - (row.width - tab.width) / 2;
   strip.onscroll();
+}
+
+// On a phone the header of the team fills most of the screen, so the page moves down past it, to what the tab is for.
+// It goes by the end of that header, because the tab itself still slides into place at this moment.
+export function pastHeader() {
+  if (!matchMedia('(max-width: 760px)').matches || dialogOpen()) return; // an explanation scrolls the page itself
+  scrollBy({ top: $('views').closest('header').getBoundingClientRect().bottom, behavior: smooth() });
 }

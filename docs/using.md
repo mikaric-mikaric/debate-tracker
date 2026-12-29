@@ -58,6 +58,12 @@ People who are not signed in get the timer at once. It is the same [timer](#time
 - **Delete** removes the speech, its link and its comments. It stays until then, or until an admin deletes it.
 - Admins see these speeches in the control panel under **Guest speeches**, can read and delete them, and can delete all those uploaded before a day, to free space.
 
+## As an app
+
+Chrome and Edge can install the site as an app, from the menu of the browser. On an iPhone, choose **Add to Home Screen** in Safari's share menu. The app opens in a window of its own, without the address bar. This needs HTTPS. When signing in with Google, the browser shows Google's address until you are back.
+
+An app that was installed before version 1.40.1 still shows the address bar: remove it and install it again.
+
 ## Groups
 
 A group is like a team for a class: one coach and from 5 to 30 students. Whether it is a team or a group is chosen when it is created, and it stays that way.
@@ -79,7 +85,7 @@ Skill levels go from 1 to 10. When version 1.16 starts for the first time, level
 
 Two tabs are for speeches, and a **Timer** button for the [timer](#timer) is beside **Upload speech**. Uploading works when speech transcription is on (see [hosting.md](hosting.md#speech-transcription-optional)).
 
-- **Upload speech**: the first tab, and the one a team page opens on, since adding a speech is what people do most. It always stays in view; when the other tabs do not fit, they scroll sideways with arrows at their ends. On phones it is a row of its own. Its form takes a recording, and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated and there are no speaker points. These names are the same in every language.
+- **Upload speech**: the first tab, and the one a team page opens on, since adding a speech is what people do most. It always stays in view; when the other tabs do not fit, they scroll sideways with arrows at their ends. On phones it is a row of its own, and pressing it moves the page down to its form. The form takes a recording, and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated and there are no speaker points. These names are the same in every language.
 - **Speeches**: the three newest speeches at the top (a speaker's own; for a coach, the team's), then the tournaments, newest first, then the rounds of the chosen tournament. Speeches without a tournament are under Practice. A speech has a self-study note by the speaker, feedback by the coach, and comments on single paragraphs, which sit beside the text on wide screens.
 
 **Download my speeches** (coaches: **Download speeches**) at the bottom of the Speeches tab saves speeches as files. The choices are:
