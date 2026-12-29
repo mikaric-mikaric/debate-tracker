@@ -13,7 +13,7 @@ const fs = require('node:fs');
 
 const dir = tempDir('browser'),
   site = sharedSite(transcriber(dir, 2000)); // 2 seconds, so the test opens the speech before it is ready
-const { open, signIn, noErrors } = browserPage(site);
+const { open, signIn, signInHere, noErrors } = browserPage(site);
 test.after(() => removeDir(dir));
 
 // Without the tutorial, which would cover the page. browser-tour.js tests that.
@@ -848,19 +848,16 @@ test('Back, reload and links keep the place, and the site opens where it was lef
   const coach = await signUp('nav-coach', 'coach'),
     pupil = await signUp('nav-pupil', 'speaker');
   const { id: team } = await ok(coach('POST', '/teams', { name: 'Navigators', emails: [pupil.me.email] }));
-  const db = site.db();
-  const { lastInsertRowid: speech } = db
-    .prepare(
-      `INSERT INTO speeches (user_id, uploaded, status, transcript, tournament, tournament_date, round)
-      VALUES (?, ?, 'done', 'The words of round two.', 'City Open', '2026-03-01', '2')`,
-    )
-    .run(pupil.id, Date.now());
+  const speech = site.addSpeech(pupil.id, {
+    transcript: 'The words of round two.',
+    tournament: 'City Open',
+    tournament_date: '2026-03-01',
+    round: '2',
+  });
 
   // A link to a speech leads there after signing in
   const page = await open(`/#team-${team}/speeches/${speech}`);
-  await page.locator('#u').fill('nav-pupil@x.org');
-  await page.locator('#p').fill(pupil.password);
-  await page.locator('#login .main').click();
+  await signInHere(page, pupil);
   const text = page.getByText('The words of round two.');
   await text.waitFor();
   await page.reload();
@@ -906,9 +903,7 @@ test('speech homework: the coach sets it for everyone, and a pupil ticks it', as
     coach('POST', '/teams', { name: 'Homework', emails: [pupil.me.email, second.me.email] }),
   );
   const page = await open(`/#team-${team}/training`);
-  await page.locator('#u').fill('hw-coach@x.org');
-  await page.locator('#p').fill(coach.password);
-  await page.locator('#login .main').click();
+  await signInHere(page, coach);
   await page.locator('#add-homework').click();
   await page.locator('#f-motion').fill('This house would ban zoos');
   await page.locator('#save').click();
@@ -918,9 +913,7 @@ test('speech homework: the coach sets it for everyone, and a pupil ticks it', as
   await page.locator('#list-homework').getByText('Done by 0 of 2').waitFor();
 
   const ana = await open(`/#team-${team}/training`);
-  await ana.locator('#u').fill('hw-ana@x.org');
-  await ana.locator('#p').fill(pupil.password);
-  await ana.locator('#login .main').click();
+  await signInHere(ana, pupil);
   await ana.locator('#list-homework input[type=checkbox]').check();
   await ana.locator('#toast').getByText('Marked as done for you.').waitFor();
   await ana.locator('#list-homework li.done').count();
@@ -942,9 +935,7 @@ test('a speech is logged without a recording, and gets one later', async () => {
     coach = await signUp('log-coach', 'coach');
   const { id: team } = await ok(coach('POST', '/teams', { name: 'Loggers', emails: [pupil.me.email] }));
   const page = await open(`/#team-${team}/upload`);
-  await page.locator('#u').fill('log-ana@x.org');
-  await page.locator('#p').fill(pupil.password);
-  await page.locator('#login .main').click();
+  await signInHere(page, pupil);
   await page.locator('#up-send').getByText('Save without recording').click();
   await page.locator('#up-err').getByText('Fill in the motion').waitFor();
   await page.locator('#d-motion').fill('This house would log rounds');

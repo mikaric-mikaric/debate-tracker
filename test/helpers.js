@@ -166,6 +166,14 @@ function newSite(more = {}, dir = null, app = ROOT) {
       open.push(db);
       return db;
     },
+    // A speech written straight into the database, as transcription would leave it. Gives its number.
+    addSpeech(user, more = {}) {
+      const s = { user_id: user, uploaded: Date.now(), status: 'done', transcript: 'Text.', words: 1, ...more },
+        names = Object.keys(s),
+        db = site.db();
+      const sql = `INSERT INTO speeches (${names}) VALUES (${names.map(() => '?')})`;
+      return Number(db.prepare(sql).run(...Object.values(s)).lastInsertRowid);
+    },
     heard: re => until(() => re.test(site.said), `"${re}" in the log`),
     createAdmin: (...args) => command(env, 'create-admin.js', ...args),
 

@@ -7,11 +7,6 @@ const assert = require('node:assert/strict');
 
 const site = sharedSite();
 const day = (n = 0) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv');
-// A speech uploaded without its recording still on the way counts once it is past 'uploading'
-function spoke(db, user, motion, at = Date.now()) {
-  db.prepare("INSERT INTO speeches (user_id, uploaded, status, motion) VALUES (?, ?, 'done', ?)").run(user, at, motion);
-}
-
 test('speech homework: permissions, ticking by speech and by hand, and groups', async () => {
   const coach = await site.signUp('coach', 'coach'),
     other = await site.signUp('other', 'coach'),
@@ -27,8 +22,7 @@ test('speech homework: permissions, ticking by speech and by hand, and groups', 
   await no(coach('POST', url, { ...body, pupils: [out.id] }), 400);
   await no(coach('POST', url, { ...body, motion: '' }), 400);
   await no(coach('POST', url, { ...body, due: '2026-02-30' }), 400);
-  const db = site.db();
-  spoke(db, ana.id, body.motion, Date.now() - 60000); // before it was set
+  site.addSpeech(ana.id, { motion: body.motion, uploaded: Date.now() - 60000 }); // before it was set
   await ok(coach('POST', url, body));
 
   const list = async w => (await ok(w('GET', '/teams/' + team))).homework;
@@ -44,7 +38,7 @@ test('speech homework: permissions, ticking by speech and by hand, and groups', 
   await no(tick(other, ana.id, day()), 404);
   // Cleared before any speech: a later speech still ticks it
   await ok(tick(ana, ana.id, null));
-  spoke(db, ana.id, '  this house would BAN zoos ');
+  site.addSpeech(ana.id, { motion: '  this house would BAN zoos ' });
   assert.equal(Object.keys((await one()).spoken).length, 1, 'a speech on the motion, however it is typed');
   // Cleared after a speech: it stays cleared
   await ok(tick(coach, ana.id, null));
@@ -95,7 +89,7 @@ test('speech homework in the calendar, the calendar link and reminder emails', a
     (await month(coach)).items.map(i => [i.kind, i.title, i.due]),
     [['speech', 'THW test', day(1)]],
   );
-  spoke(db, bo.id, 'THW test');
+  app.addSpeech(bo.id, { motion: 'THW test' });
   assert.deepEqual(
     (await month(coach)).done.map(d => [d.kind, d.user, d.date]),
     [['speech', bo.id, day()]],
