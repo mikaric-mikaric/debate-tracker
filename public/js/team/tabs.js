@@ -8,6 +8,7 @@
 //   open()     its button was pressed (optional)
 //   opened()   its button was pressed, and it is drawn now (optional)
 //   shown()    whether this team has it (optional; otherwise always)
+//   badge()    a number to show on its button (optional)
 //   busy()     something is under way on the server, so look again after a few seconds (optional)
 // To add a tab: write it like the others, put it in this list, and add its name to TABS in public/rules.js.
 import { state } from '../core.js';

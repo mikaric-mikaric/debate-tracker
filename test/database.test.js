@@ -7,7 +7,7 @@ const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
-const VERSION = 14; // how many numbered upgrades there are (see lib/db/upgrades.js)
+const VERSION = 15; // how many numbered upgrades there are (see lib/db/upgrades.js)
 
 const open = dir => new DatabaseSync(path.join(dir, 'tracker.db'));
 const run = (dir, ...args) => execFileSync(process.execPath, args, { cwd: ROOT, env: settingsFor(dir), stdio: 'pipe' }),
@@ -84,7 +84,7 @@ test('numbered database upgrades run once, and a newer database is refused', () 
   let n = open(d);
   assert.equal(n.prepare('PRAGMA user_version').get().user_version, VERSION);
   // A database from 1.13.3 has the tables but no step number yet, so step 1 changes nothing and step 2 adds the word counts
-  n.exec(`PRAGMA user_version = 0; ALTER TABLE speeches DROP COLUMN words;
+  n.exec(`PRAGMA user_version = 0; ALTER TABLE speeches DROP COLUMN words; ALTER TABLE speeches DROP COLUMN coach_changed;
     INSERT INTO users (id, username, name, role, password) VALUES (1, 'a@x.org', 'A', 'speaker', 'x');
     INSERT INTO speeches (user_id, uploaded, status, transcript) VALUES (1, 1, 'done', 'Three short words'), (1, 2, 'queued', '')`);
   n.close();
@@ -101,7 +101,7 @@ test('numbered database upgrades run once, and a newer database is refused', () 
     [3, 0],
   );
   // Step 4 (1.16.0): levels from 1 to 5 are doubled, and notes stay. The new table takes levels up to 10, and no more.
-  n.exec(`PRAGMA user_version = 3; DROP TABLE skill_levels; DROP TABLE level_changes; DROP TABLE plans;
+  n.exec(`ALTER TABLE speeches DROP COLUMN coach_changed; PRAGMA user_version = 3; DROP TABLE skill_levels; DROP TABLE level_changes; DROP TABLE plans;
     CREATE TABLE skill_levels (skill_id INTEGER NOT NULL REFERENCES skills(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, level INTEGER CHECK (level BETWEEN 1 AND 5), note TEXT NOT NULL DEFAULT '', PRIMARY KEY (skill_id, user_id));
     INSERT INTO users (id, username, name, role, password) VALUES (2, 'c@x.org', 'C', 'coach', 'x'), (3, 'b@x.org', 'B', 'speaker', 'x');
     INSERT INTO teams (id, name, coach_id) VALUES (1, 'T', 2); INSERT INTO skills (id, team_id, name) VALUES (1, 1, 'Rebuttal');

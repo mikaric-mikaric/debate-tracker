@@ -100,6 +100,16 @@ header .who b {
   background-origin: border-box;
   white-space: nowrap;
 }
+/* The number of new speeches on a tab */
+.views .tab-strip button[data-badge]:not([data-badge=''])::after {
+  content: attr(data-badge);
+  margin-left: 8px;
+  padding: 1px 7px;
+  font-size: 14px;
+  font-weight: 800;
+  background: var(--black);
+  color: #fff;
+}
 /* Uploading a speech and the timer are what most people come for, so they come first and look like buttons, a little above
    the sheet. Both always have the same width and height, whichever is open: the open one is white.
    (An orange line would vanish on the orange header, and make the button look shorter.) */

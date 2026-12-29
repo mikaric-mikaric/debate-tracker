@@ -27,6 +27,7 @@ export function drawTeam() {
   const open = openTab();
   for (const tab of tabsHere()) $(tab.part).hidden = tab !== open;
   markTab(open.name);
+  for (const tab of tabsHere()) if (tab.badge) $('view-' + tab.name).dataset.badge = tab.badge() || '';
   open.draw();
 }
 function press(tab) {

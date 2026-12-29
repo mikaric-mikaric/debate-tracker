@@ -25,7 +25,7 @@ Each feature has a folder in `lib/` (server) and one with the same or a similar 
 | `util/` | Small tools that know nothing about the app: days, secrets, a limiter, the log |
 | `accounts/` | Signing up and in, sessions, limits on tries, Google, the profile, deleting an account |
 | `teams/` | Teams and groups, skills, debates and materials, and `access.js`: **who may see and change what** |
-| `speeches/` | Speeches, uploads, the line of recordings that wait for `transcribe.py`, comments |
+| `speeches/` | Speeches, uploads, the line of recordings that wait for `transcribe.py`, comments, "new" marks |
 | `references/` | Reference files and when pupils see them |
 | `motions/` | The motion bank, motions from outside it, and Tough motion |
 | `calendar/` | The Calendar tab, planned tournaments, and the calendar link for other apps |

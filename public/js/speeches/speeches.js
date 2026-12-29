@@ -33,6 +33,7 @@ export const speeches = {
   start: startAgain,
   open: toTournaments,
   busy: beingTranscribed,
+  badge: () => state.teams.find(t => t.id === state.cur?.id)?.fresh || 0,
 };
 
 function draw() {
@@ -63,6 +64,7 @@ export const transcriptionNote = () =>
     ? tr`Recordings are transcribed on this server and then deleted. Your team can read the transcripts and leave feedback.`
     : tr`Transcription is not set up on this server yet.` +
       (state.me.role === 'admin' ? ' ' + tr`The README explains how.` : '');
+const newMark = text => el('em', { className: 'new', textContent: text });
 const stateLine = (s, otherwise = '') =>
   el('small', { className: s.status === 'failed' ? 'bad' : '', textContent: progress(s) || otherwise });
 
@@ -89,6 +91,7 @@ function newest() {
             'button',
             { id: 'recent-' + s.id, onclick: () => openSpeech(s) },
             el('b', { textContent: tournamentName(s) }),
+            s.fresh ? newMark(tr`New`) : null,
             el('span', { textContent: facts(s, { speaker: !own }) }),
             stateLine(s, s.tdate ? nice(s.tdate) : ''),
           ),
@@ -121,6 +124,7 @@ function tournamentList() {
             'button',
             { id: 'tour-' + i, onclick: () => open(g) },
             el('b', { textContent: g.name }),
+            g.speeches.some(s => s.fresh) ? newMark(tr`${g.speeches.filter(s => s.fresh).length} new`) : null,
             el('span', { textContent: g.key === PRACTICE ? '' : g.date ? nice(g.date) : tr`No date` }),
             el('small', {
               textContent: g.speeches.length === 1 ? tr`1 speech` : tr('{0} speeches', g.speeches.length),
@@ -150,6 +154,7 @@ function roundList(g) {
             'button',
             { id: 'round-' + s.id, onclick: () => openSpeech(s) },
             el('b', { textContent: roundName(s.round) }),
+            s.fresh ? newMark(tr`New`) : null,
             el('span', { textContent: facts(s, { round: false }) }),
             s.motion ? el('span', { className: 'motion', textContent: s.motion }) : null,
             stateLine(s),
