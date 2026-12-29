@@ -79,7 +79,9 @@ A group is like a team for a class: one coach and from 5 to 30 students. Whether
 
 ## Training
 
-The **Training** tab has the debates to watch, the learning materials, and each speaker's skills. Each speaker sees only their own box on a debate or material. The coach sees how many have finished it (Done by 1 of 3); opening that shows everyone's box. The filters (Left for…, Done by everyone) still show everyone's progress.
+The **Training** tab has the speech homework, the debates to watch, the learning materials, and each speaker's skills. Each speaker sees only their own box on a debate or material. The coach sees how many have finished it (Done by 1 of 3); opening that shows everyone's box. The filters (Left for…, Done by everyone) still show everyone's progress.
+
+**Speech homework** asks for a speech on a motion, by a date if there is one. The coach chooses which speakers or students get it (**Everyone** ticks them all). It is ticked as done when a pupil uploads or logs a speech with the same motion (capital letters and spaces may differ) after it was set. The pupil, the coach and admins can also tick or clear it by hand, for example when the motion was typed differently. Its due date shows in **Due next**, the calendar, the calendar link and the reminder emails.
 
 New teams start with the **default skills**, which an admin sets in the control panel and can put in order. Each team gets its own copy: its coach can change or delete those skills, and later changes to the default list do not change teams that already exist. The list is empty until an admin fills it.
 

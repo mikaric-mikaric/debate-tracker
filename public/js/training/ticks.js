@@ -13,6 +13,7 @@ export const whoTicks = () => {
 };
 
 // t.id       the start of the boxes' ids
+// t.who      the speakers who get a box; without it, everyone the reader ticks
 // t.done     the day each speaker ticked it, by speaker id
 // t.put      (speaker, day or null) saves it
 // t.said     (speaker, whether it is the reader) the message after ticking
@@ -20,7 +21,7 @@ export const whoTicks = () => {
 // t.count    (how many, of how many) the line over the folded boxes
 // t.opened   a Set that remembers which are unfolded
 export function ticks(t) {
-  const speakers = whoTicks();
+  const speakers = t.who || whoTicks();
   if (!state.cur.manage) return speakers.map(s => box(t, s));
   const all = el(
     'details',

@@ -153,6 +153,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* ---------- speech homework ---------- */
+#homework {
+  grid-column: 1/-1;
+}
 /* ---------- the panel with the skills ---------- */
 #bench {
   background: var(--black);

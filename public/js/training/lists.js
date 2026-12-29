@@ -52,7 +52,9 @@ export function resetView() {
 }
 
 export const size = () => state.cur.speakers.length;
-export const allDone = item => state.cur.speakers.every(s => item.done[s.id]);
+// Who an item is for: everyone, or for speech homework the chosen pupils
+export const askedOf = item => state.cur.speakers.filter(s => !item.pupils || item.pupils.includes(s.id));
+export const allDone = item => askedOf(item).every(s => item.done[s.id]);
 export function passes(item, filter) {
   if (filter === 'all') return true;
   if (filter === 'done') return allDone(item);
@@ -78,7 +80,7 @@ export function filterNames() {
 /* ---------- due dates ---------- */
 // Who still has to do it: a speaker sees only themselves; coaches and admins see every speaker
 export const waiting = item =>
-  state.cur.speakers.filter(s => !item.done[s.id] && (state.cur.manage || s.id === state.me.id));
+  askedOf(item).filter(s => !item.done[s.id] && (state.cur.manage || s.id === state.me.id));
 export const isLate = item => !!item.due && item.due < today() && waiting(item).length > 0;
 export function dueText(item) {
   if (!waiting(item).length) return tr`Due date was ${nice(item.due)}`;
@@ -89,7 +91,7 @@ export function dueText(item) {
 }
 export const whoWaits = item => {
   const names = waiting(item).map(s => s.name);
-  return names.length > 3 ? tr`${names.length} of ${size()} still to do` : listed(names);
+  return names.length > 3 ? tr`${names.length} of ${askedOf(item).length} still to do` : listed(names);
 };
 // Open items with a due date come first, soonest at the top; the rest stay newest first
 export function byDue(items) {

@@ -897,3 +897,42 @@ test('Back, reload and links keep the place, and the site opens where it was lef
   await page.waitForURL(new RegExp(`#team-${team}/speeches$`));
   noErrors(page);
 });
+
+test('speech homework: the coach sets it for everyone, and a pupil ticks it', async () => {
+  const coach = await signUp('hw-coach', 'coach'),
+    pupil = await signUp('hw-ana', 'speaker'),
+    second = await signUp('hw-ben', 'speaker');
+  const { id: team } = await ok(
+    coach('POST', '/teams', { name: 'Homework', emails: [pupil.me.email, second.me.email] }),
+  );
+  const page = await open(`/#team-${team}/training`);
+  await page.locator('#u').fill('hw-coach@x.org');
+  await page.locator('#p').fill(coach.password);
+  await page.locator('#login .main').click();
+  await page.locator('#add-homework').click();
+  await page.locator('#f-motion').fill('This house would ban zoos');
+  await page.locator('#save').click();
+  await page.locator('#err').getByText('Choose at least one pupil.').waitFor();
+  await page.locator('#f-pupils-all').check();
+  await page.locator('#save').click();
+  await page.locator('#list-homework').getByText('Done by 0 of 2').waitFor();
+
+  const ana = await open(`/#team-${team}/training`);
+  await ana.locator('#u').fill('hw-ana@x.org');
+  await ana.locator('#p').fill(pupil.password);
+  await ana.locator('#login .main').click();
+  await ana.locator('#list-homework input[type=checkbox]').check();
+  await ana.locator('#toast').getByText('Marked as done for you.').waitFor();
+  await ana.locator('#list-homework li.done').count();
+  if (process.env.SHOTS) {
+    await page.reload();
+    await page.locator('#list-homework').getByText('Done by 1 of 2').click();
+    await page.screenshot({ path: process.env.SHOTS + '/homework-wide.png' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: process.env.SHOTS + '/homework-phone.png', fullPage: true });
+    await page.locator('#add-homework').click();
+    await page.screenshot({ path: process.env.SHOTS + '/homework-dialog.png' });
+  }
+  noErrors(page);
+  noErrors(ana);
+});

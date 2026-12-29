@@ -75,7 +75,7 @@ const TEAM = {
   speaker: [
     ...on('upload', header.teams, teamHeader.tabs, upload.off, upload.file, upload.details, upload.send),
     ...on('speeches', speeches.list, inSpeech.read),
-    ...on('training', training.watch, training.learn, training.rate),
+    ...on('training', training.homework, training.watch, training.learn, training.rate),
     ...on('motions', motions.origin, motions.pick, motions.tick),
     ...on('references', references.files),
     ...on('calendar', calendar.months),
@@ -91,7 +91,7 @@ const TEAM = {
   ],
   coach: [
     ...on('training', teamHeader.edit, teamHeader.tabs),
-    ...on('training', training.addDebate, training.addMaterial, training.doneBy, training.skills),
+    ...on('training', training.addHomework, training.addDebate, training.addMaterial, training.doneBy, training.skills),
     ...on('speeches', speeches.list, inSpeech.give),
     ...on('references', references.give),
     ...on('motions', motions.bank),
