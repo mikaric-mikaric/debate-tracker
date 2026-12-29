@@ -962,7 +962,19 @@ test('a speech is logged without a recording, and gets one later', async () => {
     mimeType: 'audio/mpeg',
     buffer: Buffer.from('Better late than never.'),
   });
+  // The button counts how much of the file has been sent
+  const seen = page.evaluate(
+    () =>
+      new Promise(resolve => {
+        const button = globalThis.document.getElementById('save'),
+          texts = [];
+        new globalThis.MutationObserver(() => texts.push(button.textContent) && resolve(texts)).observe(button, {
+          childList: true,
+        });
+      }),
+  );
   await page.locator('#save').click();
+  assert.match((await seen).join(), /Uploading…/);
   await page.getByText('Better late than never.').waitFor({ timeout: 45000 });
   noErrors(page);
 });

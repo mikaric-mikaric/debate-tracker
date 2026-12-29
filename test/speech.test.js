@@ -395,3 +395,28 @@ test('logging a speech works where transcription is off', async t => {
   await no(a('PUT', `/speeches/${id}/audio?language=`, Buffer.from('x')), 400);
   assert.equal((await a('GET', '/speeches/' + id)).status, 'done');
 });
+
+test('a waiting recording says how many are before it', { skip: process.platform === 'win32' }, async t => {
+  const dir = tempDir('line');
+  t.after(() => removeDir(dir));
+  const site = await startSite(t, transcriber(dir));
+  const a = await site.signUp('ana', 'speaker'),
+    coach = await site.signUp('coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'T', emails: [a.me.email] })),
+    url = `/teams/${team}/speeches`;
+  await until(async () => (await a('GET', url)).ready);
+  const add = async text => {
+    const { id } = await ok(a('POST', url, { language: 'en' }));
+    await ok(a('PUT', `/speeches/${id}/audio`, Buffer.from(text)));
+    return id;
+  };
+  const ids = [await add('slow one'), await add('second'), await add('third')];
+  const ahead = async () => {
+    const list = (await a('GET', url)).speeches;
+    return ids.map(id => list.find(s => s.id === id).ahead);
+  };
+  // The first is being transcribed, so it counts for those that wait
+  assert.deepEqual(await ahead(), [undefined, 1, 2]);
+  assert.equal((await a('GET', '/speeches/' + ids[2])).ahead, 2);
+  await ok(a('DELETE', '/speeches/' + ids[0]));
+});

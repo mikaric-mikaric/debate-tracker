@@ -45,22 +45,38 @@ const failure = async answer => {
   return Object.assign(new Error(Lang.error(error || tr`Something went wrong.`)), { status: answer.status });
 };
 
+// A file sent with how far it is: fetch cannot tell that. Gives the answer as fetch does.
+const sendWatched = (url, method, file, progress) =>
+  new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open(method, url);
+    request.setRequestHeader('Content-Type', 'application/octet-stream');
+    request.upload.onprogress = e => e.lengthComputable && progress(Math.floor((e.loaded / e.total) * 100));
+    request.onload = () => resolve(new Response(request.responseText, { status: request.status }));
+    request.onerror = request.onabort = () =>
+      reject(new Error(tr`Could not reach the server. Check your connection and try again.`));
+    request.send(file);
+  });
+
 // data is an object, or a file (a recording, a reference file), which goes as it is and may take as long as it needs
-export async function api(method, url, data) {
+// progress, for a file: called with how much of it has been sent, from 0 to 100.
+export async function api(method, url, data, progress) {
   const file = data instanceof Blob,
     body = file ? data : JSON.stringify(data || {});
   const answer =
     method === 'GET'
       ? await read('/api' + url, PATIENCE)
-      : await send(
-          '/api' + url,
-          {
-            method,
-            headers: { 'Content-Type': file ? 'application/octet-stream' : 'application/json' },
-            body,
-          },
-          file ? 0 : PATIENCE + body.length / SLOWEST,
-        );
+      : file && progress
+        ? await sendWatched('/api' + url, method, data, progress)
+        : await send(
+            '/api' + url,
+            {
+              method,
+              headers: { 'Content-Type': file ? 'application/octet-stream' : 'application/json' },
+              body,
+            },
+            file ? 0 : PATIENCE + body.length / SLOWEST,
+          );
   if (answer.ok)
     try {
       return await answer.json();

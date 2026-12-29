@@ -1,13 +1,14 @@
 // The page where people who are not signed in upload a speech (#transcribe), with the speeches uploaded in this browser
 import { $, api, dayOf, el, field, state, tr, update } from '../core.js';
 import { progress, underWay } from '../speeches/groups.js';
-import { chosenFile, fileField, languageField, sendRecording } from '../speeches/recording.js';
+import { chosenFile, fileField, languageField, sendRecording, uploading } from '../speeches/recording.js';
 
 const SOON = 4, // seconds between two looks while something is not ready
   SENDING = 20; // seconds between two signs that a recording is still being sent, which keep its place in line
 
 let timer = null,
   sending = false, // one recording at a time, also when the page is drawn again during a long upload
+  sent = 0, // how much of it has gone, in percent
   look = null; // loads the list of the page that was drawn last
 
 // Runs again() after some seconds, if the reader is still on that page then. While the page is out of view it waits.
@@ -112,7 +113,7 @@ function showSending(ready) {
   const button = $('g-send');
   if (!button) return;
   button.disabled = sending || !ready;
-  button.textContent = sending ? tr`Uploading…` : tr`Upload`;
+  button.textContent = sending ? uploading(sent) : tr`Upload`;
 }
 
 function list(speeches) {
@@ -160,13 +161,17 @@ async function send(isReady) {
     const { id } = await api('POST', '/guest/speeches', details);
     const address = '/guest/speeches/' + id;
     signs = setInterval(() => api('PUT', address + '/sending').catch(() => {}), SENDING * 1000);
-    await sendRecording(address, file);
+    await sendRecording(address, file, percent => {
+      sent = percent;
+      showSending(isReady());
+    });
     emptyForm(file, details);
   } catch (e) {
     if ($('g-err')) $('g-err').textContent = e.message;
   } finally {
     clearInterval(signs);
     sending = false;
+    sent = 0;
     showSending(isReady());
     look?.(); // the new one, or that too many are waiting
   }

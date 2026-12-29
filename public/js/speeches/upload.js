@@ -3,7 +3,7 @@ import { $, api, el, field, refresh, select, state, toast, tr, you, visit } from
 import { pastHeader } from '../team/tab-row.js';
 import { detailRows, detailValues } from './details.js';
 import { toTournaments } from './place.js';
-import { chosenFile, fileField, languageField, sendRecording } from './recording.js';
+import { chosenFile, fileField, languageField, sendRecording, uploading } from './recording.js';
 import { beingTranscribed, loadSpeeches, transcriptionNote } from './speeches.js';
 
 export const upload = {
@@ -123,5 +123,8 @@ async function sendSpeech(team, file) {
     ...(speaker ? { user: +speaker } : {}),
     ...(file ? { language } : { recording: false }),
   });
-  if (file) await sendRecording('/speeches/' + id, file);
+  if (file)
+    await sendRecording('/speeches/' + id, file, percent => {
+      if ($('up-send')) $('up-send').textContent = uploading(percent);
+    });
 }

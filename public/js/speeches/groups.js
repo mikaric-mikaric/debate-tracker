@@ -50,11 +50,13 @@ export const facts = (s, { speaker = true, round = true } = {}) =>
 export const progress = s =>
   ({
     uploading: tr`Uploading…`,
-    queued: tr`Waiting to be transcribed…`,
+    queued: tr`Waiting to be transcribed…` + aheadText(s.ahead),
     // A short recording is done in one go, so there is no number to show for it
     running: s.progress ? tr`Transcribing… ${Math.round(s.progress * 100)}%` : tr`Transcribing…`,
     failed: Lang.error(s.error),
   })[s.status] || '';
+const aheadText = ahead =>
+  !ahead ? '' : ' ' + (ahead === 1 ? tr`1 recording ahead.` : tr('{0} recordings ahead.', ahead));
 export const underWay = s => ['uploading', 'queued', 'running'].includes(s.status);
 // "7:12 long, 1043 words, 145 words per minute"
 // Logged without a recording, so there is no transcript

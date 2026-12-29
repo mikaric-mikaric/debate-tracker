@@ -41,24 +41,27 @@ export function addRecording(s, after) {
     async v => {
       const file = chosenFile('f-file');
       kept.set(LANGUAGE, v.language);
-      await put(`/speeches/${s.id}/audio?language=${encodeURIComponent(v.language)}`, file);
+      await put(`/speeches/${s.id}/audio?language=${encodeURIComponent(v.language)}`, file, percent => {
+        $('save').textContent = uploading(percent);
+      });
       await after();
     },
     { button: tr`Upload` },
   );
 }
-async function put(address, file) {
+export const uploading = percent => (percent < 100 ? tr`Uploading… ${percent}%` : tr`Uploading…`);
+async function put(address, file, progress) {
   try {
-    await api('PUT', address, file);
+    await api('PUT', address, file, progress);
   } catch (e) {
     if (e.status === 413) throw new Error(tr`The server refused this file because it is too large.`);
     throw e.status ? e : new Error(tr`The upload was interrupted. Try again.`);
   }
 }
 // The second step of an upload, after the speech was made at that address
-export async function sendRecording(address, file) {
+export async function sendRecording(address, file, progress) {
   try {
-    await put(address + '/audio', file);
+    await put(address + '/audio', file, progress);
   } catch (e) {
     api('DELETE', address).catch(() => {}); // a speech without its recording would wait for ever
     throw e;
