@@ -58,6 +58,12 @@ People who are not signed in get the timer at once. It is the same [timer](#time
 - **Delete** removes the speech, its link and its comments. It stays until then, or until an admin deletes it.
 - Admins see these speeches in the control panel under **Guest speeches**, can read and delete them, and can delete all those uploaded before a day, to free space.
 
+## As an app
+
+Chrome and Edge can install the site as an app, from the menu of the browser. On an iPhone, choose **Add to Home Screen** in Safari's share menu. The app opens in a window of its own, without the address bar. This needs HTTPS. When signing in with Google, the browser shows Google's address until you are back.
+
+An app that was installed before version 1.40.1 still shows the address bar: remove it and install it again.
+
 ## Groups
 
 A group is like a team for a class: one coach and from 5 to 30 students. Whether it is a team or a group is chosen when it is created, and it stays that way.

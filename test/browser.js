@@ -570,6 +570,22 @@ test('Upload speech and Timer always have the same size, and Start is above the 
   noErrors(guest);
 });
 
+test('Chrome can install the site as an app', async () => {
+  const page = await open(),
+    chrome = await page.context().newCDPSession(page);
+  const { url, errors, data } = await chrome.send('Page.getAppManifest');
+  assert.match(url, /\/app\.webmanifest/);
+  assert.deepEqual(errors, []);
+  assert.equal(JSON.parse(data).display, 'standalone');
+  const { installabilityErrors } = await chrome.send('Page.getInstallabilityErrors');
+  // The test's windows are private ones, where nothing can be installed
+  assert.deepEqual(
+    installabilityErrors.map(e => e.errorId).filter(e => e !== 'in-incognito'),
+    [],
+  );
+  noErrors(page);
+});
+
 test('without signing in: during a long upload the page says that it is still sending', async () => {
   const page = await open();
   await page.clock.install();

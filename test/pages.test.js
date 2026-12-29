@@ -102,9 +102,33 @@ test('the site also works when a web server in front of it sends the files in pu
   );
 });
 
+test('the site can be installed as an app that opens without the address bar', async () => {
+  const home = await get('/'),
+    address = /<link rel="manifest" href="([^"]+)">/.exec(home.text)[1];
+  assert.match(
+    home.headers['content-security-policy'],
+    /manifest-src 'self'/,
+    'otherwise the browser does not load it',
+  );
+  const file = await get(address),
+    app = JSON.parse(file.text);
+  assert.equal(file.headers['content-type'], 'application/manifest+json');
+  assert.equal(app.display, 'standalone');
+  assert.equal((await get(app.start_url)).status, 200);
+  for (const { src, sizes, type } of app.icons) {
+    const icon = await get(src);
+    assert.equal(icon.headers['content-type'], type, src);
+    assert.equal(`${icon.body.readUInt32BE(16)}x${icon.body.readUInt32BE(20)}`, sizes, src); // as the PNG itself says
+  }
+});
+
 test("the page's modules are one file, so a first visit asks for few files", async () => {
   const home = (await get('/')).text;
-  assert.equal([...home.matchAll(/(?:src|href)="\/[^"]+\?v=/g)].length, 9, 'styles, scripts and the logo');
+  assert.equal(
+    [...home.matchAll(/(?:src|href)="\/[^"]+\?v=/g)].length,
+    10,
+    'styles, scripts, the logo and the manifest',
+  );
   const all = (await get('/made/main.js')).text;
   const files = fs.readdirSync(path.join(PUBLIC, 'js'), { recursive: true }).filter(f => f.endsWith('.js'));
   for (const f of files.filter(f => f !== 'legal.js'))
