@@ -1,12 +1,13 @@
 // One speech on the Speeches tab: its details, sharing, the two notes, and the transcript with comments beside each paragraph
-import { $, api, confirmDelete, copyText, dialog, el, fill, nice, refresh, tr, visit } from '../core.js';
+import { $, api, confirmDelete, copyText, dialog, el, fill, nice, refresh, state, tr, visit } from '../core.js';
 import { markdownNote } from '../markdown/draw.js';
 import { noteField } from '../markdown/editor.js';
 import { transcriptPart } from './comments.js';
 import { editDetails } from './details.js';
-import { facts, lengthOf, progress, tournamentOf } from './groups.js';
+import { facts, lengthOf, progress, takesRecording, tournamentOf } from './groups.js';
 import { roundName, tournamentName } from './names.js';
 import { forgetSpeech, reopen, toTournament } from './place.js';
+import { addRecording } from './recording.js';
 import { shareLine } from './share.js';
 
 // s: from the list. full: with its transcript, notes and comments; missing while it is being transcribed.
@@ -34,7 +35,7 @@ export function speechView(s, full) {
     s.status === 'running' && s.progress
       ? el('progress', { max: 1, value: s.progress, ariaLabel: tr`Transcription progress` })
       : null,
-    full && (s.may.owner || full.share) ? shareLine(s, full) : null,
+    full && (full.share || (s.may.owner && full.transcript)) ? shareLine(s, full) : null,
     el('div', { className: 'acts' }, ...buttons(s, full, title, group)),
   );
   return [
@@ -69,9 +70,14 @@ function buttons(s, full, title, group) {
   const button = (name, textContent, onclick, className = 'mini') =>
     el('button', { className, id: `t-${name}-${s.id}`, textContent, onclick });
   return [
+    s.may.details && takesRecording(s) && state.cur.talks.ready
+      ? button('audio', tr`Add recording`, () => addRecording(s, () => reopen(s.id)), 'main')
+      : null,
     s.may.details ? button('edit', tr`Edit details`, () => editDetails(s), 'mini ed') : null,
-    s.may.owner && full ? button('text', tr`Edit transcript`, () => editTranscript(full), 'mini ed') : null,
-    full ? button('copy', tr`Copy transcript`, () => copyText(full.transcript, tr`Transcript copied.`)) : null,
+    s.may.owner && full?.transcript ? button('text', tr`Edit transcript`, () => editTranscript(full), 'mini ed') : null,
+    full?.transcript
+      ? button('copy', tr`Copy transcript`, () => copyText(full.transcript, tr`Transcript copied.`))
+      : null,
     s.may.owner ? button('del', tr`Delete`, () => remove(s, title, group)) : null,
   ];
 }

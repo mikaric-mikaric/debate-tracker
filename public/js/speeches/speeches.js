@@ -107,9 +107,7 @@ function newest() {
 function tournamentList() {
   const groups = tournaments();
   if (!groups.length)
-    return [
-      el('p', { className: 'empty', textContent: tr`No speeches yet. Upload a recording in the Upload speech tab.` }),
-    ];
+    return [el('p', { className: 'empty', textContent: tr`No speeches yet. Add one in the Upload speech tab.` })];
   const open = g => {
     toTournament(g.key);
     visit();

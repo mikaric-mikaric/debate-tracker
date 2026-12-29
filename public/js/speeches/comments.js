@@ -23,12 +23,16 @@ export function transcriptPart(s) {
     );
   const comment = c => commentRow(c, general.includes(c), save);
   return [
-    el('h3', { className: 'read-h', textContent: tr`Transcript` }),
-    el(
-      'div',
-      { className: 'read' },
-      ...paragraphs.map((text, n) => paragraph(s, n, text, beside[n].map(comment), () => write(n))),
-    ),
+    ...(s.transcript // none for a speech that was logged without a recording
+      ? [
+          el('h3', { className: 'read-h', textContent: tr`Transcript` }),
+          el(
+            'div',
+            { className: 'read' },
+            ...paragraphs.map((text, n) => paragraph(s, n, text, beside[n].map(comment), () => write(n))),
+          ),
+        ]
+      : []),
     el(
       'div',
       { className: 'whole' },

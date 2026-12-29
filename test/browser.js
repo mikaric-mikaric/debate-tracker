@@ -936,3 +936,33 @@ test('speech homework: the coach sets it for everyone, and a pupil ticks it', as
   noErrors(page);
   noErrors(ana);
 });
+
+test('a speech is logged without a recording, and gets one later', async () => {
+  const pupil = await signUp('log-ana', 'speaker'),
+    coach = await signUp('log-coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'Loggers', emails: [pupil.me.email] }));
+  const page = await open(`/#team-${team}/upload`);
+  await page.locator('#u').fill('log-ana@x.org');
+  await page.locator('#p').fill(pupil.password);
+  await page.locator('#login .main').click();
+  await page.locator('#up-send').getByText('Save without recording').click();
+  await page.locator('#up-err').getByText('Fill in the motion').waitFor();
+  await page.locator('#d-motion').fill('This house would log rounds');
+  await page.locator('#up-send').click();
+  await page.locator('#toast').getByText('Saved without a recording.').waitFor();
+  await page.locator('[id^=recent-]').first().click();
+  await page.getByText('No recording', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Edit transcript' }).count(), 0);
+
+  await page.getByRole('button', { name: 'Add recording' }).click();
+  await page.locator('#save').click();
+  await page.locator('#err').getByText('Choose a recording.').waitFor();
+  await page.locator('#f-file').setInputFiles({
+    name: 'late.mp3',
+    mimeType: 'audio/mpeg',
+    buffer: Buffer.from('Better late than never.'),
+  });
+  await page.locator('#save').click();
+  await page.getByText('Better late than never.').waitFor({ timeout: 45000 });
+  noErrors(page);
+});

@@ -57,7 +57,12 @@ export const progress = s =>
   })[s.status] || '';
 export const underWay = s => ['uploading', 'queued', 'running'].includes(s.status);
 // "7:12 long, 1043 words, 145 words per minute"
+// Logged without a recording, so there is no transcript
+const noRecording = s => s.status === 'done' && s.seconds === null && !s.words;
+// A recording can still be added: there is none, or turning it into text failed
+export const takesRecording = s => noRecording(s) || (s.status === 'failed' && s.seconds === null);
 export function lengthOf(s) {
+  if (noRecording(s)) return tr`No recording`;
   const pace = s.seconds >= 30 ? ', ' + tr`${Math.round((s.words / s.seconds) * 60)} words per minute` : '';
   return tr('{0} long, {1} words', clock(s.seconds || 0), s.words) + pace;
 }
