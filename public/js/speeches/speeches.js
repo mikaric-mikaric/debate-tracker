@@ -1,10 +1,11 @@
 // The Speeches tab. A speech belongs to its speaker. The tab groups them by tournament, newest first; a tournament lists
 // its rounds, and a round opens its speech.
-import { $, api, el, inTeam, nice, redraw, state, tr, update } from '../core.js';
+import { $, api, el, inTeam, nice, state, tr, update, visit } from '../core.js';
 import { downloadButton } from './download.js';
 import { byRound, facts, inGroup, PRACTICE, progress, tournaments, underWay } from './groups.js';
 import { roundName, tournamentName } from './names.js';
 import {
+  at,
   checkPlace,
   followChanges,
   fullSpeech,
@@ -13,6 +14,7 @@ import {
   startAgain,
   toTournament,
   toTournaments,
+  where,
 } from './place.js';
 import { speechView } from './speech.js';
 
@@ -32,6 +34,8 @@ export const speeches = {
   draw,
   start: startAgain,
   open: toTournaments,
+  at,
+  where,
   busy: beingTranscribed,
   badge: () => state.teams.find(t => t.id === state.cur?.id)?.fresh || 0,
 };
@@ -108,7 +112,7 @@ function tournamentList() {
     ];
   const open = g => {
     toTournament(g.key);
-    redraw();
+    visit();
     $('back-tours')?.focus();
   };
   return [
@@ -138,7 +142,7 @@ function tournamentList() {
 function roundList(g) {
   const back = () => {
     toTournaments();
-    redraw();
+    visit();
   };
   return [
     el('button', { className: 'back', id: 'back-tours', textContent: '← ' + tr`All tournaments`, onclick: back }),

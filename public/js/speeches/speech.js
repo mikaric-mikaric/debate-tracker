@@ -1,5 +1,5 @@
 // One speech on the Speeches tab: its details, sharing, the two notes, and the transcript with comments beside each paragraph
-import { $, api, confirmDelete, copyText, dialog, el, fill, nice, redraw, refresh, tr } from '../core.js';
+import { $, api, confirmDelete, copyText, dialog, el, fill, nice, refresh, tr, visit } from '../core.js';
 import { markdownNote } from '../markdown/draw.js';
 import { noteField } from '../markdown/editor.js';
 import { transcriptPart } from './comments.js';
@@ -16,7 +16,7 @@ export function speechView(s, full) {
     title = tournamentName(s) + ', ' + roundName(s.round);
   const back = () => {
     toTournament(group.key);
-    redraw();
+    visit();
   };
   const head = el('div', { className: 'talk-head' });
   fill(

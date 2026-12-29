@@ -13,6 +13,8 @@ export const refresh = () => main.refresh();
 export const refreshTeams = () => main.refreshTeams();
 // Draws the open team page from what is already loaded, after a choice that only changes how it looks
 export const redraw = () => main.redraw();
+// The reader went to another place in the team page: it gets its own address, and is drawn
+export const visit = () => main.visit();
 
 // Changes something on the server, then shows the result. A problem is shown as a message.
 export async function act(change, after) {

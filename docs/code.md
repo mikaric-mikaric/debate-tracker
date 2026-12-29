@@ -40,7 +40,7 @@ Each feature has a folder in `lib/` (server) and one with the same or a similar 
 
 | In `public/` | What |
 |---|---|
-| `js/` | The page's modules, see [The page](#the-page) |
+| `js/` | The page's modules, see [The page](#the-page). `js/address.js` turns a place on a team page into its address and back |
 | `css/`, `style.css` | The styles, one file for each part of the page. `style.css` lists them in order |
 | `rules.js` | Rounds, positions, results, sizes of teams, file types, tabs and other lists. The page and the server both use it |
 | `lang.js` | Choosing the language, and making Cyrillic from Latin script. Also used by both |

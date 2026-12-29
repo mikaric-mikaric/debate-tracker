@@ -64,6 +64,10 @@ Chrome and Edge can install the site as an app, from the menu of the browser. On
 
 An app that was installed before version 1.40.1 still shows the address bar: remove it and install it again.
 
+## Addresses
+
+Each team, tab, tournament and speech has its own address, so the browser's Back and Reload buttons work, and a copied address opens the same place (for someone who is not signed in, after signing in). Opened without an address, the site goes to the team and tab used last in that browser.
+
 ## Groups
 
 A group is like a team for a class: one coach and from 5 to 30 students. Whether it is a team or a group is chosen when it is created, and it stays that way.

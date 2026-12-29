@@ -1,5 +1,5 @@
 // The Upload speech tab. Its form is made once for each team, so what is typed stays when the page refreshes itself.
-import { $, api, el, field, refresh, select, state, toast, tr, you } from '../core.js';
+import { $, api, el, field, refresh, select, state, toast, tr, you, visit } from '../core.js';
 import { pastHeader } from '../team/tab-row.js';
 import { detailRows, detailValues } from './details.js';
 import { toTournaments } from './place.js';
@@ -91,6 +91,7 @@ async function send() {
       makeForm(); // empty, for the next one
       state.tab = 'speeches';
       toTournaments();
+      visit();
       await refresh();
     }
   } catch (e) {

@@ -1,6 +1,7 @@
 // The page of a team or group: its header with the coach, the speakers and the row of tabs, and the tab that is open.
 // A team has 1 to 5 speakers (Lincoln-Douglas to World Schools) and skills; a group has 5 to 30 students and no skills.
 import { $, api, el, isGroup, listed, refresh, state, tr, you } from '../core.js';
+import { readAddress, setAddress, teamAddress } from '../address.js';
 import { deleteTeam, editTeam } from './edit.js';
 import { markTab, tabRow } from './tab-row.js';
 import { FIXED, openTab, TABS, tabsHere } from './tabs.js';
@@ -29,10 +30,17 @@ export function drawTeam() {
   markTab(open.name);
   for (const tab of tabsHere()) if (tab.badge) $('view-' + tab.name).dataset.badge = tab.badge() || '';
   open.draw();
+  // Drawing can change the place, such as when an open speech was deleted. Not while another team is being loaded.
+  if (readAddress()?.team === state.cur.id) writeAddress();
+}
+export function writeAddress(push) {
+  const tab = openTab();
+  setAddress(teamAddress(state.cur.id, tab.name, tab.where?.()), push);
 }
 function press(tab) {
   state.tab = tab.name;
   tab.open?.();
+  writeAddress(true);
   drawTeam();
   tab.opened?.();
   if (tab.load) refresh();

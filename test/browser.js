@@ -843,3 +843,57 @@ test('speaker points are asked only for rounds 1 to 9, and a cancelled dialog do
   await page.locator('#dlg').waitFor({ state: 'hidden' });
   noErrors(page);
 });
+
+test('Back, reload and links keep the place, and the site opens where it was left', async () => {
+  const coach = await signUp('nav-coach', 'coach'),
+    pupil = await signUp('nav-pupil', 'speaker');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'Navigators', emails: [pupil.me.email] }));
+  const db = site.db();
+  const { lastInsertRowid: speech } = db
+    .prepare(
+      `INSERT INTO speeches (user_id, uploaded, status, transcript, tournament, tournament_date, round)
+      VALUES (?, ?, 'done', 'The words of round two.', 'City Open', '2026-03-01', '2')`,
+    )
+    .run(pupil.id, Date.now());
+
+  // A link to a speech leads there after signing in
+  const page = await open(`/#team-${team}/speeches/${speech}`);
+  await page.locator('#u').fill('nav-pupil@x.org');
+  await page.locator('#p').fill(pupil.password);
+  await page.locator('#login .main').click();
+  const text = page.getByText('The words of round two.');
+  await text.waitFor();
+  await page.reload();
+  await text.waitFor();
+
+  // The tabs, the tournament and the speech are steps that Back goes through
+  await page.locator('#view-training').click();
+  await page.locator('#list-debates').waitFor();
+  await page.locator('#view-speeches').click();
+  await page.locator('#tour-0').click();
+  await page.locator('#round-' + speech).click();
+  await text.waitFor();
+  await page.goBack();
+  await page.locator('#round-' + speech).waitFor();
+  assert.equal(await text.count(), 0);
+  await page.goBack();
+  await page.locator('#tour-0').waitFor();
+  await page.goBack();
+  await page.locator('#list-debates').waitFor();
+  assert.match(page.url(), new RegExp(`#team-${team}/training$`));
+  await page.goForward();
+  await page.locator('#tour-0').waitFor();
+
+  // Without an address the site opens where it was left
+  await page.goto(site.root + '/#profile');
+  await page.getByRole('heading', { name: 'Your profile' }).waitFor();
+  await page.goto(site.root + '/');
+  await page.locator('#tour-0').waitFor();
+  assert.match(page.url(), new RegExp(`#team-${team}/speeches$`));
+
+  // A speech that is not there shows the list, and the address follows
+  await page.evaluate(`location.hash = '#team-${team}/speeches/999999'`);
+  await page.locator('#tour-0').waitFor();
+  await page.waitForURL(new RegExp(`#team-${team}/speeches$`));
+  noErrors(page);
+});

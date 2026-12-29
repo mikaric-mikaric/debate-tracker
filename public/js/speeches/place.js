@@ -1,6 +1,6 @@
 // Where the Speeches tab is: at the list of tournaments, in one tournament, or at one speech. Also the full speeches
 // (transcript, notes, comments) that were opened, because the list has only their details.
-import { $, api, redraw, refresh, state, toast } from '../core.js';
+import { $, api, redraw, refresh, state, toast, visit } from '../core.js';
 import { drawHeader } from '../header.js';
 
 export const place = { tournament: null, speech: null }; // a group's key, a speech's number, or neither
@@ -10,11 +10,20 @@ export const fullSpeech = id => opened.get(id);
 const go = where => Object.assign(place, { tournament: null, speech: null }, where);
 export const toTournaments = () => go({});
 export const toTournament = key => go({ tournament: key });
-// Another team was opened
+// Another team was opened. The speech that the address names stays.
 export function startAgain() {
-  toTournaments();
-  opened.clear();
+  for (const id of opened.keys()) if (id !== place.speech) opened.delete(id);
 }
+// The place in the address, after the tab: a speech's number, or t/ and a tournament's key
+export function at(rest = '') {
+  let tournament = null;
+  try {
+    if (rest.startsWith('t/')) tournament = decodeURIComponent(rest.slice(2));
+  } catch {} // a link that was cut short
+  go({ tournament, speech: /^\d+$/.test(rest) ? Number(rest) : null });
+}
+export const where = () =>
+  place.speech ? String(place.speech) : place.tournament ? 't/' + encodeURIComponent(place.tournament) : '';
 export function forgetSpeech(id, tournament) {
   opened.delete(id);
   toTournament(tournament);
@@ -29,7 +38,7 @@ export async function openSpeech(s) {
   }
   go({ speech: s.id });
   markSeen(s);
-  redraw();
+  visit();
   scrollTo(0, $('speeches').offsetTop - 20);
   $('back-talk')?.focus();
 }

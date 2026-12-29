@@ -11,19 +11,25 @@ import { emailLink, finishGoogle, firstPassword, openEmailLink } from './account
 import { googleBack, profileView } from './account/profile.js';
 import { returnTo } from './account/return.js';
 import { login } from './account/signin.js';
+import { lastAddress, readAddress, setAddress, teamAddress } from './address.js';
 import { adminView, loadAdmin } from './admin/admin.js';
 import { guestPage } from './guest/guest.js';
 import { drawHeader } from './header.js';
 import { justLoaded } from './polling.js';
 import { sharedAddress, sharedView } from './sharing/view.js';
 import { noTeamPage } from './team/none.js';
-import { drawTeam, teamPage } from './team/team.js';
+import { TABS } from './team/tabs.js';
+import { drawTeam, teamPage, writeAddress } from './team/team.js';
 import { labelHelp } from './tour/help.js';
 import { tutorialIfNew } from './tour/tutorial.js';
 
-connectPage({ restart, refresh, refreshTeams, redraw: () => state.cur && $('views') && drawTeam() });
+const redraw = () => state.cur && $('views') && drawTeam();
+const visit = () => {
+  writeAddress(true);
+  redraw();
+};
+connectPage({ restart, refresh, refreshTeams, redraw, visit });
 
-const setAddress = address => history.replaceState(null, '', address);
 const isAdmin = () => state.me.role === 'admin';
 
 /* ---------- who is reading ---------- */
@@ -86,7 +92,8 @@ async function refresh() {
 }
 async function showPage(page) {
   const isWanted = () => page === state.seq, // false once the reader has gone on to another page
-    asked = Number(/^#team-(\d+)$/.exec(location.hash)?.[1]);
+    address = location.hash || lastAddress(), // without one, where the site was left
+    asked = readAddress(address);
   const show = draw => {
     state.cur = null;
     drawHeader();
@@ -94,17 +101,20 @@ async function showPage(page) {
   };
   if (sharedAddress()) return show(sharedView);
   if (location.hash === '#profile') return show(profileView);
-  if (isAdmin() && (location.hash === '#admin' || !asked)) {
-    if (location.hash !== '#admin') setAddress('#admin');
+  if (isAdmin() && (address === '#admin' || !asked)) {
+    setAddress('#admin');
     state.cur = null;
     drawHeader();
     const everything = await loadAdmin();
     if (isWanted()) adminView(everything);
     return;
   }
-  const team = state.teams.find(t => t.id === asked) || state.teams[0];
+  const team = state.teams.find(t => t.id === asked?.team) || state.teams[0];
   if (!team) return show(noTeamPage);
-  if (team.id !== asked) setAddress('#team-' + team.id);
+  const { tab, rest } = team.id === asked?.team ? asked : {};
+  if (tab) state.tab = tab;
+  TABS.find(t => t.name === state.tab)?.at?.(rest);
+  setAddress(teamAddress(team.id, tab, rest));
   try {
     await teamPage(team.id, isWanted);
     if (isWanted()) drawHeader();
