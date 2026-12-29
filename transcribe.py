@@ -82,7 +82,11 @@ def main(args):
     except Problem as e:
         traceback.print_exc()  # the full reason, for the server log
         return say(error=str(e))
-    segments, info = model.transcribe(audio, language=language, beam_size=5, vad_filter=True, condition_on_previous_text=False)
+    # Words the app expects in this speech, such as the motion and names; the model then gets them right more often
+    hints = os.environ.get("SPEECH_HINTS") or None
+    segments, info = model.transcribe(
+        audio, language=language, beam_size=5, vad_filter=True, condition_on_previous_text=False, hotwords=hints
+    )
     paragraphs, last_end = [], None
     for s in segments:
         text = s.text.strip()

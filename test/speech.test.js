@@ -81,6 +81,8 @@ test('speeches', { skip: process.platform === 'win32' }, async t => {
   assert.equal(s.status, 'done');
   assert.equal(s.words, 2);
   assert.equal(fs.readFileSync(path.join(dir, 'language'), 'utf8'), 'hr', 'the language the person chose');
+  const hints = fs.readFileSync(path.join(dir, 'hints'), 'utf8');
+  assert.match(hints, /^a, b\. POI, pobijanje, /, 'the speaker, the partner and debate words in the language');
   assert.equal(s.seconds, 60);
   assert.deepEqual(fs.readdirSync(path.join(site.dir, 'uploads')), [], 'the recording is deleted');
   assert.equal((await c('GET', '/speeches/' + id)).transcript, 'Dear judges');
@@ -317,4 +319,20 @@ test('points that an outround got before version 1.39.1 are not shown anywhere, 
   db.prepare("UPDATE speeches SET round = 'QF' WHERE id = ?").run(id);
   assert.deepEqual(await shown(), [null, null, null, null]);
   assert.equal(db.prepare('SELECT points FROM speeches WHERE id = ?').get(id).points, 77);
+});
+
+test('the speech model is told the motion and its info slide', { skip: process.platform === 'win32' }, async t => {
+  const dir = tempDir('hints');
+  t.after(() => removeDir(dir));
+  const site = await startSite(t, transcriber(dir));
+  const a = await site.signUp('ana', 'speaker'),
+    coach = await site.signUp('coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'T', emails: [a.me.email] }));
+  await ok(coach('POST', '/motions', { teams: [team], text: 'THW ban  zoos', info: 'A zoo keeps animals.' }));
+  await until(async () => (await a('GET', `/teams/${team}/speeches`)).ready);
+  const { id } = await ok(a('POST', `/teams/${team}/speeches`, { motion: 'thw ban zoos', language: 'de' }));
+  await ok(a('PUT', `/speeches/${id}/audio`, Buffer.from('short')));
+  await until(async () => (await a('GET', '/speeches/' + id)).transcript);
+  // No list of debate words for German
+  assert.equal(fs.readFileSync(path.join(dir, 'hints'), 'utf8'), 'thw ban zoos. ana. A zoo keeps animals.');
 });

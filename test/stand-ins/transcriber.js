@@ -13,6 +13,7 @@ function transcriber(dir, wait = 50) {
 const fs = require('fs'), args = process.argv.slice(3); // after the name of the script
 if (args[0] === '--check') process.exit(0);
 fs.writeFileSync(__dirname + '/language', args[1] || ''); // the language it was told, for the test
+fs.writeFileSync(__dirname + '/hints', process.env.SPEECH_HINTS || '');
 const text = fs.readFileSync(args[0], 'utf8'), say = o => console.log(JSON.stringify(o));
 if (text.startsWith('slow')) fs.writeFileSync(__dirname + '/pid', String(process.pid));
 if (text === 'crash') process.exit(3);
