@@ -1,6 +1,6 @@
 {
   "name": "debate-tracker",
-  "version": "1.46.2",
+  "version": "1.46.3",
   "private": true,
   "engines": {
     "node": ">=22.13"

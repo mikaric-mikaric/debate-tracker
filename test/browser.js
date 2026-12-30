@@ -735,10 +735,30 @@ Una practises.
   // The choice between .md and .txt has a border; the comment buttons of a speech on a phone have none
   await page.locator('#cancel').waitFor({ state: 'hidden' });
   await page.setViewportSize({ width: 390, height: 800 });
+  // Opening a speech with new feedback marks it as seen. That answer is held back until its comments are open.
+  let answer;
+  const slow = new Promise(resolve => (answer = resolve));
+  await page.route('**/seen', async route => {
+    await slow;
+    await route.continue();
+  });
   await page.locator('#recent-' + first).click();
   const comments = page.locator('.read .toggle').first();
   await comments.waitFor();
   assert.equal(await comments.evaluate(b => b.ownerDocument.defaultView.getComputedStyle(b).borderTopWidth), '0px');
+  await comments.click();
+  const button = await comments.elementHandle(),
+    counted = page.waitForResponse('**/api/me');
+  answer();
+  await counted;
+  await page.waitForLoadState('networkidle');
+  assert.equal(await button.evaluate(b => b.isConnected), true, 'the speech was not drawn again');
+  assert.equal(await page.locator('.read aside.open').count(), 1);
+  // A new comment does draw it again, and the open comments stay open
+  await ok(coach('POST', `/speeches/${first}/comments`, { text: 'And louder.', paragraph: 0 }));
+  await page.evaluate("dispatchEvent(new HashChangeEvent('hashchange'))");
+  await page.getByText('And louder.').waitFor();
+  assert.equal(await page.locator('.read aside.open').count(), 1);
   noErrors(page);
 
   const boss = await open();
