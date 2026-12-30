@@ -103,9 +103,15 @@ const Lang = (({ sr: SR, errors: ERRORS }) => {
       ),
     ],
   };
+  // Holds room for the same text in the other two languages, so that switching does not move anything (see page.css).
+  // give(language) is the text in that language.
+  const reserve = (e, give) => LIST.filter(l => l !== now).forEach((l, i) => e.setAttribute('data-w' + i, give(l)));
   function labels() {
-    for (const e of document.querySelectorAll('[data-t]'))
-      e.textContent = t(e.dataset.t, ...(e.dataset.a ? [e.dataset.a] : [])); // data-a fills in {0}, such as the version number
+    for (const e of document.querySelectorAll('[data-t]')) {
+      const args = e.dataset.a ? [e.dataset.a] : []; // data-a fills in {0}, such as the version number
+      e.textContent = t(e.dataset.t, ...args);
+      if (e.closest('nav')) reserve(e, l => text(l, e.dataset.t, args));
+    }
     for (const g of document.querySelectorAll('.lang')) {
       g.setAttribute('aria-label', t('Language'));
       for (const r of g.querySelectorAll('input')) r.checked = r.value === now;
@@ -152,6 +158,7 @@ const Lang = (({ sr: SR, errors: ERRORS }) => {
     text,
     t,
     set,
+    reserve,
     now: () => now,
     chosen: () => picked,
     error: m => error(now, m),

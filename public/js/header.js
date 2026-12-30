@@ -15,7 +15,12 @@ export function drawHeader() {
   $('notice-text').textContent =
     tr`Open the link we sent to ${me.email} to confirm your email.` +
     (me.role === 'speaker' ? ' ' + tr`Coaches can add you to a team after that.` : '');
-  $('me').textContent = `${me.name} (${tr(me.role)})`;
+  // A very long name is cut, so that it does not push the menu onto a second row
+  const name = me.name.length > 24 ? me.name.slice(0, 23) + '…' : me.name,
+    who = l => `${name} (${Lang.text(l, me.role)})`;
+  $('me').title = me.name;
+  $('me').textContent = who(Lang.now());
+  Lang.reserve($('me'), who);
   $('me').ariaCurrent = location.hash === '#profile' ? 'page' : null;
   $('panel').hidden = me.role !== 'admin';
   $('new-team').hidden = me.role !== 'coach';

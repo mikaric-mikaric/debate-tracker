@@ -1051,3 +1051,23 @@ test('an open speech: deleting it, feedback while on another tab, and a cancelle
   assert.match(page.url(), /speeches\/t\//);
   noErrors(page);
 });
+
+test('switching the language does not move anything in the menu', async () => {
+  const coach = await signUp('wide-coach', 'coach');
+  const page = await open();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signIn(page, coach.me.email, coach.password);
+  await page.locator('#me').waitFor();
+  const seen = [];
+  for (const i of [0, 1, 2]) {
+    await page.locator('.lang label').nth(i).click();
+    await page.waitForLoadState('networkidle');
+    seen.push(
+      await page
+        .locator('#nav .rest > :visible, #nav')
+        .evaluateAll(all => all.map(e => [e.offsetWidth, e.offsetHeight].join('x')).join(' ')),
+    );
+  }
+  assert.deepEqual(seen, [seen[0], seen[0], seen[0]]);
+  noErrors(page);
+});
