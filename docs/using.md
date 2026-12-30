@@ -212,6 +212,8 @@ Anyone who can open the site can sign up with a name, email and password, as a s
 
 An admin can give a team to another coach, or change its pupils, with **Edit** in the control panel. Its debates, materials, files and motions stay with the team, whoever added them; what was shared outside the team moves to the new coach's page of shared materials. The control panel's **Tab order** sets the order of the tabs on every team page, for everyone; Upload speech and Timer always stay first. People see a new order the next time they open the site.
 
+**Training tab order** puts Due next, Speech homework, Debates to watch, Learning materials and Skills in order. **Save order** asks who gets it: only teams and groups made from now on, or every one of them at once. Debates and materials stand side by side when they are next to each other in the order.
+
 Without email (see [hosting.md](hosting.md#email-optional)), the app cannot check that an address belongs to the person who signs up, so coaches should confirm addresses with their pupils. An admin then resets forgotten passwords in the control panel.
 
 The last section of the control panel, **Backup**, downloads a copy of the whole site (see [hosting.md](hosting.md#backup)).

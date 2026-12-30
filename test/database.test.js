@@ -7,7 +7,7 @@ const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
-const VERSION = 16; // how many numbered upgrades there are (see lib/db/upgrades.js)
+const VERSION = 17; // how many numbered upgrades there are (see lib/db/upgrades.js)
 
 const open = dir => new DatabaseSync(path.join(dir, 'tracker.db'));
 const run = (dir, ...args) => execFileSync(process.execPath, args, { cwd: ROOT, env: settingsFor(dir), stdio: 'pipe' }),

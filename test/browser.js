@@ -1071,3 +1071,31 @@ test('switching the language does not move anything in the menu', async () => {
   assert.deepEqual(seen, [seen[0], seen[0], seen[0]]);
   noErrors(page);
 });
+
+test('the admin puts the Training tab in order, and teams follow', async () => {
+  const coach = await signUp('order-coach', 'coach'),
+    boss = await site.admin();
+  await signUp('order-ana', 'speaker');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'Orderly', emails: ['order-ana@x.org'] }));
+  await ok(boss('PUT', '/me/tutorial', { seen: 2 }));
+  const admin = await open('/#admin');
+  await signInHere(admin, boss);
+  await admin.locator('#sec-up-skills').click();
+  await admin.locator('#sec-up-skills:focus').waitFor();
+  await admin.locator('#save-sections').click();
+  await admin.getByRole('button', { name: 'Every team now' }).click();
+  await admin.locator('#save').click();
+  await admin.locator('#dlg').waitFor({ state: 'hidden' });
+
+  const page = await open(`/#team-${team}/training`);
+  await signInHere(page, coach);
+  await page.locator('#bench').waitFor();
+  // Skills moved up by one: before the learning materials
+  const headings = await page.locator('#lists > section h2, #heads h3:first-child').allTextContents();
+  assert.deepEqual(headings.slice(-3), ['Debates to watch', 'Skills', 'Learning materials']);
+  noErrors(page);
+  noErrors(admin);
+  await ok(
+    boss('PUT', '/admin/sections', { sections: ['due', 'homework', 'debates', 'materials', 'skills'], everyone: true }),
+  );
+});

@@ -33,16 +33,27 @@ export const training = {
 
 function build() {
   resetView();
-  $('training').replaceChildren(
-    el(
-      'main',
-      { className: 'in', id: 'lists' },
-      el('section', { id: 'due', hidden: true }),
-      homeworkPart(),
-      ...Object.keys(LISTS).map(listPart),
-    ),
-    skillsPanel(),
-  );
+  parts = {
+    due: el('section', { id: 'due', hidden: true }),
+    homework: homeworkPart(),
+    ...Object.fromEntries(Object.keys(LISTS).map(name => [name, listPart(name)])),
+    skills: skillsPanel(),
+  };
+  $('training').replaceChildren(el('main', { className: 'in', id: 'lists' }));
+  arrange();
+}
+let parts = {},
+  arranged = '';
+// Puts the sections in the team's order. Only when it changed: moving a part would take the focus from it.
+function arrange() {
+  const order = state.cur.sections,
+    box = $('lists');
+  if (box.childElementCount && arranged === order.join()) return;
+  arranged = order.join();
+  box.append(...order.map(name => parts[name]));
+  // The two lists stand side by side. One that is not beside the other takes the whole width.
+  const apart = Math.abs(order.indexOf('debates') - order.indexOf('materials')) !== 1;
+  for (const name in LISTS) parts[name].classList.toggle('wide', apart);
 }
 // name: 'debates' or 'materials'
 const listPart = name =>
@@ -80,6 +91,7 @@ const listPart = name =>
   );
 
 function draw() {
+  arrange();
   drawSkills();
   drawDue();
   drawHomework();

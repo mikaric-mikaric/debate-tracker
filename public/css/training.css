@@ -300,9 +300,16 @@
 #skills .lv .lv-top .ic {
   margin-block: -6px;
 }
-/* The Skills panel's wrapper takes no room when Skills are not shown */
-.bench-in {
-  padding-block: 0;
+/* The black panel is a row of its own among the lists. At either end of the page it reaches the edge. */
+.bench-in,
+#lists > section.wide {
+  grid-column: 1 / -1;
+}
+#lists > .bench-in:first-child {
+  margin-top: calc(-1 * clamp(40px, 6vw, 80px));
+}
+#lists > .bench-in:last-child {
+  margin-bottom: calc(-1 * clamp(40px, 6vw, 80px));
 }
 .bench-in:has(> #bench[hidden]) {
   display: none;

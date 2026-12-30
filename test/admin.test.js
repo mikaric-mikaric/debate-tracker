@@ -260,3 +260,33 @@ test('only admins make and download a backup', async () => {
   assert.equal((await ok(admin('GET', '/admin/backup'))).state, 'none', 'their tries started nothing');
   await no(admin('GET', '/admin/backup/file'), 404);
 });
+
+test('the order of the Training tab: for new teams only, or for every team at once', async () => {
+  const admin = await site.admin(),
+    coach = await make('sorter', 'coach');
+  await make('sorted', 'speaker');
+  const { id: old } = await ok(coach('POST', '/teams', { name: 'Old', emails: ['sorted@x.org'] }));
+  const orderOf = async id => (await ok(coach('GET', '/teams/' + id))).sections;
+  const start = ['due', 'homework', 'debates', 'materials', 'skills'],
+    order = ['skills', 'due', 'materials', 'homework', 'debates'];
+  assert.deepEqual(await orderOf(old), start);
+
+  assert.deepEqual((await ok(admin('PUT', '/admin/sections', { sections: order, everyone: false }))).sections, order);
+  assert.deepEqual((await ok(admin('GET', '/admin'))).sections, order);
+  const { id: fresh } = await ok(coach('POST', '/teams', { name: 'New', emails: ['sorted@x.org'] }));
+  assert.deepEqual([await orderOf(old), await orderOf(fresh)], [start, order]);
+
+  await ok(admin('PUT', '/admin/sections', { sections: order, everyone: true }));
+  assert.deepEqual(await orderOf(old), order);
+
+  for (const body of [
+    { sections: order.slice(1), everyone: true },
+    { sections: [...order.slice(1), 'timer'], everyone: true },
+    { sections: order },
+    { sections: 'skills', everyone: false },
+  ])
+    await no(admin('PUT', '/admin/sections', body), 400);
+  await no(coach('PUT', '/admin/sections', { sections: start, everyone: true }), 403);
+  assert.deepEqual(await orderOf(old), order);
+  await ok(admin('PUT', '/admin/sections', { sections: start, everyone: true }));
+});
