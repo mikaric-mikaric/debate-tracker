@@ -54,6 +54,7 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   const ana = await open();
   await signIn(ana, 'ana@x.org', 'long-password-1');
   await ana.locator('#view-training').click();
+  await ana.locator('#fold-debates').click(); // to keep seeing what is ticked
   const box = ana.locator('#list-debates input[type=checkbox]:not([disabled])');
   await box.check();
   await ana.locator('#toast').getByText('Watched by you.').waitFor();
@@ -301,6 +302,7 @@ test('the text of .txt and .md files is edited in References and on a learning m
   const speaker = await open();
   await signIn(speaker, 'kim@x.org', 'long-password-1');
   await speaker.locator('#view-training').click();
+  await speaker.locator('#fold-materials').click(); // Kim has completed it, so it was folded away
   await speaker.locator('#ir-' + item).click();
   await speaker.locator(`#iv-${item}-view .plain`).waitFor();
   assert.equal(await speaker.locator(`#iv-${item}-edit`).count(), 0);
@@ -1098,4 +1100,35 @@ test('the admin puts the Training tab in order, and teams follow', async () => {
   await ok(
     boss('PUT', '/admin/sections', { sections: ['due', 'homework', 'debates', 'materials', 'skills'], everyone: true }),
   );
+});
+
+test('a speaker sees only what is left of a list until they unfold it, and a coach sees all of it', async () => {
+  const coach = await signUp('fold-coach', 'coach'),
+    ana = await signUp('fold-ana', 'speaker');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'Folders', emails: ['fold-ana@x.org'] }));
+  const add = motion => ok(coach('POST', '/items', { teams: [team], kind: 'debate', link: 'youtu.be/a', motion }));
+  await add('Seen already');
+  await add('Still to see');
+  const { debates } = await ok(coach('GET', '/teams/' + team));
+  const seen = debates.find(d => d.motion === 'Seen already').id;
+  await ok(ana('PUT', `/items/${seen}/done/${ana.id}`, { date: '2026-03-01' }));
+
+  const page = await open(`/#team-${team}/training`);
+  await signInHere(page, ana);
+  const list = page.locator('#list-debates');
+  await list.getByText('Still to see').waitFor();
+  assert.equal(await list.getByText('Seen already').count(), 0);
+  assert.equal(await page.locator('#tabs-debates').isVisible(), false);
+  await page.locator('#fold-debates').click();
+  await list.getByText('Seen already').waitFor();
+  assert.equal(await page.locator('#tabs-debates').isVisible(), true);
+  await page.reload();
+  await list.getByText('Seen already').waitFor(); // the account remembers it
+
+  const other = await open(`/#team-${team}/training`);
+  await signInHere(other, coach);
+  await other.locator('#list-debates').getByText('Seen already').waitFor();
+  assert.equal(await other.locator('#fold-debates').count(), 0);
+  noErrors(page);
+  noErrors(other);
 });
