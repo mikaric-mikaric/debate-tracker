@@ -1193,6 +1193,30 @@ test('speech homework has a shortcut that fills in the upload form', async () =>
   await page.locator('#view-training').click();
   await page.locator('#list-homework li.done').waitFor();
   assert.equal(await page.locator('#list-homework .upload-it').count(), 0);
+
+  // One tournament for all homework, whatever the day, under the same name in the database and in the reader's language
+  await ok(
+    ben('POST', `/teams/${team}/speeches`, {
+      recording: false,
+      motion: 'THW ban zoos',
+      tournament: 'Homework speeches',
+      tdate: '2026-03-01',
+    }),
+  );
+  await page.locator('#view-speeches').click();
+  await page.locator('#speeches .tours').getByText('2 speeches').waitFor();
+  assert.equal(await page.locator('#speeches .tours li').count(), 1);
+  await page.locator('footer .lang label').nth(1).click();
+  await page.locator('#speeches .tours').getByText('Domaći govori').waitFor();
+  // A name typed in Serbian is kept as the same tournament
+  await page.locator('#view-upload').click();
+  await page.locator('#d-tournament').fill('Domaći govori');
+  await page.locator('#d-motion').fill('THW keep zoos');
+  await page.locator('#up-send').click();
+  await page.locator('#speeches .tours').getByText('3 govora').waitFor();
+  const { speeches } = await ok(ben('GET', `/teams/${team}/speeches`));
+  assert.deepEqual([...new Set(speeches.map(s => s.tournament))], ['Homework speeches']);
+  await page.locator('footer .lang label').first().click();
   noErrors(boss);
   noErrors(other);
   noErrors(page);

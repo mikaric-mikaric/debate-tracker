@@ -12,4 +12,10 @@ export const PLACES = {
 };
 export const roundName = round => (/^[1-9]$/.test(round) ? tr`Round ${round}` : round || tr`No round`);
 export const pointsText = points => tr('{0} points', points);
-export const tournamentName = s => s.tournament || tr`Practice / no tournament`;
+
+// Speech homework has one tournament for everyone: kept under this name, and shown in the reader's language
+export const HOMEWORK = phrase('Homework speeches');
+export const shownTournament = name => (name === HOMEWORK ? tr(HOMEWORK) : name);
+export const storedTournament = typed =>
+  Lang.LIST.some(l => Lang.text(l, HOMEWORK) === typed.trim()) ? HOMEWORK : typed;
+export const tournamentName = s => shownTournament(s.tournament) || tr`Practice / no tournament`;

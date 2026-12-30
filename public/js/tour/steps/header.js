@@ -34,7 +34,7 @@ export const teamHeader = {
     at: '#views',
     title: phrase('The tabs'),
     text: phrase(
-      'Each tab has its own part of the training. When they do not all fit, the arrows at the ends show the rest. The question mark at the top explains the tab that is open.',
+      'Each tab has its own part of the training. When they do not all fit, the arrows at the ends show the rest. The question mark at the bottom explains the tab that is open.',
     ),
   },
 };

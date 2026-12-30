@@ -1,6 +1,6 @@
 // The form with a speech's details, used when it is uploaded and to change them later. All of them are optional.
 import { $, api, dialog, el, field, select, state, tr } from '../core.js';
-import { PLACES, roundName } from './names.js';
+import { PLACES, roundName, shownTournament, storedTournament } from './names.js';
 import { reopen } from './place.js';
 
 const { ROUNDS, POSITIONS, isOutround, resultsFor, POINTS } = Rules;
@@ -12,13 +12,15 @@ export function detailRows(s = {}) {
       id: 'd-tournament',
       type: 'text',
       autocomplete: 'off',
-      value: s.tournament || '',
+      value: shownTournament(s.tournament) || '',
     }),
     date = el('input', { id: 'd-tdate', type: 'date', value: s.tdate || '' });
   tournament.setAttribute('list', 'd-tournaments');
   tournament.onchange = () => {
     // a known tournament brings its newest date along
-    const dates = known.filter(x => x.tournament === tournament.value.trim() && x.tdate).map(x => x.tdate);
+    const dates = known
+      .filter(x => x.tournament === storedTournament(tournament.value).trim() && x.tdate)
+      .map(x => x.tdate);
     if (dates.length && !date.value) date.value = dates.sort().at(-1);
   };
 
@@ -52,7 +54,7 @@ export function detailRows(s = {}) {
   };
   fitRound(s.result);
   round.onchange = () => fitRound(result.value);
-  const names = [...new Set(known.map(x => x.tournament))];
+  const names = [...new Set(known.map(x => shownTournament(x.tournament)))];
   return [
     el(
       'label',
@@ -69,7 +71,7 @@ export function detailRows(s = {}) {
 }
 // What was filled in, as the server takes it
 export const detailValues = () => ({
-  tournament: $('d-tournament').value,
+  tournament: storedTournament($('d-tournament').value),
   tdate: $('d-tdate').value,
   round: $('d-round').value,
   position: $('d-position').value,

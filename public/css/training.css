@@ -114,6 +114,13 @@
   #lists ul.short li > * {
     flex: 0 0 100%;
   }
+  /* the orange "Late" mark stays as wide as its words, on a line of its own */
+  #lists ul.short li > .due.late {
+    flex: none;
+    width: max-content;
+    max-width: 100%;
+    margin-right: 100%;
+  }
   #lists ul.short li > :is(a, .read-item, .tick) {
     flex: 0 1 auto;
     order: 1;

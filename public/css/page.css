@@ -201,10 +201,10 @@ footer .tools {
   display: flex;
   align-items: center;
   gap: 12px 14px;
-  width: 100%;
-  max-width: 1320px;
-  padding-inline: calc(max(20px, 5vw) - 20px);
-  margin-bottom: 16px;
+  justify-self: stretch;
+  /* out over the footer's own padding, then in as far as the page's content, which is at most 1320px wide */
+  margin: 0 -20px 16px;
+  padding-inline: calc(max(0px, (100% - 1280px) / 2) + max(20px, 5vw));
 }
 footer :focus-visible {
   outline-color: #fff;

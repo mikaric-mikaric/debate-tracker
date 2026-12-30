@@ -1,6 +1,6 @@
 // The shared page of one speech: its details, the transcript, and comments from visitors
 import { $, api, el, field, nice, toast, tr } from '../core.js';
-import { PLACES, pointsText, roundName } from '../speeches/names.js';
+import { PLACES, pointsText, roundName, shownTournament } from '../speeches/names.js';
 import { frame } from './frame.js';
 import { visitorComment } from './visitor-comment.js';
 
@@ -18,7 +18,7 @@ export function speechPage(key, s, again) {
   frame(
     el('h1', {
       textContent:
-        (s.tournament || (s.byGuest ? tr`Shared speech` : tr`Practice speech`)) +
+        (shownTournament(s.tournament) || (s.byGuest ? tr`Shared speech` : tr`Practice speech`)) +
         (s.round ? ', ' + roundName(s.round) : ''),
     }),
     el('p', { className: 'facts', textContent: facts.filter(Boolean).join(' · ') }),
