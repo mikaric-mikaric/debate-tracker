@@ -738,7 +738,7 @@ Una practises.
   await page.locator('#recent-' + first).click();
   const comments = page.locator('.read .toggle').first();
   await comments.waitFor();
-  assert.equal(await comments.evaluate(b => b.computedStyleMap().get('border-top-width').toString()), '0px');
+  assert.equal(await comments.evaluate(b => b.ownerDocument.defaultView.getComputedStyle(b).borderTopWidth), '0px');
   noErrors(page);
 
   const boss = await open();
