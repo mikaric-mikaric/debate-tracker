@@ -1,5 +1,5 @@
 // One speech on the Speeches tab: its details, sharing, the two notes, and the transcript with comments beside each paragraph
-import { $, api, confirmDelete, copyText, dialog, el, fill, nice, refresh, state, tr, visit } from '../core.js';
+import { $, api, confirmDelete, copyText, dialog, el, fill, nice, redraw, refresh, state, tr, visit } from '../core.js';
 import { markdownNote } from '../markdown/draw.js';
 import { noteField } from '../markdown/editor.js';
 import { transcriptPart } from './comments.js';
@@ -95,6 +95,7 @@ const remove = (s, title, group) =>
     async () => {
       await api('DELETE', '/speeches/' + s.id);
       forgetSpeech(s.id, group.key);
+      redraw(); // the address follows, or the next refresh would look for the deleted speech
       await refresh();
     },
   );

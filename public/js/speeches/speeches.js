@@ -9,6 +9,7 @@ import {
   checkPlace,
   followChanges,
   fullSpeech,
+  markSeen,
   openSpeech,
   place,
   startAgain,
@@ -62,6 +63,8 @@ function draw() {
             : [...tournamentList(), downloadButton()]),
         ],
   );
+  // Only here, where it is shown: a speech left open on this tab is not seen while the reader is on another one
+  if (full) markSeen(talks.speeches.find(s => s.id === speech));
 }
 export const transcriptionNote = () =>
   state.cur.talks.ready

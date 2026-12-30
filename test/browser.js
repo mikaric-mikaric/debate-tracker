@@ -969,3 +969,65 @@ test('a speech is logged without a recording, and gets one later', async () => {
   await page.getByText('Better late than never.').waitFor({ timeout: 45000 });
   noErrors(page);
 });
+
+test('an open speech: deleting it, feedback while on another tab, and a cancelled upload', async () => {
+  const pupil = await signUp('open-ana', 'speaker'),
+    coach = await signUp('open-coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'Openers', emails: [pupil.me.email] }));
+  const add = round =>
+    site.addSpeech(pupil.id, {
+      tournament: 'City Open',
+      tournament_date: '2026-03-01',
+      round,
+      transcript: 'T' + round,
+    });
+  const first = add('1'),
+    second = add('2');
+  const fresh = async () => (await ok(pupil('GET', '/me'))).teams[0].fresh;
+  const page = await open(`/#team-${team}/speeches/${first}`);
+  await signInHere(page, pupil);
+  await page.getByText('T1', { exact: true }).waitFor();
+
+  // Feedback that arrives while the reader is on another tab stays new until they look at the speech
+  await page.locator('#view-upload').click();
+  await page.locator('#up-send').waitFor();
+  await ok(coach('PATCH', '/speeches/' + first, { coach: 'Slower.' }));
+  const looked = page.waitForResponse(r => r.url().endsWith(`/teams/${team}/speeches`));
+  await page.evaluate("dispatchEvent(new HashChangeEvent('hashchange'))"); // loads the page again, as polling does
+  await looked;
+  await page.waitForLoadState('networkidle');
+  assert.equal(await fresh(), 1);
+  await page.goBack();
+  await page.getByText('Slower.').waitFor();
+  await until(async () => (await fresh()) === 0, 'Marking it as seen');
+
+  // Cancel an upload, then open another dialog: the old upload leaves its button alone
+  const { id: third } = await ok(pupil('POST', `/teams/${team}/speeches`, { recording: false, round: '3' }));
+  await page.goto(page.url().replace(/#.*/, `#team-${team}/speeches/${third}`));
+  await page.reload();
+  await page.evaluate(() => {
+    globalThis.XMLHttpRequest.prototype.send = function () {
+      globalThis.held = this;
+    };
+  });
+  await page.getByRole('button', { name: 'Add recording' }).click();
+  await page.locator('#f-file').setInputFiles({ name: 'a.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('x') });
+  await page.locator('#save').click();
+  await page.waitForFunction('!!globalThis.held');
+  await page.locator('#cancel').click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  const before = await page.locator('#save').textContent();
+  await page.evaluate('globalThis.held.upload.onprogress({ lengthComputable: true, loaded: 45, total: 100 })');
+  assert.equal(await page.locator('#save').textContent(), before);
+  await page.locator('#cancel').click();
+
+  // Deleting a speech leads back to its tournament
+  await page.goto(page.url().replace(/#.*/, `#team-${team}/speeches/${second}`));
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.locator('#save').click();
+  await page.locator('#round-' + first).waitFor();
+  await page.waitForLoadState('networkidle');
+  assert.equal(await page.locator('#round-' + first).count(), 1);
+  assert.match(page.url(), /speeches\/t\//);
+  noErrors(page);
+});

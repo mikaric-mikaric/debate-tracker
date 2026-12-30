@@ -38,11 +38,12 @@ export function addRecording(s, after) {
       ['file', '', () => fileField('f-file')],
       ['language', tr`Language spoken`, languages(), kept.get(LANGUAGE) || ''],
     ],
-    async v => {
+    async (v, wanted) => {
       const file = chosenFile('f-file');
       kept.set(LANGUAGE, v.language);
       await put(`/speeches/${s.id}/audio?language=${encodeURIComponent(v.language)}`, file, percent => {
-        $('save').textContent = uploading(percent);
+        // After Cancel, the button may belong to another dialog, such as Delete
+        if (wanted()) $('save').textContent = uploading(percent);
       });
       await after();
     },

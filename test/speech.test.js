@@ -420,3 +420,42 @@ test('a waiting recording says how many are before it', { skip: process.platform
   assert.equal((await a('GET', '/speeches/' + ids[2])).ahead, 2);
   await ok(a('DELETE', '/speeches/' + ids[0]));
 });
+
+test('a NUL character in a motion does not reach the speech model', { skip: process.platform === 'win32' }, async t => {
+  const dir = tempDir('nul');
+  t.after(() => removeDir(dir));
+  const site = await startSite(t, transcriber(dir));
+  const a = await site.signUp('ana', 'speaker'),
+    coach = await site.signUp('coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'T', emails: [a.me.email] }));
+  await until(async () => (await a('GET', `/teams/${team}/speeches`)).ready);
+  const { id } = await ok(a('POST', `/teams/${team}/speeches`, { motion: 'a\u0000b', language: 'de' }));
+  await ok(a('PUT', `/speeches/${id}/audio`, Buffer.from('short')));
+  await until(async () => (await a('GET', '/speeches/' + id)).transcript);
+  // Node 22 already cuts a stored text at the NUL, Node 24 keeps it
+  assert.match(fs.readFileSync(path.join(dir, 'hints'), 'utf8'), /^a( b)?\. ana$/);
+});
+
+test('recordings added at the same time count against the limit', { skip: process.platform === 'win32' }, async t => {
+  const dir = tempDir('limit');
+  t.after(() => removeDir(dir));
+  const site = await startSite(t, transcriber(dir));
+  const a = await site.signUp('ana', 'speaker'),
+    coach = await site.signUp('coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'T', emails: [a.me.email] })),
+    url = `/teams/${team}/speeches`;
+  await until(async () => (await a('GET', url)).ready);
+  const ids = [];
+  for (let i = 0; i < 6; i++) ids.push((await ok(a('POST', url, { recording: false, round: '1' }))).id);
+  // Five recordings on their way, none complete yet
+  const open = ids.slice(0, 5).map(id => {
+    const sent = a.open('PUT', `/speeches/${id}/audio?language=en`, { 'Content-Length': '100' });
+    sent.req.write('half');
+    return sent;
+  });
+  const uploads = path.join(site.dir, 'uploads');
+  await until(() => fs.readdirSync(uploads).length === 5, 'The start of five uploads');
+  await no(a('PUT', `/speeches/${ids[5]}/audio?language=en`, Buffer.from('one more')), 400);
+  await no(a('POST', url, { language: 'en' }), 400);
+  for (const { req } of open) req.destroy();
+});

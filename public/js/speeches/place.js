@@ -37,7 +37,6 @@ export async function openSpeech(s) {
     return toast(e.message);
   }
   go({ speech: s.id });
-  markSeen(s);
   visit();
   scrollTo(0, $('speeches').offsetTop - 20);
   $('back-talk')?.focus();
@@ -54,15 +53,15 @@ export const followChanges = list =>
     list
       .filter(s => {
         const full = opened.get(s.id);
-        return full ? full.rev !== s.rev || full.words !== s.words : place.speech === s.id && s.status === 'done';
+        // s.fresh: feedback that rev does not count, such as the coach's notes
+        return full
+          ? s.fresh || full.rev !== s.rev || full.words !== s.words
+          : place.speech === s.id && s.status === 'done';
       })
-      .map(async s => {
-        await fetchSpeech(s.id);
-        if (place.speech === s.id) markSeen(s); // new feedback that arrives while it is open is seen
-      }),
+      .map(s => fetchSpeech(s.id)),
   );
-// The reader has seen this speech: takes the "new" mark off it, and counts the teams' new speeches again
-async function markSeen(s) {
+// The reader has this speech in front of them: takes the "new" mark off it, and counts the teams' new speeches again
+export async function markSeen(s) {
   if (!s.fresh) return;
   s.fresh = false;
   try {
