@@ -1084,6 +1084,16 @@ test('the admin puts the Training tab in order, and teams follow', async () => {
   await signInHere(admin, boss);
   await admin.locator('#sec-up-skills').click();
   await admin.locator('#sec-up-skills:focus').waitFor();
+  await admin.locator('#sections-unsaved').waitFor();
+  // Left without saving: the panel shows the order that is in force again
+  await admin.evaluate("location.hash = '#profile'");
+  await admin.locator('#ad-sections').waitFor({ state: 'detached' });
+  await admin.evaluate("location.hash = '#admin'");
+  await admin.locator('#ad-sections').waitFor();
+  assert.equal(await admin.locator('#sections-unsaved').count(), 0);
+  assert.equal((await admin.locator('#ad-sections tbody tr').last().textContent()).includes('Skills'), true);
+  await admin.locator('#sec-up-skills').click();
+  await admin.locator('#sec-up-skills:focus').waitFor();
   await admin.locator('#save-sections').click();
   await admin.getByRole('button', { name: 'Every team now' }).click();
   await admin.locator('#save').click();
@@ -1124,6 +1134,13 @@ test('a speaker sees only what is left of a list until they unfold it, and a coa
   assert.equal(await page.locator('#tabs-debates').isVisible(), true);
   await page.reload();
   await list.getByText('Seen already').waitFor(); // the account remembers it
+
+  // A filter chosen while unfolded does not strip the rows of a folded list
+  await page.locator('#tabs-debates button[data-filter=done]').click();
+  await page.locator('#fold-debates').click();
+  await list.getByText('Still to see').waitFor();
+  assert.equal(await list.locator('input[type=checkbox]').count(), 1);
+  await page.locator('#fold-debates').click();
 
   const other = await open(`/#team-${team}/training`);
   await signInHere(other, coach);
