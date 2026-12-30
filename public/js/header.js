@@ -23,7 +23,9 @@ export function drawHeader() {
   const open = admin ? null : cur;
   $('team').replaceChildren(
     ...(open ? [] : [el('option', { value: '', textContent: tr`Open a team` })]),
-    ...teams.map(t => el('option', { value: t.id, textContent: t.name })),
+    ...teams.map(t =>
+      el('option', { value: t.id, textContent: t.fresh ? t.name + ' · ' + tr`${t.fresh} new` : t.name }),
+    ),
   );
   $('team').value = open ? open.id : '';
 }

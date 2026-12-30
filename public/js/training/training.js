@@ -1,6 +1,7 @@
-// The Training tab: what is due next, the debates to watch, the learning materials, and the skills with each speaker's
+// The Training tab: what is due next, speech homework, the debates to watch, the learning materials, and the skills with each speaker's
 // level. A group has no skills.
 import { $, el, label, redraw, state, today, tr, update, updateRows } from '../core.js';
+import { drawHomework, homework, homeworkPart } from './homework.js';
 import { editItem, itemRow } from './items.js';
 import {
   allDone,
@@ -37,6 +38,7 @@ function build() {
       'main',
       { className: 'in', id: 'lists' },
       el('section', { id: 'due', hidden: true }),
+      homeworkPart(),
       ...Object.keys(LISTS).map(listPart),
     ),
     skillsPanel(),
@@ -80,6 +82,7 @@ const listPart = name =>
 function draw() {
   drawSkills();
   drawDue();
+  drawHomework();
   keepTexts();
   for (const name in LISTS) drawList(name);
 }
@@ -142,9 +145,10 @@ function drawProgress(name, items) {
 
 // The next things with a due date, from both lists
 function drawDue() {
-  const all = Object.keys(LISTS).flatMap(name =>
-      state.cur[name].map(item => ({ ...item, title: titleOf(name, item) })),
-    ),
+  const all = [
+      ...homework(),
+      ...Object.keys(LISTS).flatMap(name => state.cur[name].map(item => ({ ...item, title: titleOf(name, item) }))),
+    ],
     open = byDue(all).filter(item => item.due && waiting(item).length),
     late = open.filter(isLate).length;
   $('due').hidden = !open.length;

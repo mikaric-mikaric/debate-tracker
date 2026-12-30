@@ -48,6 +48,16 @@
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
+/* "New" on a speech, or how many are new in a tournament */
+em.new {
+  justify-self: start;
+  padding: 2px 8px;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 800;
+  background: var(--hot);
+  color: var(--on-hot);
+}
 #speeches small {
   font-size: 15px;
   color: var(--soft);

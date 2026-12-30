@@ -25,7 +25,7 @@ Each feature has a folder in `lib/` (server) and one with the same or a similar 
 | `util/` | Small tools that know nothing about the app: days, secrets, a limiter, the log |
 | `accounts/` | Signing up and in, sessions, limits on tries, Google, the profile, deleting an account |
 | `teams/` | Teams and groups, skills, debates and materials, and `access.js`: **who may see and change what** |
-| `speeches/` | Speeches, uploads, the line of recordings that wait for `transcribe.py`, comments |
+| `speeches/` | Speeches, uploads, the line of recordings that wait for `transcribe.py`, comments, "new" marks, the words the speech model is told to expect |
 | `references/` | Reference files and when pupils see them |
 | `motions/` | The motion bank, motions from outside it, and Tough motion |
 | `calendar/` | The Calendar tab, planned tournaments, and the calendar link for other apps |
@@ -40,7 +40,7 @@ Each feature has a folder in `lib/` (server) and one with the same or a similar 
 
 | In `public/` | What |
 |---|---|
-| `js/` | The page's modules, see [The page](#the-page) |
+| `js/` | The page's modules, see [The page](#the-page). `js/address.js` turns a place on a team page into its address and back |
 | `css/`, `style.css` | The styles, one file for each part of the page. `style.css` lists them in order |
 | `rules.js` | Rounds, positions, results, sizes of teams, file types, tabs and other lists. The page and the server both use it |
 | `lang.js` | Choosing the language, and making Cyrillic from Latin script. Also used by both |

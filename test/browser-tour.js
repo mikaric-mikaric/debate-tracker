@@ -202,7 +202,7 @@ test('the question mark explains each page: every tab, and the pages without an 
   for (const [tab, text] of [
     ['upload', 'Uploading is off'],
     ['timer', 'Time a speech'],
-    ['training', 'Watch debates and tick them'],
+    ['training', 'Speech homework'],
     ['speeches', 'Speeches by tournament'],
     ['calendar', 'What happens when'],
     ['motions', 'Where the motions come from'],

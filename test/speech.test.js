@@ -81,6 +81,8 @@ test('speeches', { skip: process.platform === 'win32' }, async t => {
   assert.equal(s.status, 'done');
   assert.equal(s.words, 2);
   assert.equal(fs.readFileSync(path.join(dir, 'language'), 'utf8'), 'hr', 'the language the person chose');
+  const hints = fs.readFileSync(path.join(dir, 'hints'), 'utf8');
+  assert.match(hints, /^a, b\. POI, pobijanje, /, 'the speaker, the partner and debate words in the language');
   assert.equal(s.seconds, 60);
   assert.deepEqual(fs.readdirSync(path.join(site.dir, 'uploads')), [], 'the recording is deleted');
   assert.equal((await c('GET', '/speeches/' + id)).transcript, 'Dear judges');
@@ -317,4 +319,143 @@ test('points that an outround got before version 1.39.1 are not shown anywhere, 
   db.prepare("UPDATE speeches SET round = 'QF' WHERE id = ?").run(id);
   assert.deepEqual(await shown(), [null, null, null, null]);
   assert.equal(db.prepare('SELECT points FROM speeches WHERE id = ?').get(id).points, 77);
+});
+
+test('the speech model is told the motion and its info slide', { skip: process.platform === 'win32' }, async t => {
+  const dir = tempDir('hints');
+  t.after(() => removeDir(dir));
+  const site = await startSite(t, transcriber(dir));
+  const a = await site.signUp('ana', 'speaker'),
+    coach = await site.signUp('coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'T', emails: [a.me.email] }));
+  await ok(coach('POST', '/motions', { teams: [team], text: 'THW ban  zoos', info: 'A zoo keeps animals.' }));
+  await until(async () => (await a('GET', `/teams/${team}/speeches`)).ready);
+  const { id } = await ok(a('POST', `/teams/${team}/speeches`, { motion: 'thw ban zoos', language: 'de' }));
+  await ok(a('PUT', `/speeches/${id}/audio`, Buffer.from('short')));
+  await until(async () => (await a('GET', '/speeches/' + id)).transcript);
+  // No list of debate words for German
+  assert.equal(fs.readFileSync(path.join(dir, 'hints'), 'utf8'), 'thw ban zoos. ana. A zoo keeps animals.');
+});
+
+test(
+  'a speech logged without a recording, and a recording added later',
+  { skip: process.platform === 'win32' },
+  async t => {
+    const dir = tempDir('logged');
+    t.after(() => removeDir(dir));
+    const site = await startSite(t, transcriber(dir));
+    const a = await site.signUp('ana', 'speaker'),
+      b = await site.signUp('bo', 'speaker'),
+      coach = await site.signUp('coach', 'coach');
+    const { id: team } = await ok(coach('POST', '/teams', { name: 'T', emails: [a.me.email, b.me.email] })),
+      url = `/teams/${team}/speeches`;
+    await until(async () => (await a('GET', url)).ready);
+    const log = (who, more) => who('POST', url, { recording: false, ...more });
+    // Something has to be filled in
+    await no(log(a, {}), 400);
+    await no(log(a, { position: 'PM', points: 76, tdate: '2026-03-01' }), 400);
+    await no(log(a, { coach: 'not hers to write' }), 400);
+    for (const one of [{ motion: 'M' }, { tournament: 'T' }, { round: '1' }, { self: 'S' }]) await ok(log(a, one));
+    await no(log(b, { motion: 'M', user: a.id }), 403);
+    const { id } = await ok(log(coach, { user: a.id, coach: 'Well done' }));
+    const seen = async () => (await a('GET', '/speeches/' + id)).status; // the speech's, not the answer's
+    assert.equal(await seen(), 'done', 'it is not waiting for anything');
+
+    const put = (who, body, language = 'en') =>
+      who('PUT', `/speeches/${id}/audio?language=${language}`, Buffer.from(body));
+    await no(put(b, 'partner'), 403);
+    await no(put(a, 'x', 'klingon'), 400);
+    // An interrupted upload leaves the speech as it was
+    const { req } = a.open('PUT', `/speeches/${id}/audio?language=en`, { 'Content-Length': '100' });
+    req.write('half');
+    await new Promise(z => setTimeout(z, 100));
+    req.destroy();
+    await until(() => !fs.readdirSync(path.join(site.dir, 'uploads')).length, 'Removing the part that arrived');
+    assert.equal(await seen(), 'done');
+    // One that cannot be transcribed can be replaced
+    await ok(put(a, 'bad'));
+    await until(async () => (await seen()) === 'failed');
+    await ok(put(a, 'Now with words', 'hr'));
+    await until(async () => (await seen()) === 'done');
+    const full = await a('GET', '/speeches/' + id);
+    assert.deepEqual(
+      [full.transcript, full.language, full.coach, full.error],
+      ['Now with words', 'hr', 'Well done', ''],
+    );
+    await no(put(a, 'again'), 400);
+  },
+);
+
+test('logging a speech works where transcription is off', async t => {
+  const site = await startSite(t);
+  const a = await site.signUp('ana', 'speaker'),
+    coach = await site.signUp('coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'T', emails: [a.me.email] }));
+  const { id } = await ok(a('POST', `/teams/${team}/speeches`, { recording: false, round: '2' }));
+  await no(a('PUT', `/speeches/${id}/audio?language=`, Buffer.from('x')), 400);
+  assert.equal((await a('GET', '/speeches/' + id)).status, 'done');
+});
+
+test('a waiting recording says how many are before it', { skip: process.platform === 'win32' }, async t => {
+  const dir = tempDir('line');
+  t.after(() => removeDir(dir));
+  const site = await startSite(t, transcriber(dir));
+  const a = await site.signUp('ana', 'speaker'),
+    coach = await site.signUp('coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'T', emails: [a.me.email] })),
+    url = `/teams/${team}/speeches`;
+  await until(async () => (await a('GET', url)).ready);
+  const add = async text => {
+    const { id } = await ok(a('POST', url, { language: 'en' }));
+    await ok(a('PUT', `/speeches/${id}/audio`, Buffer.from(text)));
+    return id;
+  };
+  const ids = [await add('slow one'), await add('second'), await add('third')];
+  const ahead = async () => {
+    const list = (await a('GET', url)).speeches;
+    return ids.map(id => list.find(s => s.id === id).ahead);
+  };
+  // The first is being transcribed, so it counts for those that wait
+  assert.deepEqual(await ahead(), [undefined, 1, 2]);
+  assert.equal((await a('GET', '/speeches/' + ids[2])).ahead, 2);
+  await ok(a('DELETE', '/speeches/' + ids[0]));
+});
+
+test('a NUL character in a motion does not reach the speech model', { skip: process.platform === 'win32' }, async t => {
+  const dir = tempDir('nul');
+  t.after(() => removeDir(dir));
+  const site = await startSite(t, transcriber(dir));
+  const a = await site.signUp('ana', 'speaker'),
+    coach = await site.signUp('coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'T', emails: [a.me.email] }));
+  await until(async () => (await a('GET', `/teams/${team}/speeches`)).ready);
+  const { id } = await ok(a('POST', `/teams/${team}/speeches`, { motion: 'a\u0000b', language: 'de' }));
+  await ok(a('PUT', `/speeches/${id}/audio`, Buffer.from('short')));
+  await until(async () => (await a('GET', '/speeches/' + id)).transcript);
+  // Node 22 already cuts a stored text at the NUL, Node 24 keeps it
+  assert.match(fs.readFileSync(path.join(dir, 'hints'), 'utf8'), /^a( b)?\. ana$/);
+});
+
+test('recordings added at the same time count against the limit', { skip: process.platform === 'win32' }, async t => {
+  const dir = tempDir('limit');
+  t.after(() => removeDir(dir));
+  const site = await startSite(t, transcriber(dir));
+  const a = await site.signUp('ana', 'speaker'),
+    coach = await site.signUp('coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'T', emails: [a.me.email] })),
+    url = `/teams/${team}/speeches`;
+  await until(async () => (await a('GET', url)).ready);
+  const ids = [];
+  for (let i = 0; i < 6; i++) ids.push((await ok(a('POST', url, { recording: false, round: '1' }))).id);
+  // Five recordings on their way, none complete yet
+  const open = ids.slice(0, 5).map(id => {
+    const sent = a.open('PUT', `/speeches/${id}/audio?language=en`, { 'Content-Length': '100' });
+    sent.req.write('half');
+    return sent;
+  });
+  const uploads = path.join(site.dir, 'uploads');
+  await until(() => fs.readdirSync(uploads).length === 5, 'The start of five uploads');
+  await no(a('PUT', `/speeches/${ids[5]}/audio?language=en`, Buffer.from('one more')), 400);
+  await no(a('POST', url, { language: 'en' }), 400);
+  for (const { req } of open) req.destroy();
 });

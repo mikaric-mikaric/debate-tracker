@@ -11,14 +11,14 @@ export const upload = {
     at: '#up-note',
     when: off,
     title: phrase('Uploading is off'),
-    text: phrase('This site cannot turn recordings into text yet, so the form below is switched off.'),
+    text: phrase('This site cannot turn recordings into text yet. You can still save a speech without one.'),
   },
   file: {
     at: 'label:has(> #up-file)',
     when: on,
     title: phrase('Choose the recording'),
     text: phrase(
-      'One speech, as audio or video, up to 200 MB. The site turns it into text and then deletes the recording.',
+      'One speech, as audio or video, up to 200 MB. The site turns it into text and then deletes the recording. Without one, the speech is saved with its details only.',
     ),
   },
   who: {

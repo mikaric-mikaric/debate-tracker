@@ -7,7 +7,21 @@ export const training = {
   due: {
     at: '#due',
     title: phrase('What is due next'),
-    text: phrase('Debates and materials with the nearest due dates. Late ones are marked.'),
+    text: phrase('Homework, debates and materials with the nearest due dates. Late ones are marked.'),
+  },
+  homework: {
+    at: ['#list-homework li:has(.tick)', '#list-homework'],
+    when: speaks,
+    title: phrase('Speech homework'),
+    text: phrase(
+      'Your coach asks for a speech on a motion here. Upload one with the same motion, and it is ticked for you.',
+    ),
+  },
+  addHomework: {
+    at: '#add-homework',
+    title: phrase('Ask for a speech'),
+    text: phrase('Press {0}, type the motion and choose who gives a speech on it. A speech on that motion ticks it.'),
+    names: called('Add homework'),
   },
   watch: {
     at: ['#list-debates li:has(.tick)', '#list-debates'],

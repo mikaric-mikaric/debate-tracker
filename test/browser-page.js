@@ -32,6 +32,12 @@ module.exports = site => {
       await page.locator('#p').fill(password);
       await page.locator('#login .main').click();
     },
+    // On the sign-in page that an address of a team leads to
+    async signInHere(page, person) {
+      await page.locator('#u').fill(person.me.email);
+      await page.locator('#p').fill(person.password);
+      await page.locator('#login .main').click();
+    },
     noErrors: page => assert.deepEqual(page.errors, []),
   };
 };

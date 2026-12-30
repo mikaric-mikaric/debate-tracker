@@ -1,18 +1,21 @@
 // The Speeches tab. A speech belongs to its speaker. The tab groups them by tournament, newest first; a tournament lists
 // its rounds, and a round opens its speech.
-import { $, api, el, inTeam, nice, redraw, state, tr, update } from '../core.js';
+import { $, api, el, inTeam, nice, state, tr, update, visit } from '../core.js';
 import { downloadButton } from './download.js';
 import { byRound, facts, inGroup, PRACTICE, progress, tournaments, underWay } from './groups.js';
 import { roundName, tournamentName } from './names.js';
 import {
+  at,
   checkPlace,
   followChanges,
   fullSpeech,
+  markSeen,
   openSpeech,
   place,
   startAgain,
   toTournament,
   toTournaments,
+  where,
 } from './place.js';
 import { speechView } from './speech.js';
 
@@ -32,7 +35,10 @@ export const speeches = {
   draw,
   start: startAgain,
   open: toTournaments,
+  at,
+  where,
   busy: beingTranscribed,
+  badge: () => state.teams.find(t => t.id === state.cur?.id)?.fresh || 0,
 };
 
 function draw() {
@@ -57,12 +63,15 @@ function draw() {
             : [...tournamentList(), downloadButton()]),
         ],
   );
+  // Only here, where it is shown: a speech left open on this tab is not seen while the reader is on another one
+  if (full) markSeen(talks.speeches.find(s => s.id === speech));
 }
 export const transcriptionNote = () =>
   state.cur.talks.ready
     ? tr`Recordings are transcribed on this server and then deleted. Your team can read the transcripts and leave feedback.`
     : tr`Transcription is not set up on this server yet.` +
       (state.me.role === 'admin' ? ' ' + tr`The README explains how.` : '');
+const newMark = text => el('em', { className: 'new', textContent: text });
 const stateLine = (s, otherwise = '') =>
   el('small', { className: s.status === 'failed' ? 'bad' : '', textContent: progress(s) || otherwise });
 
@@ -89,6 +98,7 @@ function newest() {
             'button',
             { id: 'recent-' + s.id, onclick: () => openSpeech(s) },
             el('b', { textContent: tournamentName(s) }),
+            s.fresh ? newMark(tr`New`) : null,
             el('span', { textContent: facts(s, { speaker: !own }) }),
             stateLine(s, s.tdate ? nice(s.tdate) : ''),
           ),
@@ -100,12 +110,10 @@ function newest() {
 function tournamentList() {
   const groups = tournaments();
   if (!groups.length)
-    return [
-      el('p', { className: 'empty', textContent: tr`No speeches yet. Upload a recording in the Upload speech tab.` }),
-    ];
+    return [el('p', { className: 'empty', textContent: tr`No speeches yet. Add one in the Upload speech tab.` })];
   const open = g => {
     toTournament(g.key);
-    redraw();
+    visit();
     $('back-tours')?.focus();
   };
   return [
@@ -121,6 +129,7 @@ function tournamentList() {
             'button',
             { id: 'tour-' + i, onclick: () => open(g) },
             el('b', { textContent: g.name }),
+            g.speeches.some(s => s.fresh) ? newMark(tr`${g.speeches.filter(s => s.fresh).length} new`) : null,
             el('span', { textContent: g.key === PRACTICE ? '' : g.date ? nice(g.date) : tr`No date` }),
             el('small', {
               textContent: g.speeches.length === 1 ? tr`1 speech` : tr('{0} speeches', g.speeches.length),
@@ -134,7 +143,7 @@ function tournamentList() {
 function roundList(g) {
   const back = () => {
     toTournaments();
-    redraw();
+    visit();
   };
   return [
     el('button', { className: 'back', id: 'back-tours', textContent: '← ' + tr`All tournaments`, onclick: back }),
@@ -150,6 +159,7 @@ function roundList(g) {
             'button',
             { id: 'round-' + s.id, onclick: () => openSpeech(s) },
             el('b', { textContent: roundName(s.round) }),
+            s.fresh ? newMark(tr`New`) : null,
             el('span', { textContent: facts(s, { round: false }) }),
             s.motion ? el('span', { className: 'motion', textContent: s.motion }) : null,
             stateLine(s),

@@ -26,16 +26,26 @@ export function dayPart(day, events) {
       : el('p', { className: 'soft', textContent: tr`Nothing on this day.` }),
   ];
 }
+// What the list says about a due date and about a tick, for each kind of thing
+const DUE = {
+  debate: () => tr`Debate to watch, due`,
+  material: () => tr`Learning material, due`,
+  speech: () => tr`Speech homework, due`,
+};
+const DONE = {
+  debate: who => tr`Watched by ${who}`,
+  material: who => tr`Completed by ${who}`,
+  speech: who => tr`Speech homework done by ${who}`,
+};
 // A title and a line under it. An event holds what it is about: a tournament, a speech, an item or a level.
 function describe(e) {
   if (e.tour) return tournament(e.tour);
   if (e.talk) return lines(tr`Practice speech`, names([e.talk.user]));
-  if (e.kind === 'due')
-    return lines(e.item.title, e.item.kind === 'debate' ? tr`Debate to watch, due` : tr`Learning material, due`);
+  if (e.kind === 'due') return lines(e.item.title, DUE[e.item.kind]());
   if (e.kind === 'done') {
     const speaker = speakerOf(e.item.user),
       who = speaker ? word(speaker) : '';
-    return lines(e.item.title, e.item.kind === 'debate' ? tr`Watched by ${who}` : tr`Completed by ${who}`);
+    return lines(e.item.title, DONE[e.item.kind](who));
   }
   const { skill, user, before, after } = e.level,
     level = n => (n == null ? tr`Not rated` : tr('{0} of 10', n));

@@ -1,7 +1,7 @@
 // The tutorial for speakers and coaches. The first part opens by itself on a new account: the header, and how to get a
 // team. The second part follows on the first team that they open, so it shows their own page. Skipping ends it for good;
 // closing the page does not. They can start it again on their profile or from the question mark.
-import { $, api, dialogOpen, phrase, refresh, state, toast, tr } from '../core.js';
+import { $, api, dialogOpen, phrase, refresh, state, toast, tr, visit } from '../core.js';
 import { called, explain, isExplaining } from './box.js';
 import { header, noTeam, teamHeader } from './steps/header.js';
 import { calendar, motions, record, timer } from './steps/practice.js';
@@ -75,7 +75,7 @@ const TEAM = {
   speaker: [
     ...on('upload', header.teams, teamHeader.tabs, upload.off, upload.file, upload.details, upload.send),
     ...on('speeches', speeches.list, inSpeech.read),
-    ...on('training', training.watch, training.learn, training.rate),
+    ...on('training', training.homework, training.watch, training.learn, training.rate),
     ...on('motions', motions.origin, motions.pick, motions.tick),
     ...on('references', references.files),
     ...on('calendar', calendar.months),
@@ -91,7 +91,7 @@ const TEAM = {
   ],
   coach: [
     ...on('training', teamHeader.edit, teamHeader.tabs),
-    ...on('training', training.addDebate, training.addMaterial, training.doneBy, training.skills),
+    ...on('training', training.addHomework, training.addDebate, training.addMaterial, training.doneBy, training.skills),
     ...on('speeches', speeches.list, inSpeech.give),
     ...on('references', references.give),
     ...on('motions', motions.bank),
@@ -131,6 +131,7 @@ export function tutorialIfNew() {
     if (askedFor === state.cur.id) return; // it could not be loaded. The tutorial opens once it is there.
     askedFor = state.cur.id;
     state.tab = 'upload';
+    visit();
     return refresh();
   }
   const { role } = state.me,
@@ -154,6 +155,7 @@ export function startTutorial() {
   asked = true;
   askedFor = null;
   state.tab = 'upload';
+  if (state.cur && $('views')) visit();
   if ($('no-team') || (state.cur && $('views'))) return refresh();
   location.hash = state.teams.length ? 'team-' + state.teams[0].id : '';
 }

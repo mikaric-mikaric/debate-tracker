@@ -1,9 +1,9 @@
 // The Upload speech tab. Its form is made once for each team, so what is typed stays when the page refreshes itself.
-import { $, api, el, field, refresh, select, state, toast, tr, you } from '../core.js';
+import { $, api, el, field, refresh, select, state, toast, tr, you, visit } from '../core.js';
 import { pastHeader } from '../team/tab-row.js';
 import { detailRows, detailValues } from './details.js';
 import { toTournaments } from './place.js';
-import { chosenFile, fileField, languageField, sendRecording } from './recording.js';
+import { chosenFile, fileField, languageField, sendRecording, uploading } from './recording.js';
 import { beingTranscribed, loadSpeeches, transcriptionNote } from './speeches.js';
 
 export const upload = {
@@ -40,8 +40,9 @@ function makeForm() {
     el('label', { id: 'up-self-l' }, tr`Self-study notes`, el('textarea', { id: 'up-self', rows: 3 })),
     el('label', { id: 'up-coach-l' }, tr`Coach feedback`, el('textarea', { id: 'up-coach', rows: 3 })),
     el('p', { id: 'up-err', className: 'bad', role: 'alert' }),
-    el('button', { className: 'main', id: 'up-send', textContent: tr`Upload` }),
+    el('button', { className: 'main', id: 'up-send' }),
   );
+  form.onchange = nameButton;
   form.onsubmit = e => {
     e.preventDefault();
     send();
@@ -53,7 +54,13 @@ function makeForm() {
     el('p', { className: 'soft', id: 'up-about' }), // at the bottom, so the form comes first
   );
   offerNotes();
+  nameButton();
 }
+// Without a recording, the speech is only logged
+const chosen = () => !!$('up-file').files.length;
+const nameButton = () => {
+  if (!sending) $('up-send').textContent = chosen() ? tr`Upload` : tr`Save without recording`;
+};
 // Only the notes that the reader may write for the chosen speaker
 function offerNotes() {
   const speaker = +($('up-user')?.value || state.me.id);
@@ -67,9 +74,10 @@ function draw() {
   $('up-note').hidden = talks.ready;
   $('up-about').hidden = !talks.ready;
   $(talks.ready ? 'up-about' : 'up-note').textContent = transcriptionNote();
+  nameButton();
   if (!$('d-tournament')) $('up-details').replaceChildren(...detailRows()); // it offers the names of known tournaments
-  for (const box of $('up-form').elements) if (box.id !== 'd-result') box.disabled = !talks.ready;
-  if (!talks.ready) $('d-result').disabled = true;
+  // Logging a speech works without the speech model; only the recording and its language need it
+  for (const id of ['up-file', 'up-lang']) $(id).disabled = !talks.ready;
   if (sending) $('up-send').disabled = true;
 }
 
@@ -82,23 +90,26 @@ async function send() {
     problem = $('up-err');
   problem.textContent = '';
   try {
-    const file = chosenFile('up-file');
+    const file = chosen() ? chosenFile('up-file') : null;
     button.disabled = true;
-    button.textContent = tr`Uploading…`;
+    button.textContent = file ? tr`Uploading…` : tr`Saving…`;
     await sendSpeech(team, file);
-    toast(tr`Uploaded. The transcript is usually ready within a few minutes.`);
+    toast(file ? tr`Uploaded. The transcript is usually ready within a few minutes.` : tr`Saved without a recording.`);
     if (state.cur?.id === team) {
       makeForm(); // empty, for the next one
       state.tab = 'speeches';
       toTournaments();
+      visit();
       await refresh();
     }
   } catch (e) {
     problem.textContent = e.message;
   } finally {
     sending = false;
-    button.textContent = tr`Upload`;
-    if ($('up-send')) $('up-send').disabled = false; // maybe another team's form by now
+    if ($('up-send')) {
+      $('up-send').disabled = false; // maybe another team's form by now
+      nameButton();
+    }
   }
 }
 // In two steps: the details first, then the recording itself
@@ -110,7 +121,10 @@ async function sendSpeech(team, file) {
     ...($('up-self-l').hidden ? {} : { self: $('up-self').value }),
     ...($('up-coach-l').hidden ? {} : { coach: $('up-coach').value }),
     ...(speaker ? { user: +speaker } : {}),
-    language,
+    ...(file ? { language } : { recording: false }),
   });
-  await sendRecording('/speeches/' + id, file);
+  if (file)
+    await sendRecording('/speeches/' + id, file, percent => {
+      if ($('up-send')) $('up-send').textContent = uploading(percent);
+    });
 }

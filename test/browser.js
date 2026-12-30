@@ -13,7 +13,7 @@ const fs = require('node:fs');
 
 const dir = tempDir('browser'),
   site = sharedSite(transcriber(dir, 2000)); // 2 seconds, so the test opens the speech before it is ready
-const { open, signIn, noErrors } = browserPage(site);
+const { open, signIn, signInHere, noErrors } = browserPage(site);
 test.after(() => removeDir(dir));
 
 // Without the tutorial, which would cover the page. browser-tour.js tests that.
@@ -738,7 +738,7 @@ Una practises.
   await page.locator('#recent-' + first).click();
   const comments = page.locator('.read .toggle').first();
   await comments.waitFor();
-  assert.equal(await comments.evaluate(b => b.computedStyleMap().get('border-top-width').toString()), '0px');
+  assert.equal(await comments.evaluate(b => b.ownerDocument.defaultView.getComputedStyle(b).borderTopWidth), '0px');
   noErrors(page);
 
   const boss = await open();
@@ -841,5 +841,193 @@ test('speaker points are asked only for rounds 1 to 9, and a cancelled dialog do
   await dialogStays();
   await page.locator('#dir-auto').click();
   await page.locator('#dlg').waitFor({ state: 'hidden' });
+  noErrors(page);
+});
+
+test('Back, reload and links keep the place, and the site opens where it was left', async () => {
+  const coach = await signUp('nav-coach', 'coach'),
+    pupil = await signUp('nav-pupil', 'speaker');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'Navigators', emails: [pupil.me.email] }));
+  const speech = site.addSpeech(pupil.id, {
+    transcript: 'The words of round two.',
+    tournament: 'City Open',
+    tournament_date: '2026-03-01',
+    round: '2',
+  });
+
+  // A link to a speech leads there after signing in
+  const page = await open(`/#team-${team}/speeches/${speech}`);
+  await signInHere(page, pupil);
+  const text = page.getByText('The words of round two.');
+  await text.waitFor();
+  await page.reload();
+  await text.waitFor();
+
+  // The tabs, the tournament and the speech are steps that Back goes through
+  await page.locator('#view-training').click();
+  await page.locator('#list-debates').waitFor();
+  await page.locator('#view-speeches').click();
+  await page.locator('#tour-0').click();
+  await page.locator('#round-' + speech).click();
+  await text.waitFor();
+  await page.goBack();
+  await page.locator('#round-' + speech).waitFor();
+  assert.equal(await text.count(), 0);
+  await page.goBack();
+  await page.locator('#tour-0').waitFor();
+  await page.goBack();
+  await page.locator('#list-debates').waitFor();
+  assert.match(page.url(), new RegExp(`#team-${team}/training$`));
+  await page.goForward();
+  await page.locator('#tour-0').waitFor();
+
+  // Without an address the site opens where it was left
+  await page.goto(site.root + '/#profile');
+  await page.getByRole('heading', { name: 'Your profile' }).waitFor();
+  await page.goto(site.root + '/');
+  await page.locator('#tour-0').waitFor();
+  assert.match(page.url(), new RegExp(`#team-${team}/speeches$`));
+
+  // A speech that is not there shows the list, and the address follows
+  await page.evaluate(`location.hash = '#team-${team}/speeches/999999'`);
+  await page.locator('#tour-0').waitFor();
+  await page.waitForURL(new RegExp(`#team-${team}/speeches$`));
+  noErrors(page);
+});
+
+test('speech homework: the coach sets it for everyone, and a pupil ticks it', async () => {
+  const coach = await signUp('hw-coach', 'coach'),
+    pupil = await signUp('hw-ana', 'speaker'),
+    second = await signUp('hw-ben', 'speaker');
+  const { id: team } = await ok(
+    coach('POST', '/teams', { name: 'Homework', emails: [pupil.me.email, second.me.email] }),
+  );
+  const page = await open(`/#team-${team}/training`);
+  await signInHere(page, coach);
+  await page.locator('#add-homework').click();
+  await page.locator('#f-motion').fill('This house would ban zoos');
+  await page.locator('#save').click();
+  await page.locator('#err').getByText('Choose at least one pupil.').waitFor();
+  await page.locator('#f-pupils-all').check();
+  await page.locator('#save').click();
+  await page.locator('#list-homework').getByText('Done by 0 of 2').waitFor();
+
+  const ana = await open(`/#team-${team}/training`);
+  await signInHere(ana, pupil);
+  await ana.locator('#list-homework input[type=checkbox]').check();
+  await ana.locator('#toast').getByText('Marked as done for you.').waitFor();
+  await ana.locator('#list-homework li.done').count();
+  if (process.env.SHOTS) {
+    await page.reload();
+    await page.locator('#list-homework').getByText('Done by 1 of 2').click();
+    await page.screenshot({ path: process.env.SHOTS + '/homework-wide.png' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: process.env.SHOTS + '/homework-phone.png', fullPage: true });
+    await page.locator('#add-homework').click();
+    await page.screenshot({ path: process.env.SHOTS + '/homework-dialog.png' });
+  }
+  noErrors(page);
+  noErrors(ana);
+});
+
+test('a speech is logged without a recording, and gets one later', async () => {
+  const pupil = await signUp('log-ana', 'speaker'),
+    coach = await signUp('log-coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'Loggers', emails: [pupil.me.email] }));
+  const page = await open(`/#team-${team}/upload`);
+  await signInHere(page, pupil);
+  await page.locator('#up-send').getByText('Save without recording').click();
+  await page.locator('#up-err').getByText('Fill in the motion').waitFor();
+  await page.locator('#d-motion').fill('This house would log rounds');
+  await page.locator('#up-send').click();
+  await page.locator('#toast').getByText('Saved without a recording.').waitFor();
+  await page.locator('[id^=recent-]').first().click();
+  await page.getByText('No recording', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Edit transcript' }).count(), 0);
+
+  await page.getByRole('button', { name: 'Add recording' }).click();
+  await page.locator('#save').click();
+  await page.locator('#err').getByText('Choose a recording.').waitFor();
+  await page.locator('#f-file').setInputFiles({
+    name: 'late.mp3',
+    mimeType: 'audio/mpeg',
+    buffer: Buffer.from('Better late than never.'),
+  });
+  // The button counts how much of the file has been sent
+  const seen = page.evaluate(
+    () =>
+      new Promise(resolve => {
+        const button = globalThis.document.getElementById('save'),
+          texts = [];
+        new globalThis.MutationObserver(() => texts.push(button.textContent) && resolve(texts)).observe(button, {
+          childList: true,
+        });
+      }),
+  );
+  await page.locator('#save').click();
+  assert.match((await seen).join(), /Uploading…/);
+  await page.getByText('Better late than never.').waitFor({ timeout: 45000 });
+  noErrors(page);
+});
+
+test('an open speech: deleting it, feedback while on another tab, and a cancelled upload', async () => {
+  const pupil = await signUp('open-ana', 'speaker'),
+    coach = await signUp('open-coach', 'coach');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'Openers', emails: [pupil.me.email] }));
+  const add = round =>
+    site.addSpeech(pupil.id, {
+      tournament: 'City Open',
+      tournament_date: '2026-03-01',
+      round,
+      transcript: 'T' + round,
+    });
+  const first = add('1'),
+    second = add('2');
+  const fresh = async () => (await ok(pupil('GET', '/me'))).teams[0].fresh;
+  const page = await open(`/#team-${team}/speeches/${first}`);
+  await signInHere(page, pupil);
+  await page.getByText('T1', { exact: true }).waitFor();
+
+  // Feedback that arrives while the reader is on another tab stays new until they look at the speech
+  await page.locator('#view-upload').click();
+  await page.locator('#up-send').waitFor();
+  await ok(coach('PATCH', '/speeches/' + first, { coach: 'Slower.' }));
+  const looked = page.waitForResponse(r => r.url().endsWith(`/teams/${team}/speeches`));
+  await page.evaluate("dispatchEvent(new HashChangeEvent('hashchange'))"); // loads the page again, as polling does
+  await looked;
+  await page.waitForLoadState('networkidle');
+  assert.equal(await fresh(), 1);
+  await page.goBack();
+  await page.getByText('Slower.').waitFor();
+  await until(async () => (await fresh()) === 0, 'Marking it as seen');
+
+  // Cancel an upload, then open another dialog: the old upload leaves its button alone
+  const { id: third } = await ok(pupil('POST', `/teams/${team}/speeches`, { recording: false, round: '3' }));
+  await page.goto(page.url().replace(/#.*/, `#team-${team}/speeches/${third}`));
+  await page.reload();
+  await page.evaluate(() => {
+    globalThis.XMLHttpRequest.prototype.send = function () {
+      globalThis.held = this;
+    };
+  });
+  await page.getByRole('button', { name: 'Add recording' }).click();
+  await page.locator('#f-file').setInputFiles({ name: 'a.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('x') });
+  await page.locator('#save').click();
+  await page.waitForFunction('!!globalThis.held');
+  await page.locator('#cancel').click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  const before = await page.locator('#save').textContent();
+  await page.evaluate('globalThis.held.upload.onprogress({ lengthComputable: true, loaded: 45, total: 100 })');
+  assert.equal(await page.locator('#save').textContent(), before);
+  await page.locator('#cancel').click();
+
+  // Deleting a speech leads back to its tournament
+  await page.goto(page.url().replace(/#.*/, `#team-${team}/speeches/${second}`));
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.locator('#save').click();
+  await page.locator('#round-' + first).waitFor();
+  await page.waitForLoadState('networkidle');
+  assert.equal(await page.locator('#round-' + first).count(), 1);
+  assert.match(page.url(), /speeches\/t\//);
   noErrors(page);
 });

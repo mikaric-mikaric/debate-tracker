@@ -64,6 +64,10 @@ Chrome and Edge can install the site as an app, from the menu of the browser. On
 
 An app that was installed before version 1.40.1 still shows the address bar: remove it and install it again.
 
+## Addresses
+
+Each team, tab, tournament and speech has its own address, so the browser's Back and Reload buttons work, and a copied address opens the same place (for someone who is not signed in, after signing in). Opened without an address, the site goes to the team and tab used last in that browser.
+
 ## Groups
 
 A group is like a team for a class: one coach and from 5 to 30 students. Whether it is a team or a group is chosen when it is created, and it stays that way.
@@ -75,7 +79,9 @@ A group is like a team for a class: one coach and from 5 to 30 students. Whether
 
 ## Training
 
-The **Training** tab has the debates to watch, the learning materials, and each speaker's skills. Each speaker sees only their own box on a debate or material. The coach sees how many have finished it (Done by 1 of 3); opening that shows everyone's box. The filters (Left for…, Done by everyone) still show everyone's progress.
+The **Training** tab has the speech homework, the debates to watch, the learning materials, and each speaker's skills. Each speaker sees only their own box on a debate or material. The coach sees how many have finished it (Done by 1 of 3); opening that shows everyone's box. The filters (Left for…, Done by everyone) still show everyone's progress.
+
+**Speech homework** asks for a speech on a motion, by a date if there is one. The coach chooses which speakers or students get it (**Everyone** ticks them all). It is ticked as done when a pupil uploads or logs a speech with the same motion (capital letters and spaces may differ) after it was set. The pupil, the coach and admins can also tick or clear it by hand, for example when the motion was typed differently. Its due date shows in **Due next**, the calendar, the calendar link and the reminder emails.
 
 New teams start with the **default skills**, which an admin sets in the control panel and can put in order. Each team gets its own copy: its coach can change or delete those skills, and later changes to the default list do not change teams that already exist. The list is empty until an admin fills it.
 
@@ -83,10 +89,16 @@ Skill levels go from 1 to 10. When version 1.16 starts for the first time, level
 
 ## Speeches
 
-Two tabs are for speeches, and a **Timer** button for the [timer](#timer) is beside **Upload speech**. Uploading works when speech transcription is on (see [hosting.md](hosting.md#speech-transcription-optional)).
+A speech does not need a recording: without one, fill in at least the motion, tournament, round, notes or feedback and press **Save without recording**. That works also where transcription is off. **Add recording** on the speech adds one later, which then gets its transcript; it also lets you try again after a transcription that failed.
 
-- **Upload speech**: the first tab, and the one a team page opens on, since adding a speech is what people do most. It always stays in view; when the other tabs do not fit, they scroll sideways with arrows at their ends. On phones it is a row of its own, and pressing it moves the page down to its form. The form takes a recording, and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated and there are no speaker points. These names are the same in every language.
+While a recording is sent, the button shows how much of it has gone, in percent. One that waits to be transcribed says how many recordings are ahead of it; people with an account go before guests.
+
+Two tabs are for speeches, and a **Timer** button for the [timer](#timer) is beside **Upload speech**. Uploading works when speech transcription is on (see [hosting.md](hosting.md#speech-transcription-optional)). The speech model is told to expect the motion, its info slide (from the motion bank), the speaker's and partners' names and, for English and Serbian, Croatian or Bosnian, common debate words, so it makes fewer mistakes in them. Writing the motion and choosing the language before uploading therefore gives a better transcript.
+
+- **Upload speech**: the first tab, and the one a team page opens on, since adding a speech is what people do most. It always stays in view; when the other tabs do not fit, they scroll sideways with arrows at their ends. On phones it is a row of its own, and pressing it moves the page down to its form. The form takes a recording (or none, see below), and optionally the tournament, its date, the round (1 to 9, or OF, QF, SF, GF, ESLQF, ESLSF, ESLF, EFLSF, EFLF, NSF, NF), the position (PM, DPM, LO, DLO, GM, GW, OM, OW), the result, the speaker points (50 to 100) and the motion. Rounds 1 to 9 are placed 1st to 4th. Any other round is an outround, where the result is advanced or eliminated and there are no speaker points. These names are the same in every language.
 - **Speeches**: the three newest speeches at the top (a speaker's own; for a coach, the team's), then the tournaments, newest first, then the rounds of the chosen tournament. Speeches without a tournament are under Practice. A speech has a self-study note by the speaker, feedback by the coach, and comments on single paragraphs, which sit beside the text on wide screens.
+
+**New marks.** A finished speech is marked **New** for the team's coach until they open it, and for the speaker while it has feedback they have not seen: the coach's feedback, or a comment by the coach, a teammate or a visitor. The number of new speeches shows on the Speeches tab and after the team's name in the menu at the top. Admins who do not coach a team see no marks, and speeches from before the account existed are never new.
 
 **Download my speeches** (coaches: **Download speeches**) at the bottom of the Speeches tab saves speeches as files. The choices are:
 

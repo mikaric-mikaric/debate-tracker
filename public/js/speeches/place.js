@@ -1,6 +1,7 @@
 // Where the Speeches tab is: at the list of tournaments, in one tournament, or at one speech. Also the full speeches
 // (transcript, notes, comments) that were opened, because the list has only their details.
-import { $, api, redraw, refresh, toast } from '../core.js';
+import { $, api, redraw, refresh, state, toast, visit } from '../core.js';
+import { drawHeader } from '../header.js';
 
 export const place = { tournament: null, speech: null }; // a group's key, a speech's number, or neither
 const opened = new Map();
@@ -9,11 +10,20 @@ export const fullSpeech = id => opened.get(id);
 const go = where => Object.assign(place, { tournament: null, speech: null }, where);
 export const toTournaments = () => go({});
 export const toTournament = key => go({ tournament: key });
-// Another team was opened
+// Another team was opened. The speech that the address names stays.
 export function startAgain() {
-  toTournaments();
-  opened.clear();
+  for (const id of opened.keys()) if (id !== place.speech) opened.delete(id);
 }
+// The place in the address, after the tab: a speech's number, or t/ and a tournament's key
+export function at(rest = '') {
+  let tournament = null;
+  try {
+    if (rest.startsWith('t/')) tournament = decodeURIComponent(rest.slice(2));
+  } catch {} // a link that was cut short
+  go({ tournament, speech: /^\d+$/.test(rest) ? Number(rest) : null });
+}
+export const where = () =>
+  place.speech ? String(place.speech) : place.tournament ? 't/' + encodeURIComponent(place.tournament) : '';
 export function forgetSpeech(id, tournament) {
   opened.delete(id);
   toTournament(tournament);
@@ -27,7 +37,7 @@ export async function openSpeech(s) {
     return toast(e.message);
   }
   go({ speech: s.id });
-  redraw();
+  visit();
   scrollTo(0, $('speeches').offsetTop - 20);
   $('back-talk')?.focus();
 }
@@ -43,10 +53,29 @@ export const followChanges = list =>
     list
       .filter(s => {
         const full = opened.get(s.id);
-        return full ? full.rev !== s.rev || full.words !== s.words : place.speech === s.id && s.status === 'done';
+        // s.fresh: feedback that rev does not count, such as the coach's notes
+        return full
+          ? s.fresh || full.rev !== s.rev || full.words !== s.words
+          : place.speech === s.id && s.status === 'done';
       })
       .map(s => fetchSpeech(s.id)),
   );
+// The reader has this speech in front of them: takes the "new" mark off it, and counts the teams' new speeches again
+export async function markSeen(s) {
+  if (!s.fresh) return;
+  s.fresh = false;
+  try {
+    await api('PUT', `/speeches/${s.id}/seen`);
+    const { teams } = await api('GET', '/me');
+    state.teams = teams;
+    if (state.cur) {
+      drawHeader();
+      redraw();
+    }
+  } catch (e) {
+    toast(e.message);
+  }
+}
 // What was open may be gone: deleted, or its speaker left the team
 export function checkPlace(list, inGroup) {
   if (place.speech && !list.some(s => s.id === place.speech)) toTournaments();
