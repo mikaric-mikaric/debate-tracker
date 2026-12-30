@@ -181,6 +181,7 @@
 }
 #skills li {
   padding: 20px 0 14px;
+  row-gap: 4px; /* a speaker's name stays close to the skill's */
 }
 #skills li.none {
   display: block;
@@ -210,8 +211,8 @@
 .seg > i {
   flex: 1;
   min-width: 0;
-  min-height: 48px;
-  height: 48px;
+  min-height: 36px;
+  height: 36px;
   padding: 0 2px;
   display: flex;
   align-items: center;
@@ -293,7 +294,11 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 36px;
+  min-height: 24px;
+}
+/* The note button is as easy to hit as before, without making the line with the name taller */
+#skills .lv .lv-top .ic {
+  margin-block: -6px;
 }
 /* The Skills panel's wrapper takes no room when Skills are not shown */
 .bench-in {
