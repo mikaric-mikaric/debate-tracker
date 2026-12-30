@@ -1129,6 +1129,14 @@ test('a speaker sees only what is left of a list until they unfold it, and a coa
   await signInHere(other, coach);
   await other.locator('#list-debates').getByText('Seen already').waitFor();
   assert.equal(await other.locator('#fold-debates').count(), 0);
+  // The panel is inside the lists' <main>, and must not pick up their grey text and lines
+  const skillText = () =>
+    other.locator('#skills li.none').evaluate(e => e.ownerDocument.defaultView.getComputedStyle(e).color);
+  assert.notEqual(await skillText(), 'rgb(68, 68, 68)');
+  assert.equal(
+    await skillText(),
+    await other.locator('#bench').evaluate(e => e.ownerDocument.defaultView.getComputedStyle(e).color),
+  );
   noErrors(page);
   noErrors(other);
 });

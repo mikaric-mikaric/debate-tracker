@@ -47,36 +47,36 @@
   overflow-y: auto;
   padding-right: 8px;
 }
-#lists li {
+#lists :where(section) li {
   padding: 34px 0 22px;
   border-top: 1px solid var(--line);
 }
-#lists li:first-child {
+#lists :where(section) li:first-child {
   border-top: 0;
 }
-#lists li.none {
+#lists :where(section) li.none {
   color: var(--soft);
   padding: 34px 0;
 }
 /* Inline, so the strike can run along every line of a long motion */
-#lists b {
+#lists :where(section) b {
   font-size: 21px;
   line-height: 1.35;
   font-weight: 700;
   overflow-wrap: anywhere;
   background: linear-gradient(currentColor, currentColor) 0 56%/0 2px no-repeat;
 }
-#lists .done b {
+#lists :where(section) .done b {
   color: var(--soft);
   background-size: 100% 2px;
 }
-#lists li a {
+#lists :where(section) li a {
   display: table;
   font-weight: 600;
   overflow-wrap: anywhere;
   padding: 8px 0;
 }
-#lists a:hover,
+#lists :where(section) a:hover,
 #record a:hover {
   text-decoration-color: var(--hot);
 }
@@ -87,7 +87,7 @@
   max-width: 62ch;
 }
 /* A material that is a Markdown or text file: its Read button on a line of its own, like a link */
-#lists li .read-item {
+#lists :where(section) li .read-item {
   display: table;
   margin: 8px 0;
 }
@@ -139,7 +139,7 @@
   font-weight: 650;
   margin: 6px 0;
 }
-#lists .late strong,
+#lists :where(section) .late strong,
 .due.late {
   justify-self: start;
   width: fit-content;

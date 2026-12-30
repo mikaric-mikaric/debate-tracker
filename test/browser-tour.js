@@ -160,7 +160,8 @@ test('an admin gets no tutorial, and people with a temporary password get it aft
   assert.equal(await admin.locator('#tour').count(), 0);
   await admin.locator('#help').click();
   const titles = await readAll(admin);
-  assert.deepEqual(titles.slice(0, 6), ['Teams', 'Default skills', 'Tab order', 'People', 'Guest speeches', 'Backup']);
+  const panel = ['Teams', 'Default skills', 'Tab order', 'Training tab order', 'People', 'Guest speeches', 'Backup'];
+  assert.deepEqual(titles.slice(0, panel.length), panel);
   noErrors(admin);
 });
 
