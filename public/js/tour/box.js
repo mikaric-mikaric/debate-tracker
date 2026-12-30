@@ -1,5 +1,5 @@
 // Explains the page in small boxes, one after another: the screen goes dark, except for the part that the box is about.
-// The question mark in the header (help.js) and the tutorial (tutorial.js) use it. A step is an object:
+// The question mark in the footer (help.js) and the tutorial (tutorial.js) use it. A step is an object:
 //   at        a CSS selector of the part to light up, or a list of them: the first one that is in view on the page counts
 //   title     a phrase
 //   text      a phrase; {0}, {1}… in it are the names of buttons and tabs, in bold

@@ -1,5 +1,5 @@
 // The Upload speech tab. Its form is made once for each team, so what is typed stays when the page refreshes itself.
-import { $, api, el, field, refresh, select, state, toast, tr, you, visit } from '../core.js';
+import { $, api, el, field, refresh, select, state, today, toast, tr, you, visit } from '../core.js';
 import { pastHeader } from '../team/tab-row.js';
 import { detailRows, detailValues } from './details.js';
 import { toTournaments } from './place.js';
@@ -55,6 +55,22 @@ function makeForm() {
   );
   offerNotes();
   nameButton();
+}
+// The shortcut on speech homework: opens this tab with the homework's motion, today's date and the pupil filled in.
+// What else was typed or chosen stays.
+export async function uploadFor(motion, pupil) {
+  state.tab = upload.name;
+  visit();
+  await refresh(); // the form's details come with the list of speeches
+  if (state.tab !== upload.name || !$('d-motion')) return;
+  $('d-motion').value = motion;
+  $('d-tournament').value = tr`Homework speeches`;
+  $('d-tdate').value = today();
+  if ($('up-user')) {
+    $('up-user').value = pupil;
+    offerNotes();
+  }
+  scrollTo(0, $('upload').offsetTop - 20);
 }
 // Without a recording, the speech is only logged
 const chosen = () => !!$('up-file').files.length;

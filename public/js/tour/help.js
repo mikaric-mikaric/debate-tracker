@@ -1,4 +1,4 @@
-// The question mark in the header: explains the page that is open. Every step of every page is in one list, and those
+// The question mark in the footer: explains the page that is open. Every step of every page is in one list, and those
 // whose part is on the page now are shown. So a new part of a page needs only a step in the right file in steps/.
 import { $, phrase, state, tr } from '../core.js';
 import { explain, isOnPage } from './box.js';

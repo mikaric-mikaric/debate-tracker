@@ -16,8 +16,9 @@ import {
   updateRows,
   you,
 } from '../core.js';
+import { uploadFor } from '../speeches/upload.js';
 import { editIcons } from './icons.js';
-import { allDone, askedOf, byDue, dueText, isLate, view } from './lists.js';
+import { allDone, askedOf, byDue, dueText, isLate, view, waiting } from './lists.js';
 import { ticks, whoTicks } from './ticks.js';
 
 const day = ms => new Date(ms).toLocaleDateString('sv'); // YYYY-MM-DD here
@@ -60,7 +61,8 @@ export function drawHomework() {
 
 function row(h) {
   const asked = askedOf(h),
-    mine = whoTicks().filter(s => h.pupils.includes(s.id));
+    mine = whoTicks().filter(s => h.pupils.includes(s.id)),
+    [next] = waiting(h); // a speaker: themselves; a coach: the first pupil who still has to give the speech
   return el(
     'li',
     { className: asked.length && allDone(h) ? 'done' : '' },
@@ -77,6 +79,15 @@ function row(h) {
     mine.length || state.cur.manage
       ? null
       : el('p', { className: 'soft', textContent: tr`For ${asked.map(you).join(', ')}` }),
+    next
+      ? el('button', {
+          className: 'mini upload-it',
+          id: 'wu' + h.id,
+          textContent: tr`Upload speech`,
+          ariaLabel: tr`Upload a speech on ${h.motion}`,
+          onclick: () => uploadFor(h.motion, next.id),
+        })
+      : null,
     ...ticks({
       id: 'w' + h.id,
       done: h.done,

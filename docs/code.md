@@ -141,7 +141,7 @@ In queries, write one `?` for each value. Never put values into the text of the 
 
 ### An explanation of a part of a page
 
-The question mark in the header and the tutorial show the steps in `public/js/tour/steps/`. A step has a CSS selector of the part it lights up, a title and one or two sentences; `tour/box.js` describes all it can have. The question mark (`tour/help.js`) shows every step whose part is on the page at that moment, so a new part of a page needs only a step in the right file. The tutorial (`tour/tutorial.js`) has a list of its own for each role. When you rename an id or class, look for it in `tour/` too: a step whose part is gone is left out without an error.
+The question mark in the footer and the tutorial show the steps in `public/js/tour/steps/`. A step has a CSS selector of the part it lights up, a title and one or two sentences; `tour/box.js` describes all it can have. The question mark (`tour/help.js`) shows every step whose part is on the page at that moment, so a new part of a page needs only a step in the right file. The tutorial (`tour/tutorial.js`) has a list of its own for each role. When you rename an id or class, look for it in `tour/` too: a step whose part is gone is left out without an error.
 
 ### A text
 

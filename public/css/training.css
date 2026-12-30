@@ -96,6 +96,36 @@
   flex-wrap: wrap;
   align-items: center;
 }
+/* A list that is folded to what the reader has left: tighter, with the link and the box on one line. "Not watched" says
+   nothing there, because every row in it is one. Very narrow phones keep them one under another. */
+#lists ul.short li {
+  padding: 18px 0 8px;
+}
+#lists ul.short li.none {
+  padding: 34px 0;
+}
+@media (min-width: 360px) {
+  #lists ul.short li:not(.none) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 32px;
+  }
+  #lists ul.short li > * {
+    flex: 0 0 100%;
+  }
+  #lists ul.short li > :is(a, .read-item, .tick) {
+    flex: 0 1 auto;
+    order: 1;
+    margin: 0;
+  }
+  #lists ul.short li > .read-item ~ :not(.tick) {
+    order: 2; /* the open file is under the line with its button */
+  }
+  #lists ul.short .tick small {
+    display: none;
+  }
+}
 /* A thin line under the Debates to watch and Learning materials headings */
 #lists > section > .row {
   padding-bottom: 18px;
@@ -156,6 +186,10 @@
 /* ---------- speech homework ---------- */
 #homework {
   grid-column: 1/-1;
+}
+#lists .upload-it {
+  display: table;
+  margin: 2px 0;
 }
 /* ---------- the panel with the skills ---------- */
 #bench {

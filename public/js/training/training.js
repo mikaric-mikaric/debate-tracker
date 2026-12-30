@@ -128,6 +128,7 @@ function drawList(name) {
   for (const button of $('tabs-' + name).children)
     button.setAttribute('aria-pressed', button.dataset.filter === String(filter));
   drawProgress(name, items);
+  $('list-' + name).classList.toggle('short', short); // tighter rows, see training.css
   updateRows(
     $('list-' + name),
     // A row looks different on another day, in another filter and with its file open, so they are part of what it is
