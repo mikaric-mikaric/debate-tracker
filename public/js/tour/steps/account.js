@@ -66,6 +66,13 @@ export const panel = {
     title: phrase('Tab order'),
     text: phrase('The arrows change the order of the tabs on every team page, for everyone.'),
   },
+  sections: {
+    at: '#ad-sections',
+    title: phrase('Training tab order'),
+    text: phrase(
+      'The arrows change the order of the sections on the Training tab. Save order asks which teams get it.',
+    ),
+  },
   people: {
     at: '#ad-people',
     title: phrase('People'),

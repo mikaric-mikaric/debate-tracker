@@ -79,7 +79,7 @@ A group is like a team for a class: one coach and from 5 to 30 students. Whether
 
 ## Training
 
-The **Training** tab has the speech homework, the debates to watch, the learning materials, and each speaker's skills. Each speaker sees only their own box on a debate or material. The coach sees how many have finished it (Done by 1 of 3); opening that shows everyone's box. The filters (Left for…, Done by everyone) still show everyone's progress.
+The **Training** tab has the speech homework, the debates to watch, the learning materials, and each speaker's skills. For a speaker, Debates to watch and Learning materials start folded: they show only what that speaker has not done yet. **Show all** unfolds a list, **Show only what is left** folds it again, and the choice is kept on the account. A coach always sees the whole list. Each speaker sees only their own box on a debate or material. The coach sees how many have finished it (Done by 1 of 3); opening that shows everyone's box. The filters (Left for…, Done by everyone) still show everyone's progress.
 
 **Speech homework** asks for a speech on a motion, by a date if there is one. The coach chooses which speakers or students get it (**Everyone** ticks them all). It is ticked as done when a pupil uploads or logs a speech with the same motion (capital letters and spaces may differ) after it was set. The pupil, the coach and admins can also tick or clear it by hand, for example when the motion was typed differently. Its due date shows in **Due next**, the calendar, the calendar link and the reminder emails.
 
@@ -211,6 +211,8 @@ Links have a long secret part, so only people who were given them find them. Not
 Anyone who can open the site can sign up with a name, email and password, as a speaker or a coach. Nobody can sign up as an admin. A coach then creates a team or a group by entering the email addresses of its speakers, one per line. They need accounts first. Speakers do not have to accept.
 
 An admin can give a team to another coach, or change its pupils, with **Edit** in the control panel. Its debates, materials, files and motions stay with the team, whoever added them; what was shared outside the team moves to the new coach's page of shared materials. The control panel's **Tab order** sets the order of the tabs on every team page, for everyone; Upload speech and Timer always stay first. People see a new order the next time they open the site.
+
+**Training tab order** puts Due next, Speech homework, Debates to watch, Learning materials and Skills in order. **Save order** asks who gets it: only teams and groups made from now on, or every one of them at once. Debates and materials stand side by side when they are next to each other in the order.
 
 Without email (see [hosting.md](hosting.md#email-optional)), the app cannot check that an address belongs to the person who signs up, so coaches should confirm addresses with their pupils. An admin then resets forgotten passwords in the control panel.
 

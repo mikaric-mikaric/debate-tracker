@@ -54,6 +54,7 @@ test('coach and speaker: team, debate, speech, comment and calendar', async () =
   const ana = await open();
   await signIn(ana, 'ana@x.org', 'long-password-1');
   await ana.locator('#view-training').click();
+  await ana.locator('#fold-debates').click(); // to keep seeing what is ticked
   const box = ana.locator('#list-debates input[type=checkbox]:not([disabled])');
   await box.check();
   await ana.locator('#toast').getByText('Watched by you.').waitFor();
@@ -301,6 +302,7 @@ test('the text of .txt and .md files is edited in References and on a learning m
   const speaker = await open();
   await signIn(speaker, 'kim@x.org', 'long-password-1');
   await speaker.locator('#view-training').click();
+  await speaker.locator('#fold-materials').click(); // Kim has completed it, so it was folded away
   await speaker.locator('#ir-' + item).click();
   await speaker.locator(`#iv-${item}-view .plain`).waitFor();
   assert.equal(await speaker.locator(`#iv-${item}-edit`).count(), 0);
@@ -735,10 +737,30 @@ Una practises.
   // The choice between .md and .txt has a border; the comment buttons of a speech on a phone have none
   await page.locator('#cancel').waitFor({ state: 'hidden' });
   await page.setViewportSize({ width: 390, height: 800 });
+  // Opening a speech with new feedback marks it as seen. That answer is held back until its comments are open.
+  let answer;
+  const slow = new Promise(resolve => (answer = resolve));
+  await page.route('**/seen', async route => {
+    await slow;
+    await route.continue();
+  });
   await page.locator('#recent-' + first).click();
   const comments = page.locator('.read .toggle').first();
   await comments.waitFor();
   assert.equal(await comments.evaluate(b => b.ownerDocument.defaultView.getComputedStyle(b).borderTopWidth), '0px');
+  await comments.click();
+  const button = await comments.elementHandle(),
+    counted = page.waitForResponse('**/api/me');
+  answer();
+  await counted;
+  await page.waitForLoadState('networkidle');
+  assert.equal(await button.evaluate(b => b.isConnected), true, 'the speech was not drawn again');
+  assert.equal(await page.locator('.read aside.open').count(), 1);
+  // A new comment does draw it again, and the open comments stay open
+  await ok(coach('POST', `/speeches/${first}/comments`, { text: 'And louder.', paragraph: 0 }));
+  await page.evaluate("dispatchEvent(new HashChangeEvent('hashchange'))");
+  await page.getByText('And louder.').waitFor();
+  assert.equal(await page.locator('.read aside.open').count(), 1);
   noErrors(page);
 
   const boss = await open();
@@ -1030,4 +1052,108 @@ test('an open speech: deleting it, feedback while on another tab, and a cancelle
   assert.equal(await page.locator('#round-' + first).count(), 1);
   assert.match(page.url(), /speeches\/t\//);
   noErrors(page);
+});
+
+test('switching the language does not move anything in the menu', async () => {
+  const coach = await signUp('wide-coach', 'coach');
+  const page = await open();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signIn(page, coach.me.email, coach.password);
+  await page.locator('#me').waitFor();
+  const seen = [];
+  for (const i of [0, 1, 2]) {
+    await page.locator('.lang label').nth(i).click();
+    await page.waitForLoadState('networkidle');
+    seen.push(
+      await page
+        .locator('#nav .rest > :visible, #nav')
+        .evaluateAll(all => all.map(e => [e.offsetWidth, e.offsetHeight].join('x')).join(' ')),
+    );
+  }
+  assert.deepEqual(seen, [seen[0], seen[0], seen[0]]);
+  noErrors(page);
+});
+
+test('the admin puts the Training tab in order, and teams follow', async () => {
+  const coach = await signUp('order-coach', 'coach'),
+    boss = await site.admin();
+  await signUp('order-ana', 'speaker');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'Orderly', emails: ['order-ana@x.org'] }));
+  await ok(boss('PUT', '/me/tutorial', { seen: 2 }));
+  const admin = await open('/#admin');
+  await signInHere(admin, boss);
+  await admin.locator('#sec-up-skills').click();
+  await admin.locator('#sec-up-skills:focus').waitFor();
+  await admin.locator('#sections-unsaved').waitFor();
+  // Left without saving: the panel shows the order that is in force again
+  await admin.evaluate("location.hash = '#profile'");
+  await admin.locator('#ad-sections').waitFor({ state: 'detached' });
+  await admin.evaluate("location.hash = '#admin'");
+  await admin.locator('#ad-sections').waitFor();
+  assert.equal(await admin.locator('#sections-unsaved').count(), 0);
+  assert.equal((await admin.locator('#ad-sections tbody tr').last().textContent()).includes('Skills'), true);
+  await admin.locator('#sec-up-skills').click();
+  await admin.locator('#sec-up-skills:focus').waitFor();
+  await admin.locator('#save-sections').click();
+  await admin.getByRole('button', { name: 'Every team now' }).click();
+  await admin.locator('#save').click();
+  await admin.locator('#dlg').waitFor({ state: 'hidden' });
+
+  const page = await open(`/#team-${team}/training`);
+  await signInHere(page, coach);
+  await page.locator('#bench').waitFor();
+  // Skills moved up by one: before the learning materials
+  const headings = await page.locator('#lists > section h2, #heads h3:first-child').allTextContents();
+  assert.deepEqual(headings.slice(-3), ['Debates to watch', 'Skills', 'Learning materials']);
+  noErrors(page);
+  noErrors(admin);
+  await ok(
+    boss('PUT', '/admin/sections', { sections: ['due', 'homework', 'debates', 'materials', 'skills'], everyone: true }),
+  );
+});
+
+test('a speaker sees only what is left of a list until they unfold it, and a coach sees all of it', async () => {
+  const coach = await signUp('fold-coach', 'coach'),
+    ana = await signUp('fold-ana', 'speaker');
+  const { id: team } = await ok(coach('POST', '/teams', { name: 'Folders', emails: ['fold-ana@x.org'] }));
+  const add = motion => ok(coach('POST', '/items', { teams: [team], kind: 'debate', link: 'youtu.be/a', motion }));
+  await add('Seen already');
+  await add('Still to see');
+  const { debates } = await ok(coach('GET', '/teams/' + team));
+  const seen = debates.find(d => d.motion === 'Seen already').id;
+  await ok(ana('PUT', `/items/${seen}/done/${ana.id}`, { date: '2026-03-01' }));
+
+  const page = await open(`/#team-${team}/training`);
+  await signInHere(page, ana);
+  const list = page.locator('#list-debates');
+  await list.getByText('Still to see').waitFor();
+  assert.equal(await list.getByText('Seen already').count(), 0);
+  assert.equal(await page.locator('#tabs-debates').isVisible(), false);
+  await page.locator('#fold-debates').click();
+  await list.getByText('Seen already').waitFor();
+  assert.equal(await page.locator('#tabs-debates').isVisible(), true);
+  await page.reload();
+  await list.getByText('Seen already').waitFor(); // the account remembers it
+
+  // A filter chosen while unfolded does not strip the rows of a folded list
+  await page.locator('#tabs-debates button[data-filter=done]').click();
+  await page.locator('#fold-debates').click();
+  await list.getByText('Still to see').waitFor();
+  assert.equal(await list.locator('input[type=checkbox]').count(), 1);
+  await page.locator('#fold-debates').click();
+
+  const other = await open(`/#team-${team}/training`);
+  await signInHere(other, coach);
+  await other.locator('#list-debates').getByText('Seen already').waitFor();
+  assert.equal(await other.locator('#fold-debates').count(), 0);
+  // The panel is inside the lists' <main>, and must not pick up their grey text and lines
+  const skillText = () =>
+    other.locator('#skills li.none').evaluate(e => e.ownerDocument.defaultView.getComputedStyle(e).color);
+  assert.notEqual(await skillText(), 'rgb(68, 68, 68)');
+  assert.equal(
+    await skillText(),
+    await other.locator('#bench').evaluate(e => e.ownerDocument.defaultView.getComputedStyle(e).color),
+  );
+  noErrors(page);
+  noErrors(other);
 });

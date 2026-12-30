@@ -72,6 +72,7 @@ function sort(comments, paragraphs) {
   return { beside, general };
 }
 
+const shown = new Set(); // paragraphs whose comments are open on a phone, so that drawing again keeps them open
 function paragraph(s, n, text, comments, write) {
   const count = comments.length;
   // On phones: "2 comments" opens them under the paragraph; with none yet, "Comment" writes the first
@@ -92,10 +93,13 @@ function paragraph(s, n, text, comments, write) {
       onclick: write,
     }),
   );
-  if (count) open.ariaExpanded = 'false';
+  const key = `${s.id}-${n}`;
+  if (count) open.ariaExpanded = String(aside.classList.toggle('open', shown.has(key)));
   open.onclick = () => {
     if (!count) return write();
-    open.ariaExpanded = String(aside.classList.toggle('open'));
+    const now = aside.classList.toggle('open');
+    shown[now ? 'add' : 'delete'](key);
+    open.ariaExpanded = String(now);
   };
   return el(
     'div',

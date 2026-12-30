@@ -47,36 +47,36 @@
   overflow-y: auto;
   padding-right: 8px;
 }
-#lists li {
+#lists :where(section) li {
   padding: 34px 0 22px;
   border-top: 1px solid var(--line);
 }
-#lists li:first-child {
+#lists :where(section) li:first-child {
   border-top: 0;
 }
-#lists li.none {
+#lists :where(section) li.none {
   color: var(--soft);
   padding: 34px 0;
 }
 /* Inline, so the strike can run along every line of a long motion */
-#lists b {
+#lists :where(section) b {
   font-size: 21px;
   line-height: 1.35;
   font-weight: 700;
   overflow-wrap: anywhere;
   background: linear-gradient(currentColor, currentColor) 0 56%/0 2px no-repeat;
 }
-#lists .done b {
+#lists :where(section) .done b {
   color: var(--soft);
   background-size: 100% 2px;
 }
-#lists li a {
+#lists :where(section) li a {
   display: table;
   font-weight: 600;
   overflow-wrap: anywhere;
   padding: 8px 0;
 }
-#lists a:hover,
+#lists :where(section) a:hover,
 #record a:hover {
   text-decoration-color: var(--hot);
 }
@@ -87,7 +87,7 @@
   max-width: 62ch;
 }
 /* A material that is a Markdown or text file: its Read button on a line of its own, like a link */
-#lists li .read-item {
+#lists :where(section) li .read-item {
   display: table;
   margin: 8px 0;
 }
@@ -139,7 +139,7 @@
   font-weight: 650;
   margin: 6px 0;
 }
-#lists .late strong,
+#lists :where(section) .late strong,
 .due.late {
   justify-self: start;
   width: fit-content;
@@ -181,6 +181,7 @@
 }
 #skills li {
   padding: 20px 0 14px;
+  row-gap: 4px; /* a speaker's name stays close to the skill's */
 }
 #skills li.none {
   display: block;
@@ -210,8 +211,8 @@
 .seg > i {
   flex: 1;
   min-width: 0;
-  min-height: 48px;
-  height: 48px;
+  min-height: 36px;
+  height: 36px;
   padding: 0 2px;
   display: flex;
   align-items: center;
@@ -293,11 +294,22 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 36px;
+  min-height: 24px;
 }
-/* The Skills panel's wrapper takes no room when Skills are not shown */
-.bench-in {
-  padding-block: 0;
+/* The note button is as easy to hit as before, without making the line with the name taller */
+#skills .lv .lv-top .ic {
+  margin-block: -6px;
+}
+/* The black panel is a row of its own among the lists. At either end of the page it reaches the edge. */
+.bench-in,
+#lists > section.wide {
+  grid-column: 1 / -1;
+}
+#lists > .bench-in:first-child {
+  margin-top: calc(-1 * clamp(40px, 6vw, 80px));
+}
+#lists > .bench-in:last-child {
+  margin-bottom: calc(-1 * clamp(40px, 6vw, 80px));
 }
 .bench-in:has(> #bench[hidden]) {
   display: none;

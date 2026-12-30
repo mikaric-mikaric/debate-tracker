@@ -2,7 +2,7 @@
 // its rounds, and a round opens its speech.
 import { $, api, el, inTeam, nice, state, tr, update, visit } from '../core.js';
 import { downloadButton } from './download.js';
-import { byRound, facts, inGroup, PRACTICE, progress, tournaments, underWay } from './groups.js';
+import { byRound, facts, inGroup, PRACTICE, progress, tournamentOf, tournaments, underWay } from './groups.js';
 import { roundName, tournamentName } from './names.js';
 import {
   at,
@@ -48,12 +48,13 @@ function draw() {
   checkPlace(talks.speeches, inGroup);
   const { speech, tournament } = place,
     full = speech && fullSpeech(speech);
-  update(box, [place, talks, full, speakers, state.me.id], () =>
-    speech
-      ? speechView(
-          talks.speeches.find(s => s.id === speech),
-          full,
-        )
+  const open = speech && talks.speeches.find(s => s.id === speech);
+  // An open speech is drawn from less than the list. Marking it as seen changes the list, but nothing on the screen,
+  // and drawing again would replace what the reader is using.
+  const shows = open ? [{ ...open, fresh: false }, tournamentOf(open).name, talks.ready] : talks;
+  update(box, [place, shows, full, speakers, state.me.id], () =>
+    open
+      ? speechView(open, full)
       : [
           el('div', { className: 'row' }, el('h2', { textContent: tr`Speeches` })),
           el('p', { className: 'soft', id: 'talk-note', textContent: transcriptionNote() }),
@@ -64,7 +65,7 @@ function draw() {
         ],
   );
   // Only here, where it is shown: a speech left open on this tab is not seen while the reader is on another one
-  if (full) markSeen(talks.speeches.find(s => s.id === speech));
+  if (full) markSeen(open);
 }
 export const transcriptionNote = () =>
   state.cur.talks.ready

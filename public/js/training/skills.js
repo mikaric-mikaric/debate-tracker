@@ -29,7 +29,7 @@ export function skillsPanel() {
   const many = size() > 2 ? 'many' : size() === 1 ? 'one' : '';
   return el(
     'div',
-    { className: 'in bench-in' },
+    { className: 'bench-in' },
     isGroup()
       ? el('div', { id: 'bench', hidden: true })
       : el(

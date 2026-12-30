@@ -1,6 +1,6 @@
 // The Training tab: what is due next, speech homework, the debates to watch, the learning materials, and the skills with each speaker's
 // level. A group has no skills.
-import { $, el, label, redraw, state, today, tr, update, updateRows } from '../core.js';
+import { $, api, el, label, redraw, state, toast, today, tr, update, updateRows } from '../core.js';
 import { drawHomework, homework, homeworkPart } from './homework.js';
 import { editItem, itemRow } from './items.js';
 import {
@@ -33,16 +33,27 @@ export const training = {
 
 function build() {
   resetView();
-  $('training').replaceChildren(
-    el(
-      'main',
-      { className: 'in', id: 'lists' },
-      el('section', { id: 'due', hidden: true }),
-      homeworkPart(),
-      ...Object.keys(LISTS).map(listPart),
-    ),
-    skillsPanel(),
-  );
+  parts = {
+    due: el('section', { id: 'due', hidden: true }),
+    homework: homeworkPart(),
+    ...Object.fromEntries(Object.keys(LISTS).map(name => [name, listPart(name)])),
+    skills: skillsPanel(),
+  };
+  $('training').replaceChildren(el('main', { className: 'in', id: 'lists' }));
+  arrange();
+}
+let parts = {},
+  arranged = '';
+// Puts the sections in the team's order. Only when it changed: moving a part would take the focus from it.
+function arrange() {
+  const order = state.cur.sections,
+    box = $('lists');
+  if (box.childElementCount && arranged === order.join()) return;
+  arranged = order.join();
+  box.append(...order.map(name => parts[name]));
+  // The two lists stand side by side. One that is not beside the other takes the whole width.
+  const apart = Math.abs(order.indexOf('debates') - order.indexOf('materials')) !== 1;
+  for (const name in LISTS) parts[name].classList.toggle('wide', apart);
 }
 // name: 'debates' or 'materials'
 const listPart = name =>
@@ -53,6 +64,7 @@ const listPart = name =>
       'div',
       { className: 'row' },
       el('h2', { textContent: tr(LISTS[name].title) }),
+      mayFold() ? el('button', { className: 'mini', id: 'fold-' + name, onclick: () => unfold(name) }) : null,
       state.cur.manage
         ? el('button', {
             className: 'main',
@@ -79,7 +91,22 @@ const listPart = name =>
     el('ul', { id: 'list-' + name }),
   );
 
+// A speaker of the team can fold a list to what they have left, and it starts that way. A coach always sees all of it.
+const mayFold = () => !state.cur.manage && state.cur.speakers.some(s => s.id === state.me.id);
+const isFolded = name => mayFold() && !state.me.openLists.includes(name);
+async function unfold(name) {
+  const open = isFolded(name);
+  try {
+    await api('PUT', '/me/lists', { list: name, open });
+    state.me.openLists = [...state.me.openLists.filter(n => n !== name), ...(open ? [name] : [])];
+    redraw();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
 function draw() {
+  arrange();
   drawSkills();
   drawDue();
   drawHomework();
@@ -88,9 +115,16 @@ function draw() {
 }
 function drawList(name) {
   const items = byDue(state.cur[name]),
-    filter = view.filter[name];
+    short = isFolded(name),
+    filter = short ? state.me.id : view.filter[name]; // folded: only what the reader has left
   // Nothing to count or filter in an empty list
-  $('prog-' + name).hidden = $('tabs-' + name).hidden = !items.length;
+  $('prog-' + name).hidden = $('tabs-' + name).hidden = short || !items.length;
+  const button = $('fold-' + name);
+  if (button) {
+    button.hidden = !items.length;
+    button.textContent = short ? tr`Show all` : tr`Show only what is left`;
+    button.ariaExpanded = String(!short);
+  }
   for (const button of $('tabs-' + name).children)
     button.setAttribute('aria-pressed', button.dataset.filter === String(filter));
   drawProgress(name, items);
@@ -105,7 +139,7 @@ function drawList(name) {
 }
 function emptyText(name, items, filter) {
   if (!items.length) return tr(state.cur.manage ? LISTS[name].first : LISTS[name].none);
-  if (filter !== 'done') return tr`Nothing left.`;
+  if (filter !== 'done') return tr`Nothing left.`; // also a folded list
   if (size() === 1) return tr`Nothing finished yet.`;
   return size() === 2 ? tr`Nothing finished by both yet.` : tr`Nothing finished by everyone yet.`;
 }

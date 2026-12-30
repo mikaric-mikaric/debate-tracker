@@ -29,6 +29,13 @@ export const training = {
     title: phrase('Watch debates and tick them'),
     text: phrase('Your coach puts debates here. Watch one, then tick its box. Your coach sees what you have done.'),
   },
+  unfold: {
+    at: '#fold-debates',
+    title: phrase('Only what is left'),
+    text: phrase(
+      'This list shows what you have not done yet. The button beside its name unfolds all of it, and folds it again.',
+    ),
+  },
   addDebate: {
     at: '#add-debates',
     title: phrase('Give them a debate to watch'),

@@ -24,7 +24,7 @@ import { ticks } from './ticks.js';
 export function itemRow(list, item) {
   const title = titleOf(list, item),
     texts = LISTS[list],
-    filter = view.filter[list],
+    { filter } = item, // what this row is shown under: the chosen filter, or in a folded list the reader
     name = el('b', { textContent: title });
   // A speaker looking at what someone else has left, or at what everyone has done, needs only the names
   if (!state.cur.manage && filter !== 'all' && String(filter) !== String(state.me.id))

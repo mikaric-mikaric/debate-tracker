@@ -23,6 +23,8 @@ const Rules = (() => {
   const SHARE = ['', 'public', 'users'];
   // The tabs of a team page that the admin can put in order. Upload speech and Timer are always first, so they are not in the list.
   const TABS = ['training', 'speeches', 'record', 'calendar', 'motions', 'references'];
+  // The sections of the Training tab, which the admin can put in order
+  const SECTIONS = ['due', 'homework', 'debates', 'materials', 'skills'];
   // The motion bank. Categories and levels are short codes, and the page translates their names. Formats are the same in
   // every language; 'any' is a motion for any format. A team or group holds at most max motions, and one import adds at most import.
   // prettier-ignore
@@ -34,6 +36,6 @@ const Rules = (() => {
     import: 500,
   };
   // prettier-ignore
-  return { ROUNDS, POSITIONS, isOutround, resultsFor, LANGUAGES, POINTS, LEVEL, MAX_UPLOAD_MB, SIZE, REF_TYPES, MAX_REF_MB, SHARE, MOTION, TABS };
+  return { ROUNDS, POSITIONS, isOutround, resultsFor, LANGUAGES, POINTS, LEVEL, MAX_UPLOAD_MB, SIZE, REF_TYPES, MAX_REF_MB, SHARE, MOTION, TABS, SECTIONS };
 })();
 if (typeof module !== 'undefined') module.exports = Rules;

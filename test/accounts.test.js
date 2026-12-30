@@ -145,3 +145,16 @@ test('a new account has not seen the tutorial, and what it has seen never goes b
   const { users } = await ok((await site.admin())('GET', '/admin'));
   assert.ok(users.length > 1 && users.every(u => !('tutorial' in u)));
 });
+
+test('which lists of the Training tab are unfolded is kept on the account', async () => {
+  const a = await site.signUp('folder', 'speaker');
+  const open = async () => (await ok(a('GET', '/me'))).user.openLists;
+  assert.deepEqual(await open(), [], 'both start folded');
+  await ok(a('PUT', '/me/lists', { list: 'debates', open: true }));
+  await ok(a('PUT', '/me/lists', { list: 'materials', open: true }));
+  await ok(a('PUT', '/me/lists', { list: 'debates', open: false }));
+  assert.deepEqual(await open(), ['materials']);
+  for (const body of [{ list: 'skills', open: true }, { list: 'debates' }, {}])
+    await no(a('PUT', '/me/lists', body), 400);
+  await no(site.client()('PUT', '/me/lists', { list: 'debates', open: true }), 401);
+});
