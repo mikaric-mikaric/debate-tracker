@@ -380,10 +380,10 @@ test('without signing in: the timer, then a speech that is transcribed, download
   await form.locator('#g-name').fill('Mia');
   await form.locator('#g-title').fill('THW keep zoos');
   // Another language keeps what was typed and chosen
-  await mia.locator('nav .lang label').nth(1).click();
+  await mia.locator('footer .lang label').nth(1).click();
   await mia.getByText('Prijavi se').waitFor();
   assert.equal(await form.locator('#g-title').inputValue(), 'THW keep zoos');
-  await mia.locator('nav .lang label').first().click();
+  await mia.locator('footer .lang label').first().click();
   await form.locator('#g-send').click();
   await mia.locator('#g-list').getByText('THW keep zoos').waitFor();
   await mia.waitForFunction(() => globalThis.document.getElementById('g-title').value === ''); // empty for the next one
@@ -456,7 +456,7 @@ test('without signing in: the timer, then a speech that is transcribed, download
   await friend.goto(site.root + '/#confirm-abc');
   await friend.getByRole('heading', { name: 'Confirm your email' }).waitFor();
   assert.equal(await friend.locator('#go-upload').isVisible(), false);
-  assert.equal(await friend.locator('nav .lang').isVisible(), true);
+  assert.equal(await friend.locator('footer .lang').isVisible(), true);
 
   // The logo leads back to the timer
   await mia.locator('#brand').click();
@@ -864,6 +864,8 @@ test('speaker points are asked only for rounds 1 to 9, and a cancelled dialog do
   await page.locator('#dir-auto').click();
   await page.locator('#dlg').waitFor({ state: 'hidden' });
   noErrors(page);
+  // The page goes on looking for changes; a request caught half way when the site stops would fail the whole file
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('Back, reload and links keep the place, and the site opens where it was left', async () => {
@@ -1156,4 +1158,74 @@ test('a speaker sees only what is left of a list until they unfold it, and a coa
   );
   noErrors(page);
   noErrors(other);
+});
+
+test('speech homework has a shortcut that fills in the upload form', async () => {
+  const coach = await signUp('short-coach', 'coach'),
+    ana = await signUp('short-ana', 'speaker'),
+    ben = await signUp('short-ben', 'speaker');
+  const { id: team } = await ok(
+    coach('POST', '/teams', { name: 'Shortcuts', emails: ['short-ana@x.org', 'short-ben@x.org'] }),
+  );
+  await ok(coach('POST', `/teams/${team}/homework`, { motion: 'THW tax sugar', pupils: [ben.id] }));
+  const filled = async page => {
+    await page.locator('#list-homework .upload-it').click();
+    await page.waitForFunction(() => globalThis.document.getElementById('d-motion')?.value === 'THW tax sugar');
+    assert.equal(await page.locator('#view-upload').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#d-tournament').inputValue(), 'Homework speeches');
+    assert.equal(await page.locator('#d-tdate').inputValue(), new Date().toLocaleDateString('sv'));
+  };
+
+  // A coach gets the pupil who has to do it chosen as well
+  const boss = await open(`/#team-${team}/training`);
+  await signInHere(boss, coach);
+  await filled(boss);
+  assert.equal(await boss.locator('#up-user').inputValue(), String(ben.id));
+
+  // A partner who was not asked has no shortcut; the pupil does, until the speech is saved
+  const other = await open(`/#team-${team}/training`);
+  await signInHere(other, ana);
+  await other.locator('#list-homework li').getByText('THW tax sugar').waitFor();
+  assert.equal(await other.locator('#list-homework .upload-it').count(), 0);
+  const page = await open(`/#team-${team}/training`);
+  await signInHere(page, ben);
+  await filled(page);
+  await page.locator('#up-send').click();
+  await page.locator('#toast').getByText('Saved without a recording.').waitFor();
+  await page.locator('#view-training').click();
+  await page.locator('#list-homework li.done').waitFor();
+  assert.equal(await page.locator('#list-homework .upload-it').count(), 0);
+
+  // One tournament for all homework, whatever the day, under the same name in the database and in the reader's language
+  await ok(
+    ben('POST', `/teams/${team}/speeches`, {
+      recording: false,
+      motion: 'THW ban zoos',
+      tournament: 'Homework speeches',
+      tdate: '2026-03-01',
+    }),
+  );
+  await page.locator('#view-speeches').click();
+  await page.locator('#speeches .tours').getByText('2 speeches').waitFor();
+  assert.equal(await page.locator('#speeches .tours li').count(), 1);
+  await page.locator('footer .lang label').nth(1).click();
+  await page.locator('#speeches .tours').getByText('Domaći govori').waitFor();
+  // The list shows no date for it, and the Motions tab has the translated name too
+  assert.equal(await page.locator('#speeches .tours span').textContent(), '');
+  await page.locator('#view-motions').click();
+  await page.locator('#m-origin').selectOption('speeches');
+  await page.locator('#m-q').fill('domaći');
+  await page.locator('#m-list').getByText('Domaći govori').first().waitFor();
+  // A name typed in Serbian is kept as the same tournament
+  await page.locator('#view-upload').click();
+  await page.locator('#d-tournament').fill('domaći govori');
+  await page.locator('#d-motion').fill('THW keep zoos');
+  await page.locator('#up-send').click();
+  await page.locator('#speeches .tours').getByText('3 govora').waitFor();
+  const { speeches } = await ok(ben('GET', `/teams/${team}/speeches`));
+  assert.deepEqual([...new Set(speeches.map(s => s.tournament))], ['Homework speeches']);
+  await page.locator('footer .lang label').first().click();
+  noErrors(boss);
+  noErrors(other);
+  noErrors(page);
 });

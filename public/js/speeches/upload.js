@@ -1,7 +1,8 @@
 // The Upload speech tab. Its form is made once for each team, so what is typed stays when the page refreshes itself.
-import { $, api, el, field, refresh, select, state, toast, tr, you, visit } from '../core.js';
+import { $, api, el, field, refresh, select, state, today, toast, tr, you, visit } from '../core.js';
 import { pastHeader } from '../team/tab-row.js';
 import { detailRows, detailValues } from './details.js';
+import { HOMEWORK } from './names.js';
 import { toTournaments } from './place.js';
 import { chosenFile, fileField, languageField, sendRecording, uploading } from './recording.js';
 import { beingTranscribed, loadSpeeches, transcriptionNote } from './speeches.js';
@@ -12,6 +13,7 @@ export const upload = {
   part: 'upload',
   load: loadSpeeches,
   draw,
+  open: () => (wanted = null),
   opened: pastHeader,
   start: makeForm,
   busy: beingTranscribed,
@@ -56,6 +58,29 @@ function makeForm() {
   offerNotes();
   nameButton();
 }
+// The shortcut on speech homework: opens this tab with the homework's motion, today's date and the pupil filled in.
+// What else was typed or chosen stays. It waits in wanted until the form has its details, which come with the list of
+// speeches.
+let wanted = null;
+export function uploadFor(motion, pupil) {
+  wanted = { team: state.cur.id, motion, pupil };
+  state.tab = upload.name;
+  visit();
+  scrollTo(0, $('upload').offsetTop - 20);
+  refresh();
+}
+function fillWanted() {
+  const { team, motion, pupil } = wanted || {};
+  wanted = null;
+  if (team !== state.cur.id) return; // another team was opened meanwhile
+  $('d-motion').value = motion;
+  $('d-tournament').value = tr(HOMEWORK);
+  $('d-tdate').value = today();
+  if ($('up-user')) {
+    $('up-user').value = pupil;
+    offerNotes();
+  }
+}
 // Without a recording, the speech is only logged
 const chosen = () => !!$('up-file').files.length;
 const nameButton = () => {
@@ -76,6 +101,7 @@ function draw() {
   $(talks.ready ? 'up-about' : 'up-note').textContent = transcriptionNote();
   nameButton();
   if (!$('d-tournament')) $('up-details').replaceChildren(...detailRows()); // it offers the names of known tournaments
+  if (wanted) fillWanted();
   // Logging a speech works without the speech model; only the recording and its language need it
   for (const id of ['up-file', 'up-lang']) $(id).disabled = !talks.ready;
   if (sending) $('up-send').disabled = true;

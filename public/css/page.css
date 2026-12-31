@@ -110,16 +110,10 @@ nav select {
     max-width: none;
   }
 }
-/* Header: logo, name, language and theme are one group. When the header does not fit in one row, everything else moves to a second row.
-   The rest grows a thousand times faster, so in one row the first group stays as narrow as it can, and alone in its row it fills it. */
-nav .top {
+/* Header: the logo and name, then everything else. When it does not fit in one row, everything else moves to a second
+   row. The rest grows a thousand times faster, so in one row the name stays as narrow as it can. */
+nav .brand {
   flex: 1 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 12px 16px;
-}
-nav .top .brand {
-  margin-right: auto;
 }
 nav .rest {
   flex: 1000 1 auto;
@@ -132,10 +126,6 @@ nav .rest {
 @media (max-width: 760px) {
   nav .rest {
     justify-content: flex-start;
-    gap: 4px 18px;
-  }
-  nav .top {
-    gap: 12px;
   }
 }
 @media (max-width: 480px) {
@@ -173,32 +163,7 @@ nav .home img {
 nav:has(.home) .in {
   flex-wrap: nowrap;
 }
-/* The language switch, the theme switch and the question mark are one group, so they always stay side by side, between the site name and the person's options */
-nav .tools {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px 14px;
-}
-@media (max-width: 760px) {
-  nav .tools {
-    gap: 12px;
-  }
-}
-/* On a narrow phone the name takes two lines, so that all three switches fit beside it */
 @media (max-width: 480px) {
-  nav .top,
-  nav .tools {
-    gap: 8px;
-  }
-  nav .top .brand {
-    flex: 1 1 0;
-    min-width: 0;
-    line-height: 1.1;
-  }
-  nav .top {
-    flex-basis: 100%;
-  }
   nav .home {
     gap: 8px;
     font-size: 15px;
@@ -206,12 +171,6 @@ nav .tools {
   nav .home img {
     width: 30px;
     height: 30px;
-  }
-}
-@media (max-width: 350px) {
-  nav .brand img,
-  nav .home img {
-    display: none;
   }
 }
 /* The menu has a part for guests, and one for people who are signed in */
@@ -231,11 +190,24 @@ footer {
   display: grid;
   justify-items: center;
   gap: 18px;
-  padding: clamp(48px, 6vw, 72px) 20px;
+  padding: 20px 20px clamp(48px, 6vw, 72px);
   background: var(--black);
   color: #fff;
   border-top: 3px solid var(--ink);
   text-align: center;
+}
+/* The language switch, the theme switch and the question mark: the first line, at the left edge of the page's content */
+footer .tools {
+  display: flex;
+  align-items: center;
+  gap: 12px 14px;
+  justify-self: stretch;
+  /* out over the footer's own padding, then in as far as the page's content, which is at most 1320px wide */
+  margin: 0 -20px 16px;
+  padding-inline: calc(max(0px, (100% - 1280px) / 2) + max(20px, 5vw));
+}
+footer :focus-visible {
+  outline-color: #fff;
 }
 footer p {
   font-size: 16px;

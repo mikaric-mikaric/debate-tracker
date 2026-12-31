@@ -2,7 +2,7 @@
 // file for each tournament or each pupil. The files are made here in the browser, in the language of the page.
 import { $, api, dialog, el, field, inTeam, nice, safeName, saveFile, select, state, today, tr } from '../core.js';
 import { byRound, tournaments } from './groups.js';
-import { PLACES } from './names.js';
+import { PLACES, shownTournament } from './names.js';
 import { zip } from './zip.js';
 
 const EVERYONE = 'all',
@@ -78,7 +78,10 @@ function choose() {
       const parts =
         files === 'pupils'
           ? byPerson(list, chosen).map(([p, own]) => [p.name, own])
-          : tournaments(list).map(g => [[g.date, g.name].filter(Boolean).join(' '), byRound(g.speeches)]);
+          : tournaments(list).map(g => [
+              [g.homework ? '' : g.date, g.name].filter(Boolean).join(' '),
+              byRound(g.speeches),
+            ]);
       saveFile(file + '.zip', zip(named(parts, type)));
     },
     { button: tr`Download` },
@@ -119,7 +122,7 @@ function asText(s, type, speaker, withComments) {
     [tr`Position`, s.position],
     [tr`Result`, s.result && tr(PLACES[s.result])],
     [tr`Speaker points`, s.points == null ? '' : String(s.points)],
-    [tr`Tournament name`, s.tournament],
+    [tr`Tournament name`, shownTournament(s.tournament)],
     [tr`Round`, s.round],
     [tr`Tournament date`, s.tdate && nice(s.tdate)],
   ];

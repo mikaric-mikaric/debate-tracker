@@ -2,10 +2,13 @@
 import { api, redraw, state, toast, tr } from '../core.js';
 import { about, mark, withId } from './outside.js';
 import { anyOf, matches, view } from './view.js';
+import { shownTournament } from '../speeches/names.js';
 
 let loaded = null;
 const chosen = () =>
-  (loaded || []).filter(m => (!view.type || m.types.includes(view.type)) && matches(m.text, m.tournament));
+  (loaded || []).filter(
+    m => (!view.type || m.types.includes(view.type)) && matches(m.text, shownTournament(m.tournament)),
+  );
 
 export const speeches = {
   title: () => (state.cur.manage ? tr`Team speeches` : tr`My speeches`),

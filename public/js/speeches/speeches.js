@@ -131,7 +131,7 @@ function tournamentList() {
             { id: 'tour-' + i, onclick: () => open(g) },
             el('b', { textContent: g.name }),
             g.speeches.some(s => s.fresh) ? newMark(tr`${g.speeches.filter(s => s.fresh).length} new`) : null,
-            el('span', { textContent: g.key === PRACTICE ? '' : g.date ? nice(g.date) : tr`No date` }),
+            el('span', { textContent: g.key === PRACTICE || g.homework ? '' : g.date ? nice(g.date) : tr`No date` }),
             el('small', {
               textContent: g.speeches.length === 1 ? tr`1 speech` : tr('{0} speeches', g.speeches.length),
             }),
@@ -148,7 +148,7 @@ function roundList(g) {
   };
   return [
     el('button', { className: 'back', id: 'back-tours', textContent: '← ' + tr`All tournaments`, onclick: back }),
-    el('h3', { className: 'tour-h', textContent: g.name + (g.date ? ', ' + nice(g.date) : '') }),
+    el('h3', { className: 'tour-h', textContent: g.name + (g.date && !g.homework ? ', ' + nice(g.date) : '') }),
     el(
       'ul',
       { className: 'rounds' },
@@ -163,7 +163,8 @@ function roundList(g) {
             s.fresh ? newMark(tr`New`) : null,
             el('span', { textContent: facts(s, { round: false }) }),
             s.motion ? el('span', { className: 'motion', textContent: s.motion }) : null,
-            stateLine(s),
+            // homework speeches are from different days, so each says which
+            stateLine(s, g.homework && s.tdate ? nice(s.tdate) : ''),
           ),
         ),
       ),
