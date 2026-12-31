@@ -1,11 +1,14 @@
 // The speeches of a team, grouped by tournament, and the lines that describe a speech in a list
 import { label, speakerOf, state, tr } from '../core.js';
 import { clock } from '../timer/timing.js';
-import { HOMEWORK, PLACES, pointsText, roundName, tournamentName } from './names.js';
+import { HOMEWORK, isHomework, PLACES, pointsText, roundName, tournamentName } from './names.js';
 
 export const PRACTICE = 'practice';
 // Speech homework is one group, whatever the days of its speeches
-const keyOf = s => (s.tournament ? JSON.stringify([s.tournament, s.tournament === HOMEWORK ? '' : s.tdate]) : PRACTICE);
+const keyOf = s => {
+  if (!s.tournament) return PRACTICE;
+  return JSON.stringify(isHomework(s.tournament) ? [HOMEWORK, ''] : [s.tournament, s.tdate]);
+};
 export const inGroup = (s, key) => keyOf(s) === key;
 
 // Tournaments with a date first, newest first; then those without a date, by their newest speech; practice last
@@ -13,10 +16,10 @@ export function tournaments(speeches = state.cur.talks.speeches) {
   const groups = new Map();
   for (const s of speeches) {
     const key = keyOf(s);
-    const homework = s.tournament === HOMEWORK;
+    const homework = isHomework(s.tournament);
     if (!groups.has(key)) groups.set(key, { key, homework, name: tournamentName(s), date: s.tdate, speeches: [] });
     const group = groups.get(key);
-    if (s.tdate > group.date) group.date = s.tdate; // homework shows, and is placed by, its newest day
+    if (s.tdate > group.date) group.date = s.tdate; // homework is placed by its newest day
     group.speeches.push(s);
   }
   const rank = g => (g.key === PRACTICE ? 2 : g.date ? 0 : 1),

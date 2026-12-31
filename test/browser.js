@@ -864,6 +864,8 @@ test('speaker points are asked only for rounds 1 to 9, and a cancelled dialog do
   await page.locator('#dir-auto').click();
   await page.locator('#dlg').waitFor({ state: 'hidden' });
   noErrors(page);
+  // The page goes on looking for changes; a request caught half way when the site stops would fail the whole file
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('Back, reload and links keep the place, and the site opens where it was left', async () => {
@@ -1208,9 +1210,15 @@ test('speech homework has a shortcut that fills in the upload form', async () =>
   assert.equal(await page.locator('#speeches .tours li').count(), 1);
   await page.locator('footer .lang label').nth(1).click();
   await page.locator('#speeches .tours').getByText('Domaći govori').waitFor();
+  // The list shows no date for it, and the Motions tab has the translated name too
+  assert.equal(await page.locator('#speeches .tours span').textContent(), '');
+  await page.locator('#view-motions').click();
+  await page.locator('#m-origin').selectOption('speeches');
+  await page.locator('#m-q').fill('domaći');
+  await page.locator('#m-list').getByText('Domaći govori').first().waitFor();
   // A name typed in Serbian is kept as the same tournament
   await page.locator('#view-upload').click();
-  await page.locator('#d-tournament').fill('Domaći govori');
+  await page.locator('#d-tournament').fill('domaći govori');
   await page.locator('#d-motion').fill('THW keep zoos');
   await page.locator('#up-send').click();
   await page.locator('#speeches .tours').getByText('3 govora').waitFor();

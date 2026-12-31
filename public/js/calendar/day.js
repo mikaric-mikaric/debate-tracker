@@ -1,5 +1,4 @@
 // What is on the chosen day of the calendar
-import { shownTournament } from '../speeches/names.js';
 import {
   api,
   confirmDelete,
@@ -61,7 +60,7 @@ function tournament(t) {
     t.speeches === 1 ? tr`1 recorded speech` : t.speeches ? tr('{0} recorded speeches', t.speeches) : '',
   ];
   return [
-    el('b', { textContent: shownTournament(t.name) }),
+    el('b', { textContent: t.name }),
     t.also.length ? el('p', { className: 'soft', textContent: tr`Also saved as ${t.also.join(', ')}` }) : null,
     el('p', { textContent: tr(EVENTS[t.kind]) }),
     el('p', { className: 'soft', textContent: facts.filter(Boolean).join(' · ') }),

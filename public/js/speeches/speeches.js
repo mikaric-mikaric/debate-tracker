@@ -131,7 +131,7 @@ function tournamentList() {
             { id: 'tour-' + i, onclick: () => open(g) },
             el('b', { textContent: g.name }),
             g.speeches.some(s => s.fresh) ? newMark(tr`${g.speeches.filter(s => s.fresh).length} new`) : null,
-            el('span', { textContent: g.key === PRACTICE ? '' : g.date ? nice(g.date) : tr`No date` }),
+            el('span', { textContent: g.key === PRACTICE || g.homework ? '' : g.date ? nice(g.date) : tr`No date` }),
             el('small', {
               textContent: g.speeches.length === 1 ? tr`1 speech` : tr('{0} speeches', g.speeches.length),
             }),

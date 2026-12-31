@@ -1,6 +1,6 @@
 // The form with a speech's details, used when it is uploaded and to change them later. All of them are optional.
 import { $, api, dialog, el, field, select, state, tr } from '../core.js';
-import { PLACES, roundName, shownTournament, storedTournament } from './names.js';
+import { isHomework, PLACES, roundName, shownTournament, storedTournament } from './names.js';
 import { reopen } from './place.js';
 
 const { ROUNDS, POSITIONS, isOutround, resultsFor, POINTS } = Rules;
@@ -17,7 +17,8 @@ export function detailRows(s = {}) {
     date = el('input', { id: 'd-tdate', type: 'date', value: s.tdate || '' });
   tournament.setAttribute('list', 'd-tournaments');
   tournament.onchange = () => {
-    // a known tournament brings its newest date along
+    // a known tournament brings its newest date along; speech homework has no date of its own
+    if (isHomework(tournament.value)) return;
     const dates = known
       .filter(x => x.tournament === storedTournament(tournament.value).trim() && x.tdate)
       .map(x => x.tdate);

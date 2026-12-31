@@ -311,3 +311,27 @@ test('calendar link for Google Calendar', async () => {
   await ok(admin('POST', `/admin/users/${coach.me.id}/reset`));
   assert.equal((await read(fc)).status, 404);
 });
+
+test('speech homework counts as practice, so it takes no planned tournament off the calendar', async () => {
+  const [coach, ana, ben] = [
+    await site.make('hw-coach', 'coach'),
+    await site.make('hw-ana', 'speaker'),
+    await site.make('hw-ben', 'speaker'),
+  ];
+  const team = { name: 'HW', coach: coach.me.id, speaker1: ana.me.id, speaker2: ben.me.id };
+  const { id } = await ok((await site.admin())('POST', '/admin/teams', team));
+  await ok(ben('POST', `/teams/${id}/plans`, { name: 'Zagreb Open', start: '2026-05-02', end: '2026-05-03' }));
+  const talk = (tournament, tdate) =>
+    ok(ana('POST', `/teams/${id}/speeches`, { recording: false, motion: 'THW ban zoos', tournament, tdate }));
+  await talk('Homework speeches', '2026-05-02');
+  await talk('Domaći govori', '2026-05-09');
+  const v = await ok(ben('GET', `/teams/${id}/calendar?from=2026-05-01&to=2026-05-31&tz=0`));
+  assert.deepEqual(
+    v.tours.map(t => [t.kind, t.name]),
+    [['planned', 'Zagreb Open']],
+  );
+  assert.deepEqual(
+    v.practice.map(p => p.date),
+    ['2026-05-02', '2026-05-09'],
+  );
+});
